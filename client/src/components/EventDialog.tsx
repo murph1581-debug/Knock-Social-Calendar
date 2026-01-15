@@ -209,6 +209,11 @@ export function EventDialog({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
         <DialogHeader>
+          {existingEvent && (
+            <div className="text-sm font-bold text-muted-foreground mb-1">
+              {isOwner ? "Your Event" : `${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}'s Event`}
+            </div>
+          )}
           <DialogTitle>
             {!isOwner && existingEvent 
               ? existingEvent.title 
@@ -218,7 +223,7 @@ export function EventDialog({
           </DialogTitle>
           <DialogDescription>
              {!isOwner && existingEvent 
-               ? `Hosted by ${existingEvent.host?.firstName || 'Friend'}`
+               ? `Hosted by ${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}`
                : "Set your availability or plan an event."}
           </DialogDescription>
         </DialogHeader>
