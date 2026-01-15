@@ -42,9 +42,9 @@ export default function Landing() {
                 transition={{ duration: 0.5 }}
               >
                 <h1 className="text-5xl md:text-7xl font-display font-extrabold leading-[1.1] mb-6 tracking-tight text-foreground">
-                  Socializing, <br />
+                  Just <br />
                   <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary to-purple-600">
-                    Synchronized.
+                    Knock.
                   </span>
                 </h1>
                 <p className="text-xl text-muted-foreground mb-8 leading-relaxed max-w-xl mx-auto md:mx-0">
