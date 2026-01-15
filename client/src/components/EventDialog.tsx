@@ -246,7 +246,7 @@ export function EventDialog({
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-3">
               <FormField
                 control={form.control}
                 name="startTime"
@@ -290,7 +290,7 @@ export function EventDialog({
                               <SelectValue placeholder="Select type" />
                             </SelectTrigger>
                           </FormControl>
-                          <SelectContent>
+                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
                             <SelectItem value="available">Available</SelectItem>
                             <SelectItem value="unavailable">Unavailable</SelectItem>
                             <SelectItem value="event">Event</SelectItem>
@@ -340,7 +340,7 @@ export function EventDialog({
                               <SelectValue placeholder="Select visibility" />
                             </SelectTrigger>
                           </FormControl>
-                          <SelectContent>
+                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
                             <SelectItem value="all_friends">All Friends</SelectItem>
                             <SelectItem value="specific_group">Specific Group</SelectItem>
                             <SelectItem value="specific_friends">Specific Friends</SelectItem>
@@ -365,7 +365,7 @@ export function EventDialog({
                                 <SelectValue placeholder="Select a group" />
                               </SelectTrigger>
                             </FormControl>
-                            <SelectContent>
+                            <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
                               {groups.map(group => (
                                 <SelectItem key={group.id} value={group.id.toString()}>
                                   {group.name} ({group.members.length} members)
@@ -437,7 +437,7 @@ export function EventDialog({
                               <SelectValue placeholder="Does not repeat" />
                             </SelectTrigger>
                           </FormControl>
-                          <SelectContent>
+                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
                             <SelectItem value="none">Does not repeat</SelectItem>
                             <SelectItem value="daily">Every day</SelectItem>
                             <SelectItem value="weekly">Every week</SelectItem>
