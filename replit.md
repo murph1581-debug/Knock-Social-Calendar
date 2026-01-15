@@ -19,6 +19,14 @@ Knock is a social calendar application that enables users to coordinate schedule
 - Mobile shows 3 days with swipe navigation (3 days per swipe)
 - Profile pictures and avatars with image cropping support
 
+### Username System
+- **Username Creation**: New users are prompted to create a username via ProfileSetupDialog on first login (non-dismissible until username is set)
+- **Username Format**: 2-20 characters, letters, numbers, and dashes only, stored in lowercase
+- **Real-time Availability**: Username availability is checked in real-time with visual indicators (green checkmark = available, red X = taken)
+- **Username Display**: Usernames are displayed as the primary identifier throughout the app (friend lists, search results, calendar headers)
+- **Username Editing**: Users can edit their username via the profile dialog (accessed by clicking their avatar)
+- **Search by Username**: Users can search for friends by username in addition to email
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
