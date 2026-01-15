@@ -14,7 +14,7 @@ export default function Landing() {
             Knock
           </div>
           <div className="flex items-center gap-4">
-            <Button variant="ghost" className="hidden md:flex" asChild>
+            <Button variant="ghost" asChild>
               <a href="/api/login">Sign In</a>
             </Button>
             <Button className="font-semibold shadow-lg shadow-primary/25" asChild>
@@ -57,9 +57,14 @@ export default function Landing() {
                       Join Now <ArrowRight className="ml-2 w-5 h-5" />
                     </a>
                   </Button>
-                  <div className="text-sm text-muted-foreground flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-green-500" /> Free forever
-                  </div>
+                  <Button size="lg" variant="outline" className="h-14 px-8 text-lg rounded-full hover:scale-105 transition-transform" asChild>
+                    <a href="/api/login">
+                      Login
+                    </a>
+                  </Button>
+                </div>
+                <div className="mt-4 text-sm text-muted-foreground flex items-center gap-2 justify-center md:justify-start">
+                  <CheckCircle2 className="w-4 h-4 text-green-500" /> Free forever
                 </div>
               </motion.div>
             </div>
