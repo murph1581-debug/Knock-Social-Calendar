@@ -107,5 +107,6 @@ export type FriendGroupResponse = FriendGroup & {
 export type CalendarEntryResponse = CalendarEntry & {
   attendees?: (EventAttendee & { user: User })[]; 
   host?: User; 
-  isAttendee?: boolean; 
+  isAttendee?: boolean;
+  isMasked?: boolean; // true when viewer is not attendee/host and event has accepted attendees
 };

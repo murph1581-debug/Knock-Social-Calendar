@@ -5,39 +5,39 @@
 @tailwind utilities;
 
 :root {
-  /* Modern Social Palette - Vivid & Friendly */
+  /* Modern Social Palette - Dark Orange Theme */
   --background: 0 0% 100%;
   --foreground: 222 47% 11%;
   
-  /* Primary: Electric Indigo */
-  --primary: 245 85% 60%;
-  --primary-foreground: 210 40% 98%;
+  /* Primary: Dark Orange */
+  --primary: 24 90% 45%;
+  --primary-foreground: 0 0% 100%;
   
-  /* Secondary: Soft Gray-Blue */
-  --secondary: 210 40% 96%;
+  /* Secondary: Soft Gray-Orange */
+  --secondary: 30 20% 96%;
   --secondary-foreground: 222 47% 11%;
   
-  /* Accent: Vibrant Coral (for highlights) */
-  --accent: 12 90% 65%;
-  --accent-foreground: 210 40% 98%;
+  /* Accent: Warm Orange (for highlights) */
+  --accent: 30 85% 55%;
+  --accent-foreground: 0 0% 100%;
   
   /* Event Types */
   --status-available: 150 70% 40%;  /* Green */
   --status-available-bg: 150 60% 96%;
-  --status-unavailable: 350 75% 60%; /* Red/Rose */
-  --status-unavailable-bg: 350 60% 97%;
-  --status-event: 245 85% 65%;       /* Indigo */
-  --status-event-bg: 245 60% 97%;
+  --status-unavailable: 0 0% 55%; /* Gray */
+  --status-unavailable-bg: 0 0% 95%;
+  --status-event: 24 90% 50%;       /* Orange */
+  --status-event-bg: 24 60% 97%;
 
-  --muted: 210 40% 96%;
+  --muted: 30 20% 96%;
   --muted-foreground: 215 16% 47%;
   
   --destructive: 0 84% 60%;
   --destructive-foreground: 210 40% 98%;
   
-  --border: 214 32% 91%;
-  --input: 214 32% 91%;
-  --ring: 245 85% 60%;
+  --border: 30 15% 90%;
+  --input: 30 15% 90%;
+  --ring: 24 90% 45%;
   
   --radius: 0.75rem;
   
@@ -49,24 +49,24 @@
   --background: 222 47% 11%;
   --foreground: 210 40% 98%;
   
-  --primary: 245 85% 65%;
-  --primary-foreground: 222 47% 11%;
+  --primary: 24 90% 50%;
+  --primary-foreground: 0 0% 100%;
   
-  --secondary: 217 33% 17%;
+  --secondary: 220 33% 17%;
   --secondary-foreground: 210 40% 98%;
   
-  --accent: 12 90% 65%;
-  --accent-foreground: 210 40% 98%;
+  --accent: 30 85% 55%;
+  --accent-foreground: 0 0% 100%;
   
-  --muted: 217 33% 17%;
+  --muted: 220 33% 17%;
   --muted-foreground: 215 20% 65%;
   
   --destructive: 0 62% 30%;
   --destructive-foreground: 210 40% 98%;
   
-  --border: 217 33% 17%;
-  --input: 217 33% 17%;
-  --ring: 245 85% 65%;
+  --border: 220 33% 17%;
+  --input: 220 33% 17%;
+  --ring: 24 90% 50%;
 }
 
 @layer base {

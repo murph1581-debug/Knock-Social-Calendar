@@ -55,7 +55,12 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
   };
 
-  const getTypeStyles = (type: string, openToJoin: boolean) => {
+  const getTypeStyles = (type: string, openToJoin: boolean, isMasked?: boolean) => {
+    // Masked events show as gray/busy
+    if (isMasked) {
+      return "bg-gray-200 border-gray-400 text-gray-600 opacity-75 cursor-default";
+    }
+    
     switch (type) {
       case "available":
         return "bg-emerald-100 border-emerald-300 text-emerald-900 hover:bg-emerald-200";
@@ -63,8 +68,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         return "bg-rose-100 border-rose-300 text-rose-900 opacity-80";
       case "event":
         return openToJoin 
-          ? "bg-indigo-100 border-indigo-300 text-indigo-900 hover:bg-indigo-200" 
-          : "bg-blue-50 border-blue-200 text-blue-800";
+          ? "bg-orange-100 border-orange-300 text-orange-900 hover:bg-orange-200" 
+          : "bg-orange-50 border-orange-200 text-orange-800";
       default:
         return "bg-gray-100 border-gray-300 text-gray-900";
     }
@@ -138,15 +143,19 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     layoutId={`entry-${entry.id}`}
                     key={entry.id}
                     className={cn(
-                      "absolute inset-x-1 rounded-md border p-2 text-xs cursor-pointer shadow-sm overflow-hidden z-10 transition-all",
-                      getTypeStyles(entry.type, entry.openToJoin || false)
+                      "absolute inset-x-1 rounded-md border p-2 text-xs shadow-sm overflow-hidden z-10 transition-all",
+                      entry.isMasked ? "" : "cursor-pointer",
+                      getTypeStyles(entry.type, entry.openToJoin || false, entry.isMasked)
                     )}
                     style={getEventStyle(entry)}
                     onClick={(e) => {
                       e.stopPropagation();
-                      onEventClick(entry);
+                      // Don't open event dialog for masked entries
+                      if (!entry.isMasked) {
+                        onEventClick(entry);
+                      }
                     }}
-                    whileHover={{ scale: 1.02, zIndex: 20 }}
+                    whileHover={entry.isMasked ? {} : { scale: 1.02, zIndex: 20 }}
                     initial={{ opacity: 0, scale: 0.9 }}
                     animate={{ opacity: 1, scale: 1 }}
                   >
@@ -154,13 +163,13 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                       {entry.type === 'available' && <Clock className="w-3 h-3" />}
                       {entry.title}
                     </div>
-                    {entry.location && (
+                    {entry.location && !entry.isMasked && (
                       <div className="flex items-center gap-1 text-[10px] opacity-80 truncate mt-0.5">
                         <MapPin className="w-2.5 h-2.5" />
                         {entry.location}
                       </div>
                     )}
-                    {entry.type === 'event' && entry.openToJoin && (
+                    {entry.type === 'event' && entry.openToJoin && !entry.isMasked && (
                       <div className="absolute bottom-1 right-1">
                          <div className="bg-white/30 backdrop-blur rounded-full px-1.5 py-0.5 text-[10px] flex items-center gap-0.5">
                            <Users className="w-2.5 h-2.5" />

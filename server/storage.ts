@@ -194,7 +194,33 @@ export class DatabaseStorage implements IStorage {
         const user = await this.getUser(att.userId);
         return { ...att, user: user! };
       }));
-      return { ...entry, host: host!, attendees: attendeesWithUsers };
+      
+      // Check if viewer is host, attendee, or invited
+      const isHost = userId === viewerId;
+      const viewerAttendance = attendees.find(a => a.userId === viewerId);
+      const isAttendee = !!viewerAttendance;
+      
+      // Check if event has confirmed attendees (going or maybe)
+      const hasConfirmedAttendees = attendees.some(a => a.status === 'going' || a.status === 'maybe');
+      
+      // Mask event details if: viewer is not host/attendee AND event has confirmed attendees
+      const shouldMask = !isHost && !isAttendee && hasConfirmedAttendees && entry.type === 'event';
+      
+      if (shouldMask) {
+        // Return masked version - show as "Busy" without details
+        return { 
+          ...entry, 
+          title: "Busy",
+          description: null,
+          location: null,
+          host: host!, 
+          attendees: [], // Hide attendee list from non-attendees
+          isAttendee: false,
+          isMasked: true
+        };
+      }
+      
+      return { ...entry, host: host!, attendees: attendeesWithUsers, isAttendee, isMasked: false };
     }));
   }
 
