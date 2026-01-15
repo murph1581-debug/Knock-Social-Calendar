@@ -219,13 +219,15 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
 
               {groups.map((group) => (
                 <div key={group.id} className="bg-white rounded-lg border" data-testid={`group-${group.id}`}>
-                  <button
-                    type="button"
-                    className="flex items-center justify-between w-full p-3 text-left"
-                    onClick={() => toggleGroupExpanded(group.id)}
-                    data-testid={`button-toggle-group-${group.id}`}
+                  <div
+                    className="flex items-center justify-between w-full p-3"
                   >
-                    <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      className="flex items-center gap-2 flex-1 text-left"
+                      onClick={() => toggleGroupExpanded(group.id)}
+                      data-testid={`button-toggle-group-${group.id}`}
+                    >
                       {expandedGroups.has(group.id) ? (
                         <ChevronDown className="w-4 h-4 text-muted-foreground" />
                       ) : (
@@ -233,20 +235,17 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                       )}
                       <span className="font-medium text-sm">{group.name}</span>
                       <span className="text-xs text-muted-foreground">({group.members.length})</span>
-                    </div>
+                    </button>
                     <Button 
                       variant="ghost" 
                       size="icon" 
                       className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        deleteGroup(group.id);
-                      }}
+                      onClick={() => deleteGroup(group.id)}
                       data-testid={`button-delete-group-${group.id}`}
                     >
                       <Trash2 className="w-3 h-3" />
                     </Button>
-                  </button>
+                  </div>
                   
                   {expandedGroups.has(group.id) && (
                     <div className="px-3 pb-3 space-y-2">
