@@ -304,8 +304,7 @@ export default function Dashboard() {
             {selectedFriend && (
               <Button variant="ghost" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 text-xs border shrink-0" data-testid="button-back-to-me">
                 <X className="w-3 h-3 mr-1" />
-                <span className="hidden sm:inline">Back to My Calendar</span>
-                <span className="sm:hidden">Back</span>
+                My Cal
               </Button>
             )}
           </div>
