@@ -102,14 +102,20 @@ export function EventDialog({
   useEffect(() => {
     if (isOpen) {
       if (existingEvent) {
+        // Convert ISO date strings to datetime-local format (yyyy-MM-ddTHH:mm)
+        const startDate = new Date(existingEvent.startTime as unknown as string);
+        const endDate = new Date(existingEvent.endTime as unknown as string);
+        const formattedStart = format(startDate, "yyyy-MM-dd'T'HH:mm");
+        const formattedEnd = format(endDate, "yyyy-MM-dd'T'HH:mm");
+        
         form.reset({
           title: existingEvent.title,
           description: existingEvent.description || "",
           location: existingEvent.location || "",
           type: existingEvent.type as any,
           openToJoin: existingEvent.openToJoin || false,
-          startTime: existingEvent.startTime as unknown as string,
-          endTime: existingEvent.endTime as unknown as string,
+          startTime: formattedStart,
+          endTime: formattedEnd,
           visibility: existingEvent.visibility as any || "all_friends",
           visibleToGroupId: existingEvent.visibleToGroupId || null,
           visibleToFriendIds: (existingEvent as any).visibleToFriendIds || [],

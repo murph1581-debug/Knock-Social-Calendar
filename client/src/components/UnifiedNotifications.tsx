@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Bell, Check, X, Calendar, Clock, Users, MapPin, HelpCircle } from "lucide-react";
+import { Bell, Check, X, Calendar, Clock, Users, MapPin, HelpCircle, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -18,7 +18,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, specificEvents, refetch: refetchNotifications } = useNotifications();
+  const { hangoutRequests, specificEvents, eventChanges, refetch: refetchNotifications, markEventChangeRead } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -65,7 +65,7 @@ export function UnifiedNotifications() {
     return userAttendee?.status !== "invited";
   });
 
-  const totalNotifications = hangoutRequests.length + rsvpEvents.length;
+  const totalNotifications = hangoutRequests.length + rsvpEvents.length + eventChanges.length;
 
   useEffect(() => {
     if (totalNotifications > previousCount && previousCount > 0) {
@@ -166,6 +166,9 @@ export function UnifiedNotifications() {
                 </TabsTrigger>
                 <TabsTrigger value="invites" className="flex-1" data-testid="tab-invites">
                   Invites {rsvpEvents.length > 0 && `(${rsvpEvents.length})`}
+                </TabsTrigger>
+                <TabsTrigger value="updates" className="flex-1" data-testid="tab-updates">
+                  Updates {eventChanges.length > 0 && `(${eventChanges.length})`}
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -310,6 +313,69 @@ export function UnifiedNotifications() {
                             >
                               <Check className="w-4 h-4 mr-1" />
                               Yes
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </ScrollArea>
+            </TabsContent>
+
+            <TabsContent value="updates" className="m-0">
+              <ScrollArea className="max-h-80">
+                {eventChanges.length === 0 ? (
+                  <div className="p-6 text-center text-muted-foreground">
+                    <RefreshCw className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                    <p className="text-sm">No event updates</p>
+                  </div>
+                ) : (
+                  <div className="divide-y">
+                    {eventChanges.map((change) => {
+                      const oldStart = new Date(change.oldStartTime as unknown as string);
+                      const newStart = new Date(change.newStartTime as unknown as string);
+                      const oldEnd = new Date(change.oldEndTime as unknown as string);
+                      const newEnd = new Date(change.newEndTime as unknown as string);
+                      
+                      return (
+                        <div key={change.id} className="p-3" data-testid={`event-change-${change.id}`}>
+                          <div className="flex items-start gap-3">
+                            <Avatar className="h-10 w-10">
+                              <AvatarImage src={change.host?.profileImageUrl || undefined} />
+                              <AvatarFallback>
+                                {(change.host?.username || change.host?.firstName || change.host?.email || "?")[0].toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm">
+                                {change.event?.title} - Time Changed
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                by {change.host?.username || change.host?.firstName || "Host"}
+                              </p>
+                              <div className="mt-2 space-y-1 text-xs">
+                                <div className="flex items-center gap-1 text-red-500 line-through">
+                                  <Clock className="w-3 h-3" />
+                                  {format(oldStart, "EEE, MMM d")} at {format(oldStart, "h:mm a")} - {format(oldEnd, "h:mm a")}
+                                </div>
+                                <div className="flex items-center gap-1 text-green-600 font-medium">
+                                  <Clock className="w-3 h-3" />
+                                  {format(newStart, "EEE, MMM d")} at {format(newStart, "h:mm a")} - {format(newEnd, "h:mm a")}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <div className="flex justify-end mt-3">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => markEventChangeRead(change.id)}
+                              data-testid={`dismiss-change-${change.id}`}
+                            >
+                              <Check className="w-4 h-4 mr-1" />
+                              Got it
                             </Button>
                           </div>
                         </div>

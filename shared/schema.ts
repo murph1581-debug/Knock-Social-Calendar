@@ -83,6 +83,20 @@ export const hangoutRequests = pgTable("hangout_requests", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Event change notifications - when an event's time/date changes, notify attendees
+export const eventChangeNotifications = pgTable("event_change_notifications", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id").notNull().references(() => calendarEntries.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  changeType: text("change_type", { enum: ["time_changed", "cancelled"] }).notNull(),
+  oldStartTime: timestamp("old_start_time"),
+  oldEndTime: timestamp("old_end_time"),
+  newStartTime: timestamp("new_start_time"),
+  newEndTime: timestamp("new_end_time"),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // === SCHEMAS ===
 
 export const insertFriendshipSchema = createInsertSchema(friendships).omit({ 
@@ -115,6 +129,12 @@ export const insertHangoutRequestSchema = createInsertSchema(hangoutRequests).om
   resultingEventId: true
 });
 
+export const insertEventChangeNotificationSchema = createInsertSchema(eventChangeNotifications).omit({
+  id: true,
+  createdAt: true,
+  isRead: true
+});
+
 // === EXPLICIT API CONTRACT TYPES ===
 
 // Insert types
@@ -131,6 +151,8 @@ export type CalendarEntry = typeof calendarEntries.$inferSelect;
 export type EventAttendee = typeof eventAttendees.$inferSelect;
 export type HangoutRequest = typeof hangoutRequests.$inferSelect;
 export type InsertHangoutRequest = z.infer<typeof insertHangoutRequestSchema>;
+export type EventChangeNotification = typeof eventChangeNotifications.$inferSelect;
+export type InsertEventChangeNotification = z.infer<typeof insertEventChangeNotificationSchema>;
 
 // Response types
 export type FriendshipResponse = Friendship & { 
@@ -151,4 +173,9 @@ export type CalendarEntryResponse = CalendarEntry & {
 export type HangoutRequestResponse = HangoutRequest & {
   requester: User;
   availableSlot?: CalendarEntry;
+};
+
+export type EventChangeNotificationResponse = EventChangeNotification & {
+  event: CalendarEntry;
+  host: User;
 };

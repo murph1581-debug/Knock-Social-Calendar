@@ -187,11 +187,39 @@ export async function registerRoutes(
 
     const body = api.calendar.update.input.parse(req.body);
     const updates: any = { ...body };
-    if (body.startTime) updates.startTime = new Date(body.startTime);
-    if (body.endTime) updates.endTime = new Date(body.endTime);
+    const newStartTime = body.startTime ? new Date(body.startTime) : null;
+    const newEndTime = body.endTime ? new Date(body.endTime) : null;
+    if (newStartTime) updates.startTime = newStartTime;
+    if (newEndTime) updates.endTime = newEndTime;
     if (body.recurrenceEndDate) updates.recurrenceEndDate = new Date(body.recurrenceEndDate);
 
+    // Check if time has changed and there are attendees
+    const oldStartTime = new Date(existing.startTime as unknown as string);
+    const oldEndTime = new Date(existing.endTime as unknown as string);
+    const timeChanged = (newStartTime && newStartTime.getTime() !== oldStartTime.getTime()) || 
+                       (newEndTime && newEndTime.getTime() !== oldEndTime.getTime());
+
     const updated = await storage.updateCalendarEntry(Number(id), updates);
+
+    // If time changed and there are attendees, create notifications
+    if (timeChanged && existing.attendees && existing.attendees.length > 0) {
+      const attendeeUserIds = existing.attendees
+        .filter(a => a.status === 'going' || a.status === 'maybe' || a.status === 'invited')
+        .map(a => a.userId);
+      
+      if (attendeeUserIds.length > 0) {
+        await storage.createEventChangeNotifications(
+          Number(id),
+          attendeeUserIds,
+          "time_changed",
+          oldStartTime,
+          oldEndTime,
+          newStartTime || oldStartTime,
+          newEndTime || oldEndTime
+        );
+      }
+    }
+
     res.json(updated);
   });
 
@@ -424,7 +452,17 @@ export async function registerRoutes(
     // Get events specifically shared with user (not all_friends)
     const specificEvents = await storage.getSpecificEventNotifications(userId);
     
-    res.json({ hangoutRequests, specificEvents });
+    // Get event change notifications (time changes)
+    const eventChanges = await storage.getEventChangeNotifications(userId);
+    
+    res.json({ hangoutRequests, specificEvents, eventChanges });
+  });
+
+  // Mark event change notification as read
+  app.post(api.notifications.markEventChangeRead.path, isAuthenticated, async (req, res) => {
+    const { id } = req.params;
+    await storage.markEventChangeNotificationRead(Number(id));
+    res.json({ success: true });
   });
 
   app.get(api.notifications.today.path, isAuthenticated, async (req, res) => {

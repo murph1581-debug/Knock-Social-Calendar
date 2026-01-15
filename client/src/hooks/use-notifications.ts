@@ -1,9 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
-import type { HangoutRequestResponse, CalendarEntryResponse } from "@shared/schema";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse } from "@shared/schema";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { api, buildUrl } from "@shared/routes";
 
 export type NotificationsData = {
   hangoutRequests: HangoutRequestResponse[];
   specificEvents: CalendarEntryResponse[];
+  eventChanges: EventChangeNotificationResponse[];
 };
 
 export function useNotifications() {
@@ -11,11 +14,25 @@ export function useNotifications() {
     queryKey: ["/api/notifications"],
   });
 
+  const markEventChangeReadMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "POST",
+        buildUrl(api.notifications.markEventChangeRead.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
   return {
     hangoutRequests: data?.hangoutRequests || [],
     specificEvents: data?.specificEvents || [],
+    eventChanges: data?.eventChanges || [],
     isLoading,
     refetch,
+    markEventChangeRead: markEventChangeReadMutation.mutate,
   };
 }
 

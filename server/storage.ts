@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest,
+  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
-  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest
+  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse
 } from "@shared/schema";
 import { eq, or, and, ne, desc, inArray } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
@@ -54,6 +54,11 @@ export interface IStorage {
   
   // Today's events - events user is invited to, open events from friends, and confirmed events
   getTodayEvents(userId: string): Promise<CalendarEntryResponse[]>;
+  
+  // Event change notifications - notify attendees when event times change
+  createEventChangeNotifications(entryId: number, attendeeUserIds: string[], changeType: "time_changed" | "cancelled", oldStart: Date, oldEnd: Date, newStart: Date, newEnd: Date): Promise<void>;
+  getEventChangeNotifications(userId: string): Promise<EventChangeNotificationResponse[]>;
+  markEventChangeNotificationRead(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -567,6 +572,57 @@ export class DatabaseStorage implements IStorage {
         isMasked: false 
       };
     }));
+  }
+
+  // --- Event Change Notifications ---
+  async createEventChangeNotifications(
+    entryId: number, 
+    attendeeUserIds: string[], 
+    changeType: "time_changed" | "cancelled", 
+    oldStart: Date, 
+    oldEnd: Date, 
+    newStart: Date, 
+    newEnd: Date
+  ): Promise<void> {
+    for (const userId of attendeeUserIds) {
+      await db.insert(eventChangeNotifications).values({
+        entryId,
+        userId,
+        changeType,
+        oldStartTime: oldStart,
+        oldEndTime: oldEnd,
+        newStartTime: newStart,
+        newEndTime: newEnd,
+      });
+    }
+  }
+
+  async getEventChangeNotifications(userId: string): Promise<EventChangeNotificationResponse[]> {
+    const notifications = await db.select()
+      .from(eventChangeNotifications)
+      .where(
+        and(
+          eq(eventChangeNotifications.userId, userId),
+          eq(eventChangeNotifications.isRead, false)
+        )
+      )
+      .orderBy(desc(eventChangeNotifications.createdAt));
+    
+    return Promise.all(notifications.map(async (notif) => {
+      const entry = await db.select().from(calendarEntries).where(eq(calendarEntries.id, notif.entryId)).then(r => r[0]);
+      const host = await this.getUser(entry?.userId || "");
+      return {
+        ...notif,
+        event: entry!,
+        host: host!
+      };
+    }));
+  }
+
+  async markEventChangeNotificationRead(id: number): Promise<void> {
+    await db.update(eventChangeNotifications)
+      .set({ isRead: true })
+      .where(eq(eventChangeNotifications.id, id));
   }
 }
 

@@ -304,6 +304,7 @@ export const api = {
         200: z.object({
           hangoutRequests: z.array(z.any()),
           specificEvents: z.array(z.any()),
+          eventChanges: z.array(z.any()),
         }),
       },
     },
@@ -312,6 +313,13 @@ export const api = {
       path: '/api/notifications/today',
       responses: {
         200: z.array(z.any()),
+      },
+    },
+    markEventChangeRead: {
+      method: 'POST' as const,
+      path: '/api/notifications/event-change/:id/read',
+      responses: {
+        200: z.object({ success: z.boolean() }),
       },
     },
   },
