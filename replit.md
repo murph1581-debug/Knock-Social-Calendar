@@ -1,8 +1,8 @@
-# SyncUp - Social Calendar Application
+# Knock - Social Calendar Application
 
 ## Overview
 
-SyncUp is a social calendar application that enables users to coordinate schedules with friends. Users can create calendar entries (available times, unavailable periods, or events), manage friendships, organize friends into groups, and join or invite others to events. The app uses Replit Auth for authentication and provides a weekly calendar grid view with real-time friend status visibility.
+Knock is a social calendar application that enables users to coordinate schedules with friends. Users can create calendar entries (available times, unavailable periods, or events), manage friendships, organize friends into groups, and join or invite others to events. The app uses Replit Auth for authentication and provides a weekly calendar grid view with real-time friend status visibility. A knock-knock notification sound plays when new friend requests arrive.
 
 ## User Preferences
 

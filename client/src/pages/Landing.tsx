@@ -1,7 +1,8 @@
 import { Link } from "wouter";
 import { motion } from "framer-motion";
-import { Calendar, Users, Clock, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Users, Clock, ArrowRight, CheckCircle2, DoorOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import knockIcon from "@assets/generated_images/door_opening_app_icon.png";
 
 export default function Landing() {
   return (
@@ -10,10 +11,8 @@ export default function Landing() {
       <nav className="fixed w-full z-50 glass border-b border-white/20">
         <div className="container mx-auto px-6 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2 font-display font-bold text-xl tracking-tight">
-            <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center text-white">
-              <Calendar className="w-5 h-5" />
-            </div>
-            SyncUp
+            <img src={knockIcon} alt="Knock" className="w-8 h-8 rounded-lg" />
+            Knock
           </div>
           <div className="flex items-center gap-4">
             <Button variant="ghost" className="hidden md:flex" asChild>
@@ -133,8 +132,8 @@ export default function Landing() {
                 desc: "See who's going to events and join in with a single click."
               },
               {
-                icon: <Calendar className="w-6 h-6 text-indigo-600" />,
-                title: "Seamless Sync",
+                icon: <DoorOpen className="w-6 h-6 text-indigo-600" />,
+                title: "Knock & Join",
                 desc: "Your social life organized in one beautiful, clutter-free view."
               }
             ].map((feature, i) => (
