@@ -115,7 +115,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     if (!isJumpingToToday) {
       setMobileStartIndex(0);
     }
-  }, [currentDate, isJumpingToToday]);
+    // Only trigger on currentDate changes, not on isJumpingToToday changes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentDate]);
 
   const weekEntries = useMemo(() => {
     return entries.filter(entry => {
