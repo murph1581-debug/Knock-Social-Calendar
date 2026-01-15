@@ -280,8 +280,8 @@ export default function Dashboard() {
             {/* Mobile Menu */}
             <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" size="icon" className="lg:hidden" data-testid="button-mobile-menu">
-                  <Menu className="w-10 h-10 text-orange-500 stroke-[3]" />
+                <Button variant="ghost" className="lg:hidden h-12 w-16 p-1" data-testid="button-mobile-menu">
+                  <Menu className="w-14 h-12 text-orange-500 stroke-[3]" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 p-0">
