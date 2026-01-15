@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar, Star } from "lucide-react";
+import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar, Sun } from "lucide-react";
 import { useFriends } from "@/hooks/use-friends";
 import { useGroups } from "@/hooks/use-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -79,11 +79,15 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
           {/* Today's Events Button */}
           <Button 
             variant="outline"
-            className="w-full gap-2 justify-start text-yellow-600 border-yellow-300 hover:bg-yellow-50"
+            className={`w-full gap-2 justify-start ${
+              isViewingOwnCalendar 
+                ? "text-orange-500 border-orange-300 hover:bg-orange-50" 
+                : "text-purple-500 border-purple-300 hover:bg-purple-50"
+            }`}
             onClick={onTodayEventsClick}
             data-testid="button-today-events"
           >
-            <Star className="w-4 h-4" />
+            <Sun className="w-5 h-5" />
             Things Going On Today
           </Button>
 
