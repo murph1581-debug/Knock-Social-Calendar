@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { User, FriendGroupResponse } from "@shared/schema";
@@ -68,6 +68,7 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
           <DialogContent>
             <DialogHeader>
               <DialogTitle>Find People</DialogTitle>
+              <DialogDescription>Search for friends by name or email to add them.</DialogDescription>
             </DialogHeader>
             <form onSubmit={handleSearch} className="flex gap-2 mt-4">
               <Input 
