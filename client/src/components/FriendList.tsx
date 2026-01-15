@@ -97,11 +97,11 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Find People</DialogTitle>
-                <DialogDescription>Search for friends by name or email to add them.</DialogDescription>
+                <DialogDescription>Search for friends by username or email to add them.</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleSearch} className="flex gap-2 mt-4">
                 <Input 
-                  placeholder="Search by name or email..." 
+                  placeholder="Search by username or email..." 
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   data-testid="input-search-users"
@@ -119,10 +119,10 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                     <div className="flex items-center gap-2">
                       <Avatar>
                         <AvatarImage src={user.profileImageUrl || undefined} />
-                        <AvatarFallback>{(user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
+                        <AvatarFallback>{(user.username || user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
                       </Avatar>
                       <div>
-                        <div className="text-sm font-medium">{user.firstName} {user.lastName}</div>
+                        <div className="text-sm font-medium">{user.username || `${user.firstName} ${user.lastName}`.trim() || user.email}</div>
                         <div className="text-xs text-muted-foreground">{user.email}</div>
                       </div>
                     </div>
@@ -144,10 +144,10 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                   <div className="flex items-center gap-3 mb-3">
                     <Avatar className="w-8 h-8">
                       <AvatarImage src={req.friend.profileImageUrl || undefined} />
-                      <AvatarFallback>{(req.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
+                      <AvatarFallback>{(req.friend.username || req.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
                     </Avatar>
                     <div className="truncate">
-                      <div className="text-sm font-medium">{req.friend.firstName} {req.friend.lastName}</div>
+                      <div className="text-sm font-medium">{req.friend.username || `${req.friend.firstName} ${req.friend.lastName}`.trim() || req.friend.email}</div>
                       <div className="text-xs text-muted-foreground">{req.friend.email}</div>
                     </div>
                   </div>
@@ -219,7 +219,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                   <div className="space-y-1">
                     {group.members.map((member) => (
                       <div key={member.id} className="flex items-center justify-between text-xs py-1 px-2 bg-gray-50 rounded">
-                        <span>{member.firstName || member.email}</span>
+                        <span>{member.username || member.firstName || member.email}</span>
                         <Button
                           variant="ghost"
                           size="icon"
@@ -253,7 +253,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                             .filter(f => !group.members.some(m => m.id === f.friend.id))
                             .map(f => (
                               <SelectItem key={f.friend.id} value={f.friend.id}>
-                                {f.friend.firstName || f.friend.email}
+                                {f.friend.username || f.friend.firstName || f.friend.email}
                               </SelectItem>
                             ))
                           }
@@ -299,11 +299,11 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                 <div className="flex items-center gap-3 overflow-hidden">
                   <Avatar className="w-9 h-9 border-2 border-white shadow-sm">
                     <AvatarImage src={friendship.friend.profileImageUrl || undefined} />
-                    <AvatarFallback>{(friendship.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>{(friendship.friend.username || friendship.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="truncate">
                     <div className="text-sm font-medium leading-none">
-                      {friendship.friend.firstName || friendship.friend.email?.split('@')[0]} {friendship.friend.lastName}
+                      {friendship.friend.username || `${friendship.friend.firstName || ''} ${friendship.friend.lastName || ''}`.trim() || friendship.friend.email?.split('@')[0]}
                     </div>
                     <div className="text-[10px] text-muted-foreground mt-1">
                       Tap to view calendar

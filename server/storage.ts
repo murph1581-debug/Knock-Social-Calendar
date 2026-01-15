@@ -172,7 +172,8 @@ export class DatabaseStorage implements IStorage {
     const allUsers = await db.select().from(users).limit(50); 
     return allUsers.filter(u => 
       u.id !== currentUserId && 
-      (u.firstName?.toLowerCase().includes(query.toLowerCase()) || 
+      (u.username?.toLowerCase().includes(query.toLowerCase()) ||
+       u.firstName?.toLowerCase().includes(query.toLowerCase()) || 
        u.lastName?.toLowerCase().includes(query.toLowerCase()) ||
        u.email?.toLowerCase().includes(query.toLowerCase()))
     );
