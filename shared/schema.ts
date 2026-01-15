@@ -63,7 +63,20 @@ export const eventAttendees = pgTable("event_attendees", {
   id: serial("id").primaryKey(),
   entryId: integer("entry_id").notNull().references(() => calendarEntries.id),
   userId: varchar("user_id").notNull().references(() => users.id),
-  status: text("status", { enum: ["going", "maybe", "invited"] }).notNull().default("going"),
+  status: text("status", { enum: ["going", "maybe", "invited", "requested"] }).notNull().default("going"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Hangout requests - when a friend wants to meet during an available time slot
+export const hangoutRequests = pgTable("hangout_requests", {
+  id: serial("id").primaryKey(),
+  availableSlotId: integer("available_slot_id").notNull().references(() => calendarEntries.id),
+  requesterId: varchar("requester_id").notNull().references(() => users.id),
+  title: text("title").notNull(),
+  proposedStartTime: timestamp("proposed_start_time").notNull(),
+  proposedEndTime: timestamp("proposed_end_time").notNull(),
+  status: text("status", { enum: ["pending", "accepted", "declined"] }).notNull().default("pending"),
+  resultingEventId: integer("resulting_event_id").references(() => calendarEntries.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -92,6 +105,13 @@ export const insertEventAttendeeSchema = createInsertSchema(eventAttendees).omit
   createdAt: true 
 });
 
+export const insertHangoutRequestSchema = createInsertSchema(hangoutRequests).omit({
+  id: true,
+  createdAt: true,
+  status: true,
+  resultingEventId: true
+});
+
 // === EXPLICIT API CONTRACT TYPES ===
 
 // Insert types
@@ -106,6 +126,8 @@ export type Friendship = typeof friendships.$inferSelect;
 export type FriendGroup = typeof friendGroups.$inferSelect;
 export type CalendarEntry = typeof calendarEntries.$inferSelect;
 export type EventAttendee = typeof eventAttendees.$inferSelect;
+export type HangoutRequest = typeof hangoutRequests.$inferSelect;
+export type InsertHangoutRequest = z.infer<typeof insertHangoutRequestSchema>;
 
 // Response types
 export type FriendshipResponse = Friendship & { 
@@ -121,4 +143,9 @@ export type CalendarEntryResponse = CalendarEntry & {
   host?: User; 
   isAttendee?: boolean;
   isMasked?: boolean; // true when viewer is not attendee/host and event has accepted attendees
+};
+
+export type HangoutRequestResponse = HangoutRequest & {
+  requester: User;
+  availableSlot?: CalendarEntry;
 };

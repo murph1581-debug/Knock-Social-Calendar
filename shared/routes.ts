@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertCalendarEntrySchema, insertFriendGroupSchema } from './schema';
+import { insertCalendarEntrySchema, insertFriendGroupSchema, insertHangoutRequestSchema } from './schema';
 
 // ============================================
 // SHARED ERROR SCHEMAS
@@ -223,6 +223,49 @@ export const api = {
       responses: {
         200: z.any(),
         400: errorSchemas.validation,
+      },
+    },
+  },
+
+  // Hangout Requests
+  hangouts: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/hangouts',
+      responses: {
+        200: z.array(z.any()),
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/hangouts',
+      input: insertHangoutRequestSchema.extend({
+        proposedStartTime: z.string(),
+        proposedEndTime: z.string(),
+      }),
+      responses: {
+        201: z.any(),
+        400: errorSchemas.validation,
+      },
+    },
+    respond: {
+      method: 'PATCH' as const,
+      path: '/api/hangouts/:id/respond',
+      input: z.object({
+        status: z.enum(['accepted', 'declined']),
+        openToOthers: z.boolean().optional(),
+      }),
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
+    get: {
+      method: 'GET' as const,
+      path: '/api/hangouts/:id',
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
       },
     },
   },

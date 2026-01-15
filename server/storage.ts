@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup,
+  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
-  type CalendarEntryResponse, type FriendGroupResponse
+  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest
 } from "@shared/schema";
 import { eq, or, and, ne, desc, inArray } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
@@ -40,6 +40,12 @@ export interface IStorage {
   joinEvent(entryId: number, userId: string, status: "going" | "maybe" | "invited"): Promise<EventAttendee>;
   leaveEvent(entryId: number, userId: string): Promise<void>;
   inviteToEvent(entryId: number, friendId: string): Promise<EventAttendee>;
+  
+  // Hangout Requests
+  getHangoutRequests(userId: string): Promise<HangoutRequestResponse[]>;
+  createHangoutRequest(data: InsertHangoutRequest): Promise<HangoutRequestResponse>;
+  updateHangoutRequestStatus(id: number, status: "accepted" | "declined", resultingEventId?: number): Promise<HangoutRequest | undefined>;
+  getHangoutRequest(id: number): Promise<HangoutRequestResponse | undefined>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -289,6 +295,58 @@ export class DatabaseStorage implements IStorage {
 
   async inviteToEvent(entryId: number, friendId: string): Promise<EventAttendee> {
     return await this.joinEvent(entryId, friendId, "invited");
+  }
+
+  // --- Hangout Requests ---
+  async getHangoutRequests(userId: string): Promise<HangoutRequestResponse[]> {
+    // Get requests for available slots owned by this user
+    const userSlots = await db.select({ id: calendarEntries.id })
+      .from(calendarEntries)
+      .where(and(eq(calendarEntries.userId, userId), eq(calendarEntries.type, "available")));
+    
+    const slotIds = userSlots.map(s => s.id);
+    if (slotIds.length === 0) return [];
+
+    const requests = await db.select()
+      .from(hangoutRequests)
+      .where(and(
+        inArray(hangoutRequests.availableSlotId, slotIds),
+        eq(hangoutRequests.status, "pending")
+      ))
+      .orderBy(desc(hangoutRequests.createdAt));
+
+    return Promise.all(requests.map(async (req) => {
+      const requester = await this.getUser(req.requesterId);
+      const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, req.availableSlotId)).limit(1);
+      return { ...req, requester: requester!, availableSlot: slot[0] };
+    }));
+  }
+
+  async createHangoutRequest(data: InsertHangoutRequest): Promise<HangoutRequestResponse> {
+    const [request] = await db.insert(hangoutRequests).values(data).returning();
+    const requester = await this.getUser(request.requesterId);
+    const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, request.availableSlotId)).limit(1);
+    return { ...request, requester: requester!, availableSlot: slot[0] };
+  }
+
+  async updateHangoutRequestStatus(id: number, status: "accepted" | "declined", resultingEventId?: number): Promise<HangoutRequest | undefined> {
+    const updateData: Partial<HangoutRequest> = { status };
+    if (resultingEventId) {
+      updateData.resultingEventId = resultingEventId;
+    }
+    const [updated] = await db.update(hangoutRequests)
+      .set(updateData)
+      .where(eq(hangoutRequests.id, id))
+      .returning();
+    return updated;
+  }
+
+  async getHangoutRequest(id: number): Promise<HangoutRequestResponse | undefined> {
+    const [request] = await db.select().from(hangoutRequests).where(eq(hangoutRequests.id, id));
+    if (!request) return undefined;
+    const requester = await this.getUser(request.requesterId);
+    const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, request.availableSlotId)).limit(1);
+    return { ...request, requester: requester!, availableSlot: slot[0] };
   }
 }
 

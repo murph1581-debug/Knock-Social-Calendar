@@ -105,15 +105,23 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
   };
 
-  const getTypeStyles = (type: string, openToJoin: boolean, isMasked?: boolean) => {
+  const getTypeStyles = (entry: CalendarEntryResponse) => {
+    const { type, openToJoin, isMasked, attendees } = entry;
+    const hasConfirmedAttendees = attendees?.some(a => a.status === 'going') || false;
+    
     if (isMasked) {
       return "bg-gray-200 border-gray-400 text-gray-600 opacity-75 cursor-default";
+    }
+    
+    // Confirmed hangouts/events with attendees show in blue
+    if (type === 'event' && hasConfirmedAttendees) {
+      return "bg-blue-100 border-blue-300 text-blue-900 hover:bg-blue-200";
     }
     
     if (isFriendCalendar) {
       switch (type) {
         case "available":
-          return "bg-emerald-100 border-emerald-300 text-emerald-900 hover:bg-emerald-200";
+          return "bg-emerald-100 border-emerald-300 text-emerald-900 hover:bg-emerald-200 cursor-pointer";
         case "unavailable":
           return "bg-rose-100 border-rose-300 text-rose-900 opacity-80";
         case "event":
@@ -127,7 +135,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
     switch (type) {
       case "available":
-        return "bg-emerald-100 border-emerald-300 text-emerald-900 hover:bg-emerald-200";
+        return "bg-emerald-100 border-emerald-300 text-emerald-900";
       case "unavailable":
         return "bg-rose-100 border-rose-300 text-rose-900 opacity-80";
       case "event":
@@ -221,7 +229,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     className={cn(
                       "absolute inset-x-0.5 md:inset-x-1 rounded-md border p-1 md:p-2 text-[10px] md:text-xs shadow-sm overflow-hidden z-10 transition-all",
                       entry.isMasked ? "" : "cursor-pointer",
-                      getTypeStyles(entry.type, entry.openToJoin || false, entry.isMasked)
+                      getTypeStyles(entry)
                     )}
                     style={getEventStyle(entry)}
                     onClick={(e) => {

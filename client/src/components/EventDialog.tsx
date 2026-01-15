@@ -207,6 +207,25 @@ export function EventDialog({
               )}
             />
 
+            {isOwner && !existingEvent && (
+              <div className="flex items-center space-x-2 p-3 bg-green-50 dark:bg-green-950 rounded-lg border border-green-200 dark:border-green-800">
+                <Checkbox
+                  id="availableTimeSlot"
+                  checked={watchedType === "available"}
+                  onCheckedChange={(checked) => {
+                    form.setValue("type", checked ? "available" : "event");
+                  }}
+                  data-testid="checkbox-available-time-slot"
+                />
+                <label
+                  htmlFor="availableTimeSlot"
+                  className="text-sm font-medium leading-none cursor-pointer"
+                >
+                  Create an available time slot
+                </label>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-4">
               <FormField
                 control={form.control}

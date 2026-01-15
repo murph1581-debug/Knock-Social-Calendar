@@ -5,12 +5,14 @@ import { useFriends } from "@/hooks/use-friends";
 import { CalendarGrid } from "@/components/CalendarGrid";
 import { FriendList } from "@/components/FriendList";
 import { EventDialog } from "@/components/EventDialog";
+import { HangoutRequestDialog } from "@/components/HangoutRequestDialog";
+import { HangoutNotifications } from "@/components/HangoutNotifications";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Bell, Plus, X, ChevronDown } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown } from "lucide-react";
 import { addWeeks, subWeeks, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
@@ -38,6 +40,9 @@ export default function Dashboard() {
   const [profileImageUrl, setProfileImageUrl] = useState("");
   
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  
+  const [isHangoutDialogOpen, setIsHangoutDialogOpen] = useState(false);
+  const [selectedAvailableSlot, setSelectedAvailableSlot] = useState<CalendarEntryResponse | null>(null);
 
   const prevPendingCount = useRef<number>(0);
   
@@ -114,6 +119,13 @@ export default function Dashboard() {
   };
 
   const handleEventClick = (entry: CalendarEntryResponse) => {
+    // If clicking on an available slot in a friend's calendar, open hangout request dialog
+    if (!isOwner && entry.type === 'available') {
+      setSelectedAvailableSlot(entry);
+      setIsHangoutDialogOpen(true);
+      return;
+    }
+    
     setSelectedEvent(entry);
     setSelectedSlot(undefined);
     setIsDialogOpen(true);
@@ -317,15 +329,8 @@ export default function Dashboard() {
               </Button>
             </div>
 
-            {/* Notifications Badge */}
-            {pendingRequests.length > 0 && (
-              <div className="relative lg:hidden">
-                <Bell className="w-5 h-5 text-muted-foreground" />
-                <span className="absolute -top-1 -right-1 bg-primary text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
-                  {pendingRequests.length}
-                </span>
-              </div>
-            )}
+            {/* Hangout Notifications */}
+            <HangoutNotifications />
 
             {/* User Section */}
             <div className="flex items-center gap-2 lg:gap-3 lg:pl-6 lg:border-l">
@@ -442,6 +447,16 @@ export default function Dashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Hangout Request Dialog */}
+      <HangoutRequestDialog
+        isOpen={isHangoutDialogOpen}
+        onClose={() => {
+          setIsHangoutDialogOpen(false);
+          setSelectedAvailableSlot(null);
+        }}
+        availableSlot={selectedAvailableSlot}
+      />
     </div>
   );
 }
