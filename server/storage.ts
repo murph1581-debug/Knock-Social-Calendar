@@ -244,25 +244,24 @@ export class DatabaseStorage implements IStorage {
       });
     }
 
-    // If viewing own calendar, also include events the user is attending (going or maybe)
-    if (userId === viewerId) {
-      const userAttendances = await db.select({ entryId: eventAttendees.entryId })
-        .from(eventAttendees)
-        .where(and(
-          eq(eventAttendees.userId, viewerId),
-          or(eq(eventAttendees.status, 'going'), eq(eventAttendees.status, 'maybe'))
-        ));
-      
-      const attendedEntryIds = userAttendances.map(a => a.entryId);
-      const ownEntryIds = entries.map(e => e.id);
-      const newEntryIds = attendedEntryIds.filter(id => !ownEntryIds.includes(id));
-      
-      if (newEntryIds.length > 0) {
-        const attendedEntries = await db.select()
-          .from(calendarEntries)
-          .where(inArray(calendarEntries.id, newEntryIds));
-        entries = [...entries, ...attendedEntries];
-      }
+    // Include events the calendar owner is attending (going or maybe)
+    // This works for both viewing own calendar and viewing a friend's calendar
+    const targetUserAttendances = await db.select({ entryId: eventAttendees.entryId })
+      .from(eventAttendees)
+      .where(and(
+        eq(eventAttendees.userId, userId),
+        or(eq(eventAttendees.status, 'going'), eq(eventAttendees.status, 'maybe'))
+      ));
+    
+    const attendedEntryIds = targetUserAttendances.map(a => a.entryId);
+    const existingEntryIds = entries.map(e => e.id);
+    const newEntryIds = attendedEntryIds.filter(id => !existingEntryIds.includes(id));
+    
+    if (newEntryIds.length > 0) {
+      const attendedEntries = await db.select()
+        .from(calendarEntries)
+        .where(inArray(calendarEntries.id, newEntryIds));
+      entries = [...entries, ...attendedEntries];
     }
 
     // Process all entries
