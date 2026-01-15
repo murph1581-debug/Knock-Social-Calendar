@@ -281,7 +281,7 @@ export default function Dashboard() {
             <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" className="lg:hidden h-12 w-16 p-1" data-testid="button-mobile-menu">
-                  <Menu className="w-14 h-12 text-orange-500 stroke-[3]" />
+                  <Menu className={`w-14 h-12 stroke-[3] ${selectedFriend ? 'text-purple-500' : 'text-orange-500'}`} />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 p-0">
@@ -302,8 +302,7 @@ export default function Dashboard() {
             
             {/* Back button when viewing friend's calendar */}
             {selectedFriend && (
-              <Button variant="ghost" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 text-xs border shrink-0" data-testid="button-back-to-me">
-                <X className="w-3 h-3 mr-1" />
+              <Button variant="outline" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 px-4 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" data-testid="button-back-to-me">
                 My Cal
               </Button>
             )}
