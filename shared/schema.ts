@@ -17,6 +17,22 @@ export const friendships = pgTable("friendships", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Friend Groups table
+export const friendGroups = pgTable("friend_groups", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Members of friend groups
+export const friendGroupMembers = pgTable("friend_group_members", {
+  id: serial("id").primaryKey(),
+  groupId: integer("group_id").notNull().references(() => friendGroups.id),
+  friendId: varchar("friend_id").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Calendar entries table
 export const calendarEntries = pgTable("calendar_entries", {
   id: serial("id").primaryKey(),
@@ -30,6 +46,9 @@ export const calendarEntries = pgTable("calendar_entries", {
   location: text("location"),
   // If true, friends can join this event (for 'event' type) or book this slot (for 'available' type)
   openToJoin: boolean("open_to_join").default(false),
+  // Visibility control
+  visibility: text("visibility", { enum: ["all_friends", "specific_group"] }).notNull().default("all_friends"),
+  visibleToGroupId: integer("visible_to_group_id").references(() => friendGroups.id),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -47,13 +66,19 @@ export const eventAttendees = pgTable("event_attendees", {
 export const insertFriendshipSchema = createInsertSchema(friendships).omit({ 
   id: true, 
   createdAt: true,
-  status: true // Status is handled by backend logic (starts as pending)
+  status: true 
+});
+
+export const insertFriendGroupSchema = createInsertSchema(friendGroups).omit({
+  id: true,
+  createdAt: true,
+  userId: true
 });
 
 export const insertCalendarEntrySchema = createInsertSchema(calendarEntries).omit({ 
   id: true, 
   createdAt: true,
-  userId: true // userId comes from auth context
+  userId: true 
 });
 
 export const insertEventAttendeeSchema = createInsertSchema(eventAttendees).omit({ 
@@ -66,24 +91,21 @@ export const insertEventAttendeeSchema = createInsertSchema(eventAttendees).omit
 // Base types
 export type User = typeof users.$inferSelect;
 export type Friendship = typeof friendships.$inferSelect;
+export type FriendGroup = typeof friendGroups.$inferSelect;
 export type CalendarEntry = typeof calendarEntries.$inferSelect;
 export type EventAttendee = typeof eventAttendees.$inferSelect;
 
-// Request types
-export type CreateFriendRequest = { receiverId: string };
-export type RespondFriendRequest = { status: "accepted" | "rejected" }; // rejected deletes the row
-
-// Calendar requests
-export type CreateCalendarEntryRequest = z.infer<typeof insertCalendarEntrySchema>;
-export type UpdateCalendarEntryRequest = Partial<CreateCalendarEntryRequest>;
-
 // Response types
 export type FriendshipResponse = Friendship & { 
-  friend: User // Resolved friend details
+  friend: User 
+};
+
+export type FriendGroupResponse = FriendGroup & {
+  members: User[]
 };
 
 export type CalendarEntryResponse = CalendarEntry & {
-  attendees?: (EventAttendee & { user: User })[]; // Include attendees with user details
-  host?: User; // Include host details
-  isAttendee?: boolean; // Is current user attending?
+  attendees?: (EventAttendee & { user: User })[]; 
+  host?: User; 
+  isAttendee?: boolean; 
 };
