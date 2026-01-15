@@ -1,12 +1,13 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight, Home } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type CalendarGridProps = {
   currentDate: Date;
@@ -33,6 +34,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [isJumpingToToday, setIsJumpingToToday] = useState(false);
 
   const [isMobile, setIsMobile] = useState(false);
   
@@ -43,9 +45,17 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  const visibleDays = isMobile 
-    ? allDays.slice(mobileStartIndex, mobileStartIndex + 3)
-    : allDays;
+  // For mobile, always show exactly 3 days - extend into next/prev week if needed
+  const getVisibleDays = () => {
+    if (!isMobile) return allDays;
+    
+    // Calculate the base start day for the visible window
+    const baseDay = addDays(weekStart, mobileStartIndex);
+    // Always return exactly 3 consecutive days
+    return [baseDay, addDays(baseDay, 1), addDays(baseDay, 2)];
+  };
+  
+  const visibleDays = getVisibleDays();
 
   const minSwipeDistance = 50;
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
@@ -67,20 +77,26 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     
     if (isLeftSwipe) {
       setSwipeDirection('left');
-      if (mobileStartIndex < allDays.length - 3) {
-        setMobileStartIndex(prev => prev + 3);
-      } else {
+      // Move forward 3 days
+      const newIndex = mobileStartIndex + 3;
+      if (newIndex >= 7) {
+        // Move to next week
         onDateChange?.(addDays(currentDate, 7));
-        setMobileStartIndex(0);
+        setMobileStartIndex(newIndex - 7);
+      } else {
+        setMobileStartIndex(newIndex);
       }
     }
     if (isRightSwipe) {
       setSwipeDirection('right');
-      if (mobileStartIndex > 0) {
-        setMobileStartIndex(prev => prev - 3);
-      } else {
+      // Move backward 3 days
+      const newIndex = mobileStartIndex - 3;
+      if (newIndex < 0) {
+        // Move to previous week
         onDateChange?.(subDays(currentDate, 7));
-        setMobileStartIndex(allDays.length - 3);
+        setMobileStartIndex(7 + newIndex);
+      } else {
+        setMobileStartIndex(newIndex);
       }
     }
   };
@@ -94,9 +110,12 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   }, [swipeDirection, mobileStartIndex]);
 
   // Reset mobileStartIndex when currentDate changes externally (e.g., month picker or week buttons)
+  // Skip reset when isJumpingToToday is true to preserve centered position
   useEffect(() => {
-    setMobileStartIndex(0);
-  }, [currentDate]);
+    if (!isJumpingToToday) {
+      setMobileStartIndex(0);
+    }
+  }, [currentDate, isJumpingToToday]);
 
   const weekEntries = useMemo(() => {
     return entries.filter(entry => {
@@ -167,6 +186,35 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     return isFriendCalendar ? "bg-purple-500" : "bg-primary";
   };
 
+  const getHeaderBgColor = () => {
+    return isFriendCalendar ? "bg-purple-50" : "bg-orange-50";
+  };
+
+  const getTimeColumnBgColor = () => {
+    return isFriendCalendar ? "bg-purple-50/50" : "bg-orange-50/50";
+  };
+
+  const [isJumpToTodayOpen, setIsJumpToTodayOpen] = useState(false);
+
+  const handleJumpToToday = () => {
+    const today = new Date();
+    // Calculate the target start index for today to be in center
+    const todayDayOfWeek = today.getDay();
+    // Convert to Monday-based index (Mon=0, Tue=1, etc.)
+    const mondayBasedIndex = todayDayOfWeek === 0 ? 6 : todayDayOfWeek - 1;
+    // We want today to be the center (position 1), so startIndex = mondayBasedIndex - 1
+    const targetStartIndex = Math.max(0, Math.min(mondayBasedIndex - 1, 4));
+    
+    // Set flag to prevent useEffect from resetting mobileStartIndex
+    setIsJumpingToToday(true);
+    setMobileStartIndex(targetStartIndex);
+    onDateChange?.(today);
+    setIsJumpToTodayOpen(false);
+    
+    // Reset flag after a tick
+    setTimeout(() => setIsJumpingToToday(false), 100);
+  };
+
   return (
     <div 
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
@@ -175,9 +223,35 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       onTouchEnd={onTouchEnd}
     >
       {/* Header: Days of Week */}
-      <div className={cn("grid border-b bg-gray-50/50 backdrop-blur", isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")}>
-        <div className="p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center">
-          {isMobile ? "" : `GMT${format(new Date(), "x")}`}
+      <div className={cn("grid border-b backdrop-blur", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")}>
+        <div className={cn("p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor())}>
+          {isMobile ? (
+            <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen}>
+              <PopoverTrigger asChild>
+                <button 
+                  className={cn(
+                    "w-6 h-6 rounded-full flex items-center justify-center hover-elevate",
+                    isFriendCalendar ? "bg-purple-500 text-white" : "bg-orange-500 text-white"
+                  )}
+                  data-testid="button-jump-to-today-trigger"
+                >
+                  <Home className="w-3 h-3" />
+                </button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-2 bg-card border shadow-lg" align="start">
+                <Button 
+                  size="sm" 
+                  onClick={handleJumpToToday}
+                  className={isFriendCalendar ? "bg-purple-600" : ""}
+                  data-testid="button-jump-to-today"
+                >
+                  Jump to Today
+                </Button>
+              </PopoverContent>
+            </Popover>
+          ) : (
+            `GMT${format(new Date(), "x")}`
+          )}
         </div>
         {visibleDays.map((day) => (
           <div 
@@ -205,10 +279,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
       
       {/* Grid: Time Slots */}
-      <div className="flex-1 overflow-y-auto relative custom-scrollbar" ref={scrollContainerRef}>
+      <div className="flex-1 overflow-y-auto relative custom-scrollbar overflow-x-hidden" ref={scrollContainerRef}>
         <div className={cn("grid relative", isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr] min-h-[1200px]" : "grid-cols-[3rem_repeat(7,1fr)] min-h-[1200px]")}>
           {/* Time Labels Column */}
-          <div className="border-r bg-gray-50/30 sticky left-0 z-50 w-10 md:w-12">
+          <div className={cn("border-r sticky left-0 z-50 w-10 md:w-12", getTimeColumnBgColor())}>
             {hours.map((hour) => (
               <div key={hour} className="h-12 md:h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pl-1 pr-1 md:pl-1 md:pr-2 text-right relative">
                 <span className="-top-2 relative">{format(setHours(new Date(), hour), "ha")}</span>
@@ -216,12 +290,22 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             ))}
           </div>
 
-          {/* Days Columns */}
-          {visibleDays.map((day) => {
-            const dayEntries = weekEntries.filter(e => isSameDay(parseISO(e.startTime as unknown as string), day));
+          {/* Days Columns with slide animation */}
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={`days-${visibleDays[0]?.toString()}`}
+              className={cn("contents")}
+              initial={{ x: swipeDirection === 'left' ? 300 : swipeDirection === 'right' ? -300 : 0, opacity: 0 }}
+              animate={{ x: 0, opacity: 1 }}
+              exit={{ x: swipeDirection === 'left' ? -300 : swipeDirection === 'right' ? 300 : 0, opacity: 0 }}
+              transition={{ type: "spring", stiffness: 300, damping: 30 }}
+            >
+              {visibleDays.map((day) => {
+                // For entries, we need to check if they fall on this specific day
+                const dayEntries = entries.filter(e => isSameDay(parseISO(e.startTime as unknown as string), day));
 
-            return (
-              <div key={day.toString()} className="relative border-r last:border-r-0 group">
+                return (
+                  <div key={day.toString()} className="relative border-r last:border-r-0 group">
                 {/* Background grid lines */}
                 {hours.map((hour) => (
                   <div 
@@ -279,8 +363,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   </motion.div>
                 ))}
               </div>
-            );
-          })}
+                );
+              })}
+            </motion.div>
+          </AnimatePresence>
         </div>
       </div>
     </div>

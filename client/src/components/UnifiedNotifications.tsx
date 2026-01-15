@@ -114,7 +114,7 @@ export function UnifiedNotifications() {
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-96 p-0" align="end">
+        <PopoverContent className="w-96 p-0 bg-card border shadow-lg" align="end">
           <Tabs defaultValue="hangouts" className="w-full">
             <div className="p-3 border-b">
               <h3 className="font-semibold mb-2">Notifications</h3>

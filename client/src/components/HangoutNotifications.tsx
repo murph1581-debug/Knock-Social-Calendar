@@ -110,7 +110,7 @@ export function HangoutNotifications() {
             )}
           </Button>
         </PopoverTrigger>
-        <PopoverContent className="w-80 p-0" align="end">
+        <PopoverContent className="w-80 p-0 bg-card border shadow-lg" align="end">
           <div className="p-3 border-b">
             <h3 className="font-semibold">Hangout Requests</h3>
             <p className="text-sm text-muted-foreground">

@@ -295,7 +295,7 @@ export default function Dashboard() {
                     <ChevronDown className="w-3 h-3" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 p-3" align="center">
+                <PopoverContent className="w-64 p-3 bg-card border shadow-lg" align="center">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <Button 
@@ -361,7 +361,7 @@ export default function Dashboard() {
                     <ChevronDown className="w-4 h-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end">
+                <DropdownMenuContent align="end" className="bg-card border shadow-lg">
                   <DropdownMenuItem onClick={() => logout()} className="text-destructive cursor-pointer" data-testid="button-logout">
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign Out
