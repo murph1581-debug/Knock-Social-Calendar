@@ -1,7 +1,7 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight, Home } from "lucide-react";
+import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -237,7 +237,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   )}
                   data-testid="button-jump-to-today-trigger"
                 >
-                  <Home className="w-3 h-3" />
+                  <Sun className="w-3 h-3" />
                 </button>
               </PopoverTrigger>
               <PopoverContent className="w-auto p-2 bg-card border shadow-lg" align="start">
