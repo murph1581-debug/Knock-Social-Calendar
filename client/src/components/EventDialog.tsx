@@ -458,7 +458,12 @@ export function EventDialog({
                               onClick={() => !isReadOnly && toggleFriendSelection(f.friend.id)}
                               data-testid={`friend-visibility-${f.friend.id}`}
                             >
-                              <Checkbox checked={isSelected} disabled={isReadOnly} />
+                              <Checkbox 
+                                checked={isSelected} 
+                                disabled={isReadOnly}
+                                onClick={(e) => e.stopPropagation()}
+                                onCheckedChange={() => !isReadOnly && toggleFriendSelection(f.friend.id)}
+                              />
                               <Avatar className="w-6 h-6">
                                 <AvatarImage src={f.friend.profileImageUrl || undefined} />
                                 <AvatarFallback className="text-[10px]">{(f.friend.firstName || "U")[0]}</AvatarFallback>
@@ -714,17 +719,38 @@ export function EventDialog({
 
             {/* Regular Attendees Section - for events without RSVP */}
             {existingEvent && !(existingEvent as any).requiresRsvp && existingEvent.attendees && existingEvent.attendees.length > 0 && (
-              <div className="space-y-2">
-                <div className="text-sm font-medium">Attendees ({existingEvent.attendees.length})</div>
-                <div className="flex flex-wrap gap-2">
+              <div className="space-y-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-blue-600" />
+                  <span className="text-sm font-medium text-blue-800">Joining event with you</span>
+                </div>
+                <div className="space-y-2">
                   {existingEvent.attendees.map(att => (
-                    <div key={att.id} className="flex items-center gap-1 bg-gray-100 rounded-full px-2 py-1">
-                      <Avatar className="w-5 h-5">
+                    <div key={att.id} className="flex items-center gap-2 bg-white rounded-lg px-3 py-2 shadow-sm">
+                      <Avatar className="w-8 h-8">
                         <AvatarImage src={att.user?.profileImageUrl || undefined} />
-                        <AvatarFallback className="text-[10px]">{(att.user?.firstName || "U")[0]}</AvatarFallback>
+                        <AvatarFallback className="text-xs">{(att.user?.firstName || att.user?.username || "U")[0]}</AvatarFallback>
                       </Avatar>
-                      <span className="text-xs">{att.user?.firstName}</span>
-                      <Badge variant="outline" className="text-[10px] h-4">{att.status}</Badge>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium truncate">
+                          {att.user?.username || att.user?.firstName || att.user?.email}
+                        </div>
+                        {att.user?.firstName && att.user?.username && (
+                          <div className="text-xs text-muted-foreground truncate">
+                            @{att.user.username}
+                          </div>
+                        )}
+                      </div>
+                      <Badge 
+                        variant="outline" 
+                        className={`text-[10px] h-5 ${
+                          att.status === 'going' ? 'bg-green-100 text-green-700 border-green-300' :
+                          att.status === 'maybe' ? 'bg-amber-100 text-amber-700 border-amber-300' :
+                          'bg-gray-100 text-gray-600'
+                        }`}
+                      >
+                        {att.status === 'going' ? 'Going' : att.status === 'maybe' ? 'Maybe' : att.status}
+                      </Badge>
                     </div>
                   ))}
                 </div>

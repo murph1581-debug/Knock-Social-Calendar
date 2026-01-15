@@ -35,6 +35,7 @@ export interface IStorage {
   createCalendarEntry(entry: CreateCalendarEntryRequest & { userId: string }): Promise<CalendarEntryResponse>;
   updateCalendarEntry(id: number, updates: UpdateCalendarEntryRequest): Promise<CalendarEntryResponse | undefined>;
   deleteCalendarEntry(id: number): Promise<void>;
+  deleteCalendarEntryWithFutureRecurrences(id: number, userId: string): Promise<void>;
   getCalendarEntry(id: number): Promise<CalendarEntryResponse | undefined>;
   
   // Attendees/Invites
@@ -328,6 +329,49 @@ export class DatabaseStorage implements IStorage {
   async deleteCalendarEntry(id: number): Promise<void> {
     await db.delete(eventAttendees).where(eq(eventAttendees.entryId, id));
     await db.delete(calendarEntries).where(eq(calendarEntries.id, id));
+  }
+
+  async deleteCalendarEntryWithFutureRecurrences(id: number, userId: string): Promise<void> {
+    // Get the entry to find its recurrence pattern
+    const entry = await this.getCalendarEntry(id);
+    if (!entry) return;
+
+    // Get all entries from this user with the same recurrence pattern
+    // that start on or after the deleted entry's start time
+    const allUserEntries = await db.select().from(calendarEntries)
+      .where(eq(calendarEntries.userId, userId));
+
+    const entryStartTime = new Date(entry.startTime as unknown as string);
+    const entryEndTime = new Date(entry.endTime as unknown as string);
+    const entryDuration = entryEndTime.getTime() - entryStartTime.getTime();
+    const entryCreatedAt = entry.createdAt ? new Date(entry.createdAt as unknown as string).getTime() : 0;
+    
+    // Find entries that match the recurrence pattern and are in the future
+    // Use multiple criteria to ensure we only delete entries from the same series
+    const entriesToDelete = allUserEntries.filter(e => {
+      // Same recurrence type
+      if (e.recurrenceType !== entry.recurrenceType) return false;
+      // Same title (for recurring events)
+      if (e.title !== entry.title) return false;
+      // Same type (event, available, etc.)
+      if (e.type !== entry.type) return false;
+      // Same duration (matching events have same duration)
+      const eStartTime = new Date(e.startTime as unknown as string);
+      const eEndTime = new Date(e.endTime as unknown as string);
+      const eDuration = eEndTime.getTime() - eStartTime.getTime();
+      if (eDuration !== entryDuration) return false;
+      // Same createdAt timestamp (events created together in a batch)
+      const eCreatedAt = e.createdAt ? new Date(e.createdAt as unknown as string).getTime() : 0;
+      if (Math.abs(eCreatedAt - entryCreatedAt) > 5000) return false; // Within 5 seconds
+      // Start time is on or after the entry we're deleting from
+      return eStartTime >= entryStartTime;
+    });
+
+    // Delete all matching entries
+    for (const e of entriesToDelete) {
+      await db.delete(eventAttendees).where(eq(eventAttendees.entryId, e.id));
+      await db.delete(calendarEntries).where(eq(calendarEntries.id, e.id));
+    }
   }
 
   // --- Attendees/Invites ---

@@ -227,13 +227,20 @@ export async function registerRoutes(
     // @ts-ignore
     const userId = req.user.claims.sub;
     const { id } = req.params;
+    const body = api.calendar.delete.input?.parse(req.body) || {};
+    const { deleteFutureRecurrences } = body;
     
     const existing = await storage.getCalendarEntry(Number(id));
     if (!existing || existing.userId !== userId) {
       return res.status(404).json({ message: "Entry not found or unauthorized" });
     }
 
-    await storage.deleteCalendarEntry(Number(id));
+    // If this is a recurring event and user wants to delete all future recurrences
+    if (deleteFutureRecurrences && existing.recurrenceType && existing.recurrenceType !== "none") {
+      await storage.deleteCalendarEntryWithFutureRecurrences(Number(id), userId);
+    } else {
+      await storage.deleteCalendarEntry(Number(id));
+    }
     res.status(204).end();
   });
 

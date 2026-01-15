@@ -178,10 +178,12 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   });
 
   const deleteMutation = useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async ({ id, deleteFutureRecurrences }: { id: number; deleteFutureRecurrences?: boolean }) => {
       const url = buildUrl(api.calendar.delete.path, { id });
       const res = await fetch(url, {
         method: api.calendar.delete.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ deleteFutureRecurrences }),
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to delete entry");

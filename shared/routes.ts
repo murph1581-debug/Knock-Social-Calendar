@@ -173,6 +173,9 @@ export const api = {
     delete: {
       method: 'DELETE' as const,
       path: '/api/calendar/:id',
+      input: z.object({
+        deleteFutureRecurrences: z.boolean().optional(),
+      }).optional(),
       responses: {
         204: z.void(),
         404: errorSchemas.notFound,

@@ -10,6 +10,7 @@ import { HangoutRequestDialog } from "@/components/HangoutRequestDialog";
 import { UnifiedNotifications } from "@/components/UnifiedNotifications";
 import { TodayEventsDialog } from "@/components/TodayEventsDialog";
 import { ProfileSetupDialog } from "@/components/ProfileSetupDialog";
+import { DeleteEventDialog } from "@/components/DeleteEventDialog";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -56,6 +57,7 @@ export default function Dashboard() {
   const [isTodayDialogOpen, setIsTodayDialogOpen] = useState(false);
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
   const [debouncedUsername, setDebouncedUsername] = useState("");
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
 
   const prevPendingCount = useRef<number>(0);
   
@@ -190,11 +192,29 @@ export default function Dashboard() {
 
   const handleDelete = () => {
     if (selectedEvent && isOwner) {
-      if (confirm("Are you sure you want to delete this event?")) {
-        deleteEntry(selectedEvent.id, {
-          onSuccess: () => setIsDialogOpen(false)
-        });
-      }
+      setIsDeleteDialogOpen(true);
+    }
+  };
+
+  const handleDeleteThis = () => {
+    if (selectedEvent) {
+      deleteEntry({ id: selectedEvent.id, deleteFutureRecurrences: false }, {
+        onSuccess: () => {
+          setIsDeleteDialogOpen(false);
+          setIsDialogOpen(false);
+        }
+      });
+    }
+  };
+
+  const handleDeleteAll = () => {
+    if (selectedEvent) {
+      deleteEntry({ id: selectedEvent.id, deleteFutureRecurrences: true }, {
+        onSuccess: () => {
+          setIsDeleteDialogOpen(false);
+          setIsDialogOpen(false);
+        }
+      });
     }
   };
 
@@ -522,6 +542,16 @@ export default function Dashboard() {
         onJoin={handleJoin}
         onLeave={handleLeave}
         onInvite={handleInvite}
+        isProcessing={isMutating}
+      />
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteEventDialog
+        isOpen={isDeleteDialogOpen}
+        onClose={() => setIsDeleteDialogOpen(false)}
+        isRecurring={selectedEvent?.recurrenceType !== undefined && selectedEvent?.recurrenceType !== "none"}
+        onDeleteThis={handleDeleteThis}
+        onDeleteAll={handleDeleteAll}
         isProcessing={isMutating}
       />
 
