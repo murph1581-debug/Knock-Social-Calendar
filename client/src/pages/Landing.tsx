@@ -1,4 +1,3 @@
-import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { Users, Clock, ArrowRight, CheckCircle2, DoorOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,10 +15,10 @@ export default function Landing() {
           </div>
           <div className="flex items-center gap-4">
             <Button variant="ghost" className="hidden md:flex" asChild>
-              <Link href="/api/login">Sign In</Link>
+              <a href="/api/login">Sign In</a>
             </Button>
             <Button className="font-semibold shadow-lg shadow-primary/25" asChild>
-              <Link href="/api/login">Get Started</Link>
+              <a href="/api/login">Get Started</a>
             </Button>
           </div>
         </div>
@@ -54,9 +53,9 @@ export default function Landing() {
                 </p>
                 <div className="flex flex-col sm:flex-row items-center gap-4 justify-center md:justify-start">
                   <Button size="lg" className="h-14 px-8 text-lg rounded-full shadow-xl shadow-primary/20 hover:scale-105 transition-transform" asChild>
-                    <Link href="/api/login">
+                    <a href="/api/login">
                       Join Now <ArrowRight className="ml-2 w-5 h-5" />
-                    </Link>
+                    </a>
                   </Button>
                   <div className="text-sm text-muted-foreground flex items-center gap-2">
                     <CheckCircle2 className="w-4 h-4 text-green-500" /> Free forever
