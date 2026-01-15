@@ -289,14 +289,15 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
               Friends ({friends.length})
             </h3>
             {friends.map(friendship => (
-              <div 
+              <button 
+                type="button"
                 key={friendship.id}
                 onClick={() => onSelectFriend(friendship.friend)}
                 className={`
-                  group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all hover-elevate
+                  group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all w-full text-left
                   ${selectedFriendId === friendship.friend.id 
                     ? "bg-primary/10 border-primary/20 border shadow-sm" 
-                    : "border border-transparent"}
+                    : "border border-transparent hover:bg-gray-100"}
                 `}
                 data-testid={`friend-${friendship.friend.id}`}
               >
@@ -327,7 +328,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                 >
                   <Trash2 className="w-3 h-3" />
                 </Button>
-              </div>
+              </button>
             ))}
 
             {friends.length === 0 && (
