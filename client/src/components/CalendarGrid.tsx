@@ -1,6 +1,6 @@
 import { useMemo, useState, useRef, useEffect } from "react";
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CalendarEntryResponse, User } from "@shared/schema";
@@ -47,6 +47,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     : allDays;
 
   const minSwipeDistance = 50;
+  const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
 
   const onTouchStart = (e: React.TouchEvent) => {
     setTouchEnd(null);
@@ -64,12 +65,22 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     const isRightSwipe = distance < -minSwipeDistance;
     
     if (isLeftSwipe && mobileStartIndex < allDays.length - 3) {
+      setSwipeDirection('left');
       setMobileStartIndex(prev => Math.min(prev + 1, allDays.length - 3));
     }
     if (isRightSwipe && mobileStartIndex > 0) {
+      setSwipeDirection('right');
       setMobileStartIndex(prev => Math.max(prev - 1, 0));
     }
   };
+
+  // Reset swipe direction after animation
+  useEffect(() => {
+    if (swipeDirection) {
+      const timer = setTimeout(() => setSwipeDirection(null), 300);
+      return () => clearTimeout(timer);
+    }
+  }, [swipeDirection, mobileStartIndex]);
 
   const weekEntries = useMemo(() => {
     return entries.filter(entry => {
@@ -168,28 +179,25 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         ))}
       </div>
 
-      {/* Mobile Swipe Indicator */}
+      {/* Mobile Swipe Dots Indicator */}
       {isMobile && (
-        <div className="flex items-center justify-between px-2 py-1 bg-gray-100 border-b text-xs text-muted-foreground">
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            onClick={() => setMobileStartIndex(prev => Math.max(prev - 1, 0))}
-            disabled={mobileStartIndex === 0}
-            data-testid="button-swipe-prev"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </Button>
-          <span>Swipe for more days</span>
-          <Button 
-            variant="ghost" 
-            size="icon"
-            onClick={() => setMobileStartIndex(prev => Math.min(prev + 1, allDays.length - 3))}
-            disabled={mobileStartIndex >= allDays.length - 3}
-            data-testid="button-swipe-next"
-          >
-            <ChevronRight className="w-4 h-4" />
-          </Button>
+        <div className="flex items-center justify-center gap-1.5 py-1.5 bg-gray-50 border-b">
+          {Array.from({ length: allDays.length - 2 }).map((_, i) => (
+            <button
+              key={i}
+              onClick={() => {
+                setSwipeDirection(i > mobileStartIndex ? 'left' : 'right');
+                setMobileStartIndex(i);
+              }}
+              className={cn(
+                "w-2 h-2 rounded-full transition-all",
+                mobileStartIndex === i 
+                  ? (isFriendCalendar ? "bg-purple-500 w-4" : "bg-primary w-4")
+                  : "bg-gray-300"
+              )}
+              data-testid={`swipe-dot-${i}`}
+            />
+          ))}
         </div>
       )}
 

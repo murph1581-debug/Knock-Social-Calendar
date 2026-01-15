@@ -47,8 +47,14 @@ export const calendarEntries = pgTable("calendar_entries", {
   // If true, friends can join this event (for 'event' type) or book this slot (for 'available' type)
   openToJoin: boolean("open_to_join").default(false),
   // Visibility control
-  visibility: text("visibility", { enum: ["all_friends", "specific_group"] }).notNull().default("all_friends"),
+  visibility: text("visibility", { enum: ["all_friends", "specific_group", "specific_friends"] }).notNull().default("all_friends"),
   visibleToGroupId: integer("visible_to_group_id").references(() => friendGroups.id),
+  visibleToFriendIds: text("visible_to_friend_ids").array(),
+  // Recurrence fields
+  recurrenceType: text("recurrence_type", { enum: ["none", "daily", "weekly", "biweekly", "monthly", "custom"] }).default("none"),
+  recurrenceDays: text("recurrence_days").array(), // For custom: ["monday", "wednesday", etc.]
+  recurrenceEndDate: timestamp("recurrence_end_date"),
+  parentEntryId: integer("parent_entry_id"), // For recurring instances to reference parent
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -87,6 +93,12 @@ export const insertEventAttendeeSchema = createInsertSchema(eventAttendees).omit
 });
 
 // === EXPLICIT API CONTRACT TYPES ===
+
+// Insert types
+export type InsertCalendarEntry = z.infer<typeof insertCalendarEntrySchema>;
+export type CreateFriendRequest = z.infer<typeof insertFriendshipSchema>;
+export type CreateCalendarEntryRequest = InsertCalendarEntry;
+export type UpdateCalendarEntryRequest = Partial<InsertCalendarEntry>;
 
 // Base types
 export type User = typeof users.$inferSelect;

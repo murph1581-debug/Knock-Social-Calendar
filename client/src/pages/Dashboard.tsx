@@ -9,12 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Bell, Plus, Settings, X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Bell, Plus, X, ChevronDown } from "lucide-react";
 import { addWeeks, subWeeks, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { setMonth, setYear, getMonth, getYear } from "date-fns";
 
 export default function Dashboard() {
   const { user, logout, updateProfile, isUpdatingProfile } = useAuth();
@@ -233,36 +236,81 @@ export default function Dashboard() {
               </SheetContent>
             </Sheet>
             
-            <h1 className="text-base lg:text-xl font-bold font-display flex items-center gap-2 flex-wrap">
+            <h1 className="text-sm lg:text-xl font-bold font-display flex items-center gap-1 lg:gap-2 min-w-0">
               {selectedFriend ? (
                 <>
-                  <span className="text-muted-foreground hidden sm:inline text-sm">Viewing</span>
-                  <span className={selectedFriend ? "text-purple-600" : "text-primary"}>
-                    {friendDisplayName}'s Calendar
+                  <span className={cn("text-purple-600 truncate max-w-[120px] sm:max-w-none", selectedFriend ? "text-purple-600" : "text-primary")}>
+                    {selectedFriend.firstName || 'Friend'}
                   </span>
-                  <Button variant="ghost" size="sm" onClick={() => setSelectedFriend(undefined)} className="ml-2 h-6 text-xs border" data-testid="button-back-to-me">
-                    Back
+                  <Button variant="ghost" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-6 text-xs border shrink-0" data-testid="button-back-to-me">
+                    <X className="w-3 h-3 mr-1" />
+                    <span className="hidden sm:inline">Back</span>
                   </Button>
                 </>
               ) : (
                 <>
-                  <CalendarIcon className="w-5 h-5 text-primary lg:hidden" />
+                  <CalendarIcon className="w-4 h-4 text-primary shrink-0" />
                   <span className="hidden sm:inline">My Calendar</span>
-                  <span className="sm:hidden">Calendar</span>
+                  <span className="sm:hidden">My Cal</span>
                 </>
               )}
             </h1>
           </div>
 
           <div className="flex items-center gap-2 lg:gap-6">
-            {/* Date Navigation */}
+            {/* Date Navigation with Month Picker */}
             <div className="flex items-center bg-gray-100 rounded-lg p-1">
               <Button variant="ghost" size="icon" onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
                 <ChevronLeft className="w-4 h-4" />
               </Button>
-              <div className="px-2 lg:px-4 text-xs lg:text-sm font-medium w-20 lg:w-32 text-center">
-                {format(currentDate, "MMM yyyy")}
-              </div>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <button 
+                    className="px-2 lg:px-4 text-xs lg:text-sm font-medium w-24 lg:w-36 text-center flex items-center justify-center gap-1 hover:bg-white rounded py-1 transition-colors"
+                    data-testid="button-month-picker"
+                  >
+                    {format(currentDate, "MMM yyyy")}
+                    <ChevronDown className="w-3 h-3" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64 p-3" align="center">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => setCurrentDate(setYear(currentDate, getYear(currentDate) - 1))}
+                        className="h-7 w-7"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </Button>
+                      <span className="font-semibold">{getYear(currentDate)}</span>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => setCurrentDate(setYear(currentDate, getYear(currentDate) + 1))}
+                        className="h-7 w-7"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((month, idx) => (
+                        <Button
+                          key={month}
+                          variant={getMonth(currentDate) === idx ? "default" : "ghost"}
+                          size="sm"
+                          className="h-8"
+                          onClick={() => setCurrentDate(setMonth(currentDate, idx))}
+                          data-testid={`button-month-${month.toLowerCase()}`}
+                        >
+                          {month}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
               <Button variant="ghost" size="icon" onClick={() => setCurrentDate(addWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-next-week">
                 <ChevronRight className="w-4 h-4" />
               </Button>
@@ -280,16 +328,11 @@ export default function Dashboard() {
 
             {/* User Section */}
             <div className="flex items-center gap-2 lg:gap-3 lg:pl-6 lg:border-l">
-              <Button 
-                variant="ghost" 
-                size="icon" 
-                className="h-8 w-8"
+              <Avatar 
+                className="h-8 w-8 border border-gray-200 cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all" 
                 onClick={() => setIsProfileDialogOpen(true)}
                 data-testid="button-edit-profile"
               >
-                <Settings className="w-4 h-4 text-muted-foreground" />
-              </Button>
-              <Avatar className="h-8 w-8 border border-gray-200 cursor-pointer" onClick={() => setIsProfileDialogOpen(true)}>
                 <AvatarImage src={user.profileImageUrl || undefined} />
                 <AvatarFallback>{displayName[0].toUpperCase()}</AvatarFallback>
               </Avatar>

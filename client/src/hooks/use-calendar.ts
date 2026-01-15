@@ -1,6 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
+import { useMemo } from "react";
+import { addDays, addWeeks, addMonths, isBefore, isAfter, parseISO, format, getDay, differenceInDays, setHours, setMinutes, getHours, getMinutes } from "date-fns";
 
 type UseCalendarOptions = {
   userId?: string;
@@ -15,7 +17,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
 
   const queryKey = [api.calendar.list.path, userId, start, end].filter(Boolean);
 
-  const { data: entries = [], isLoading } = useQuery({
+  const { data: rawEntries = [], isLoading } = useQuery({
     queryKey,
     queryFn: async () => {
       let url = api.calendar.list.path;
@@ -34,6 +36,111 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
     },
     enabled,
   });
+
+  // Expand recurring entries
+  const entries = useMemo(() => {
+    if (!start || !end) return rawEntries;
+    
+    const viewStart = parseISO(start);
+    const viewEnd = parseISO(end);
+    const expandedEntries: any[] = [];
+    
+    const dayNameToNum: Record<string, number> = {
+      sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6
+    };
+    
+    rawEntries.forEach((entry: any) => {
+      // Always include the original entry
+      expandedEntries.push(entry);
+      
+      const recurrenceType = entry.recurrenceType;
+      if (!recurrenceType || recurrenceType === 'none') return;
+      
+      const entryStart = parseISO(entry.startTime);
+      const entryEnd = parseISO(entry.endTime);
+      const duration = differenceInDays(entryEnd, entryStart) || 0;
+      const entryHour = getHours(entryStart);
+      const entryMinute = getMinutes(entryStart);
+      const endHour = getHours(entryEnd);
+      const endMinute = getMinutes(entryEnd);
+      
+      const recurrenceEndDate = entry.recurrenceEndDate 
+        ? parseISO(entry.recurrenceEndDate)
+        : addMonths(viewEnd, 3); // Default to 3 months if no end date
+      
+      let currentDate = addDays(entryStart, 1); // Start from day after original
+      
+      const generateOccurrence = (date: Date) => {
+        const occurrenceStart = setMinutes(setHours(date, entryHour), entryMinute);
+        const occurrenceEnd = setMinutes(setHours(addDays(date, duration), endHour), endMinute);
+        
+        return {
+          ...entry,
+          id: `${entry.id}-${format(date, 'yyyy-MM-dd')}`, // Virtual ID
+          startTime: occurrenceStart.toISOString(),
+          endTime: occurrenceEnd.toISOString(),
+          parentEntryId: entry.id,
+          isVirtualOccurrence: true,
+        };
+      };
+      
+      switch (recurrenceType) {
+        case 'daily':
+          while (isBefore(currentDate, viewEnd) && isBefore(currentDate, recurrenceEndDate)) {
+            if (isAfter(currentDate, viewStart) || isBefore(currentDate, viewEnd)) {
+              expandedEntries.push(generateOccurrence(currentDate));
+            }
+            currentDate = addDays(currentDate, 1);
+          }
+          break;
+          
+        case 'weekly':
+          while (isBefore(currentDate, viewEnd) && isBefore(currentDate, recurrenceEndDate)) {
+            if (getDay(currentDate) === getDay(entryStart)) {
+              if (isAfter(currentDate, viewStart) || isBefore(currentDate, viewEnd)) {
+                expandedEntries.push(generateOccurrence(currentDate));
+              }
+            }
+            currentDate = addDays(currentDate, 1);
+          }
+          break;
+          
+        case 'biweekly':
+          currentDate = addWeeks(entryStart, 2);
+          while (isBefore(currentDate, viewEnd) && isBefore(currentDate, recurrenceEndDate)) {
+            if (isAfter(currentDate, viewStart) || isBefore(currentDate, viewEnd)) {
+              expandedEntries.push(generateOccurrence(currentDate));
+            }
+            currentDate = addWeeks(currentDate, 2);
+          }
+          break;
+          
+        case 'monthly':
+          currentDate = addMonths(entryStart, 1);
+          while (isBefore(currentDate, viewEnd) && isBefore(currentDate, recurrenceEndDate)) {
+            if (isAfter(currentDate, viewStart) || isBefore(currentDate, viewEnd)) {
+              expandedEntries.push(generateOccurrence(currentDate));
+            }
+            currentDate = addMonths(currentDate, 1);
+          }
+          break;
+          
+        case 'custom':
+          const selectedDays = (entry.recurrenceDays || []).map((d: string) => dayNameToNum[d.toLowerCase()]);
+          while (isBefore(currentDate, viewEnd) && isBefore(currentDate, recurrenceEndDate)) {
+            if (selectedDays.includes(getDay(currentDate))) {
+              if (isAfter(currentDate, viewStart) || isBefore(currentDate, viewEnd)) {
+                expandedEntries.push(generateOccurrence(currentDate));
+              }
+            }
+            currentDate = addDays(currentDate, 1);
+          }
+          break;
+      }
+    });
+    
+    return expandedEntries;
+  }, [rawEntries, start, end]);
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {

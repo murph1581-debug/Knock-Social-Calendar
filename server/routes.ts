@@ -135,7 +135,8 @@ export async function registerRoutes(
       ...body,
       userId,
       startTime: new Date(body.startTime),
-      endTime: new Date(body.endTime)
+      endTime: new Date(body.endTime),
+      recurrenceEndDate: body.recurrenceEndDate ? new Date(body.recurrenceEndDate) : null
     });
     
     res.status(201).json(entry);
@@ -155,6 +156,7 @@ export async function registerRoutes(
     const updates: any = { ...body };
     if (body.startTime) updates.startTime = new Date(body.startTime);
     if (body.endTime) updates.endTime = new Date(body.endTime);
+    if (body.recurrenceEndDate) updates.recurrenceEndDate = new Date(body.recurrenceEndDate);
 
     const updated = await storage.updateCalendarEntry(Number(id), updates);
     res.json(updated);

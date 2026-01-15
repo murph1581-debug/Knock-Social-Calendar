@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { format, addHours } from "date-fns";
-import { UserPlus, Users } from "lucide-react";
+import { format, addHours, addMonths } from "date-fns";
+import { UserPlus, Users, Repeat, Check } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -13,6 +13,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ScrollArea } from "@/components/ui/scroll-area";
 import { useGroups } from "@/hooks/use-groups";
 import { useFriends } from "@/hooks/use-friends";
 import type { CalendarEntryResponse, FriendGroupResponse } from "@shared/schema";
@@ -25,8 +27,12 @@ const eventFormSchema = z.object({
   openToJoin: z.boolean().default(false),
   startTime: z.string(),
   endTime: z.string(),
-  visibility: z.enum(["all_friends", "specific_group"]).default("all_friends"),
+  visibility: z.enum(["all_friends", "specific_group", "specific_friends"]).default("all_friends"),
   visibleToGroupId: z.number().optional().nullable(),
+  visibleToFriendIds: z.array(z.string()).optional().nullable(),
+  recurrenceType: z.enum(["none", "daily", "weekly", "biweekly", "monthly", "custom"]).default("none"),
+  recurrenceDays: z.array(z.string()).optional().nullable(),
+  recurrenceEndDate: z.string().optional().nullable(),
 });
 
 type EventFormValues = z.infer<typeof eventFormSchema>;
@@ -72,6 +78,10 @@ export function EventDialog({
       location: "",
       visibility: "all_friends",
       visibleToGroupId: null,
+      visibleToFriendIds: [],
+      recurrenceType: "none",
+      recurrenceDays: [],
+      recurrenceEndDate: null,
     },
   });
 
@@ -91,6 +101,12 @@ export function EventDialog({
           endTime: existingEvent.endTime as unknown as string,
           visibility: existingEvent.visibility as any || "all_friends",
           visibleToGroupId: existingEvent.visibleToGroupId || null,
+          visibleToFriendIds: (existingEvent as any).visibleToFriendIds || [],
+          recurrenceType: (existingEvent as any).recurrenceType || "none",
+          recurrenceDays: (existingEvent as any).recurrenceDays || [],
+          recurrenceEndDate: (existingEvent as any).recurrenceEndDate 
+            ? format(new Date((existingEvent as any).recurrenceEndDate), "yyyy-MM-dd")
+            : null,
         });
       } else if (selectedDate) {
         const start = selectedDate;
@@ -105,11 +121,17 @@ export function EventDialog({
           endTime: format(end, "yyyy-MM-dd'T'HH:mm"),
           visibility: "all_friends",
           visibleToGroupId: null,
+          visibleToFriendIds: [],
+          recurrenceType: "none",
+          recurrenceDays: [],
+          recurrenceEndDate: format(addMonths(start, 3), "yyyy-MM-dd"),
         });
       }
       setShowInviteSection(false);
     }
   }, [isOpen, selectedDate, existingEvent, form]);
+
+  const watchedRecurrenceType = form.watch("recurrenceType");
 
   const handleSubmit = (values: EventFormValues) => {
     const submissionData = {
@@ -117,8 +139,32 @@ export function EventDialog({
       startTime: new Date(values.startTime).toISOString(),
       endTime: new Date(values.endTime).toISOString(),
       visibleToGroupId: values.visibility === "specific_group" ? values.visibleToGroupId : null,
+      visibleToFriendIds: values.visibility === "specific_friends" ? values.visibleToFriendIds : null,
+      recurrenceType: values.recurrenceType || "none",
+      recurrenceDays: values.recurrenceType === "custom" ? values.recurrenceDays : null,
+      recurrenceEndDate: values.recurrenceType !== "none" && values.recurrenceEndDate 
+        ? new Date(values.recurrenceEndDate).toISOString() 
+        : null,
     };
     onSubmit(submissionData);
+  };
+
+  const toggleFriendSelection = (friendId: string) => {
+    const current = form.getValues("visibleToFriendIds") || [];
+    if (current.includes(friendId)) {
+      form.setValue("visibleToFriendIds", current.filter(id => id !== friendId));
+    } else {
+      form.setValue("visibleToFriendIds", [...current, friendId]);
+    }
+  };
+
+  const toggleRecurrenceDay = (day: string) => {
+    const current = form.getValues("recurrenceDays") || [];
+    if (current.includes(day)) {
+      form.setValue("recurrenceDays", current.filter(d => d !== day));
+    } else {
+      form.setValue("recurrenceDays", [...current, day]);
+    }
   };
 
   const isReadOnly = !isOwner && !!existingEvent;
@@ -258,6 +304,7 @@ export function EventDialog({
                           <SelectContent>
                             <SelectItem value="all_friends">All Friends</SelectItem>
                             <SelectItem value="specific_group">Specific Group</SelectItem>
+                            <SelectItem value="specific_friends">Specific Friends</SelectItem>
                           </SelectContent>
                         </Select>
                       </FormItem>
@@ -301,6 +348,110 @@ export function EventDialog({
                         </Badge>
                       ))}
                     </div>
+                  )}
+
+                  {/* Specific Friends Selection */}
+                  {watchedVisibility === "specific_friends" && friends.length > 0 && (
+                    <ScrollArea className="h-32 rounded border p-2">
+                      <div className="space-y-2">
+                        {friends.map(f => {
+                          const isSelected = (form.watch("visibleToFriendIds") || []).includes(f.friend.id);
+                          return (
+                            <div 
+                              key={f.friend.id}
+                              className="flex items-center gap-2 p-1.5 rounded hover-elevate cursor-pointer"
+                              onClick={() => toggleFriendSelection(f.friend.id)}
+                              data-testid={`friend-visibility-${f.friend.id}`}
+                            >
+                              <Checkbox checked={isSelected} />
+                              <Avatar className="w-6 h-6">
+                                <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                                <AvatarFallback className="text-[10px]">{(f.friend.firstName || "U")[0]}</AvatarFallback>
+                              </Avatar>
+                              <span className="text-sm">{f.friend.firstName || f.friend.email}</span>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </ScrollArea>
+                  )}
+                  {watchedVisibility === "specific_friends" && friends.length === 0 && (
+                    <p className="text-xs text-muted-foreground italic">No friends yet</p>
+                  )}
+                </div>
+
+                {/* Recurrence Section */}
+                <div className="space-y-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                  <div className="flex items-center gap-2 text-sm font-medium">
+                    <Repeat className="w-4 h-4" />
+                    Repeat
+                  </div>
+                  
+                  <FormField
+                    control={form.control}
+                    name="recurrenceType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select onValueChange={field.onChange} value={field.value || "none"}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-recurrence">
+                              <SelectValue placeholder="Does not repeat" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="none">Does not repeat</SelectItem>
+                            <SelectItem value="daily">Every day</SelectItem>
+                            <SelectItem value="weekly">Every week</SelectItem>
+                            <SelectItem value="biweekly">Every 2 weeks</SelectItem>
+                            <SelectItem value="monthly">Every month</SelectItem>
+                            <SelectItem value="custom">Custom days</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Custom Days Selection */}
+                  {watchedRecurrenceType === "custom" && (
+                    <div className="flex flex-wrap gap-1">
+                      {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map(day => {
+                        const isSelected = (form.watch("recurrenceDays") || []).includes(day);
+                        return (
+                          <Button
+                            key={day}
+                            type="button"
+                            variant={isSelected ? "default" : "outline"}
+                            size="sm"
+                            className="text-xs capitalize"
+                            onClick={() => toggleRecurrenceDay(day)}
+                            data-testid={`recurrence-day-${day}`}
+                          >
+                            {day.slice(0, 3)}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {/* Recurrence End Date */}
+                  {watchedRecurrenceType && watchedRecurrenceType !== "none" && (
+                    <FormField
+                      control={form.control}
+                      name="recurrenceEndDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs">Until</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="date" 
+                              {...field}
+                              value={field.value || ""}
+                              data-testid="input-recurrence-end"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
                   )}
                 </div>
               </>

@@ -149,6 +149,7 @@ export const api = {
       input: insertCalendarEntrySchema.extend({
         startTime: z.string(),
         endTime: z.string(),
+        recurrenceEndDate: z.string().nullable().optional(),
       }),
       responses: {
         201: z.any(),
@@ -161,6 +162,7 @@ export const api = {
       input: insertCalendarEntrySchema.partial().extend({
         startTime: z.string().optional(),
         endTime: z.string().optional(),
+        recurrenceEndDate: z.string().nullable().optional(),
       }),
       responses: {
         200: z.any(),

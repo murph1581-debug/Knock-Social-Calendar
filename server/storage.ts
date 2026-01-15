@@ -195,6 +195,7 @@ export class DatabaseStorage implements IStorage {
       entries = entries.filter(e => {
         if (e.visibility === 'all_friends') return true;
         if (e.visibility === 'specific_group' && e.visibleToGroupId && viewerGroupIds.includes(e.visibleToGroupId)) return true;
+        if (e.visibility === 'specific_friends' && e.visibleToFriendIds && e.visibleToFriendIds.includes(viewerId)) return true;
         return false;
       });
     }
