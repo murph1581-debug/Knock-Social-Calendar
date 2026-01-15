@@ -2,7 +2,7 @@ import { Link } from "wouter";
 import { motion } from "framer-motion";
 import { Users, Clock, ArrowRight, CheckCircle2, DoorOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import knockIcon from "@assets/generated_images/door_opening_app_icon.png";
+import knockIcon from "@assets/generated_images/orange_door_opening_icon.png";
 
 export default function Landing() {
   return (
