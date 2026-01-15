@@ -314,7 +314,7 @@ export default function Dashboard() {
               <Button variant="ghost" size="icon" onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
                 <ChevronLeft className="w-4 h-4" />
               </Button>
-              <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen}>
+              <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
                 <PopoverTrigger asChild>
                   <button 
                     className="px-2 lg:px-4 text-xs lg:text-sm font-medium w-24 lg:w-36 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
@@ -324,7 +324,7 @@ export default function Dashboard() {
                     <ChevronDown className="w-3 h-3" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 p-3 bg-card border shadow-lg" align="center">
+                <PopoverContent className="w-64 p-3 bg-white dark:bg-gray-900 border shadow-lg" align="center">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <Button 
@@ -384,13 +384,13 @@ export default function Dashboard() {
                 <AvatarFallback>{displayName[0].toUpperCase()}</AvatarFallback>
               </Avatar>
               <span className="hidden lg:inline text-sm font-medium">{displayName}</span>
-              <DropdownMenu>
+              <DropdownMenu modal>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="text-muted-foreground" data-testid="button-user-menu">
                     <ChevronDown className="w-4 h-4" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-card border shadow-lg">
+                <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border shadow-lg">
                   <DropdownMenuItem onClick={() => logout()} className="text-destructive cursor-pointer" data-testid="button-logout">
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign Out
@@ -402,27 +402,29 @@ export default function Dashboard() {
         </header>
 
         {/* Calendar View */}
-        <div className="flex-1 overflow-hidden relative">
+        <div className="flex-1 flex flex-col overflow-hidden relative">
           {isLoading && (
             <div className="absolute inset-0 bg-white/50 backdrop-blur-sm z-50 flex items-center justify-center">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
             </div>
           )}
           
-          <CalendarGrid 
-            currentDate={currentDate}
-            entries={entries}
-            onSlotClick={handleSlotClick}
-            onEventClick={handleEventClick}
-            onDateChange={setCurrentDate}
-            isOwner={isOwner}
-            isFriendCalendar={!!selectedFriend}
-          />
+          <div className="flex-1 overflow-hidden">
+            <CalendarGrid 
+              currentDate={currentDate}
+              entries={entries}
+              onSlotClick={handleSlotClick}
+              onEventClick={handleEventClick}
+              onDateChange={setCurrentDate}
+              isOwner={isOwner}
+              isFriendCalendar={!!selectedFriend}
+            />
+          </div>
 
           {/* Bottom Bar - Calendar Owner Name */}
           <div 
             className={cn(
-              "h-10 flex items-center justify-center px-4 text-sm font-medium shadow-inner",
+              "h-10 flex-shrink-0 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t",
               selectedFriend 
                 ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300" 
                 : "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
