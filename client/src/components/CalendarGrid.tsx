@@ -66,11 +66,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     
     if (isLeftSwipe && mobileStartIndex < allDays.length - 3) {
       setSwipeDirection('left');
-      setMobileStartIndex(prev => Math.min(prev + 1, allDays.length - 3));
+      setMobileStartIndex(prev => Math.min(prev + 3, allDays.length - 3));
     }
     if (isRightSwipe && mobileStartIndex > 0) {
       setSwipeDirection('right');
-      setMobileStartIndex(prev => Math.max(prev - 1, 0));
+      setMobileStartIndex(prev => Math.max(prev - 3, 0));
     }
   };
 
@@ -179,28 +179,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         ))}
       </div>
 
-      {/* Mobile Swipe Dots Indicator */}
-      {isMobile && (
-        <div className="flex items-center justify-center gap-1.5 py-1.5 bg-gray-50 border-b">
-          {Array.from({ length: allDays.length - 2 }).map((_, i) => (
-            <button
-              key={i}
-              onClick={() => {
-                setSwipeDirection(i > mobileStartIndex ? 'left' : 'right');
-                setMobileStartIndex(i);
-              }}
-              className={cn(
-                "w-2 h-2 rounded-full transition-all",
-                mobileStartIndex === i 
-                  ? (isFriendCalendar ? "bg-purple-500 w-4" : "bg-primary w-4")
-                  : "bg-gray-300"
-              )}
-              data-testid={`swipe-dot-${i}`}
-            />
-          ))}
-        </div>
-      )}
-
+      
       {/* Grid: Time Slots */}
       <div className="flex-1 overflow-y-auto relative custom-scrollbar" ref={scrollContainerRef}>
         <div className={cn("grid relative", isMobile ? "grid-cols-4 min-h-[1200px]" : "grid-cols-8 min-h-[1200px]")}>

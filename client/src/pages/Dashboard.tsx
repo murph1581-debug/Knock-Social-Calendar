@@ -17,6 +17,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ProfileImageUpload } from "@/components/ProfileImageUpload";
 import { setMonth, setYear, getMonth, getYear } from "date-fns";
 
 export default function Dashboard() {
@@ -400,18 +401,12 @@ export default function Dashboard() {
           <div className="space-y-4 py-4">
             <div className="flex flex-col items-center gap-4">
               <Avatar className="h-20 w-20 border-2 border-gray-200">
-                <AvatarImage src={profileImageUrl || undefined} />
+                <AvatarImage src={profileImageUrl?.startsWith('/objects/') ? profileImageUrl : profileImageUrl || undefined} />
                 <AvatarFallback className="text-2xl">{(profileFirstName || displayName)[0].toUpperCase()}</AvatarFallback>
               </Avatar>
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="profileImageUrl">Profile Picture URL</Label>
-              <Input
-                id="profileImageUrl"
-                value={profileImageUrl}
-                onChange={(e) => setProfileImageUrl(e.target.value)}
-                placeholder="https://example.com/your-photo.jpg"
-                data-testid="input-profile-image-url"
+              <ProfileImageUpload 
+                currentImageUrl={profileImageUrl}
+                onImageUploaded={(url) => setProfileImageUrl(url)}
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
