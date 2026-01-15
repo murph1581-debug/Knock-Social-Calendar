@@ -33,7 +33,7 @@ import { Check, Loader2 as Loader2Icon } from "lucide-react";
 export default function Dashboard() {
   const { user, logout, updateProfile, isUpdatingProfile } = useAuth();
   const { toast } = useToast();
-  const { pendingRequests } = useFriends();
+  const { pendingRequests, friends, isLoading: isFriendsLoading } = useFriends();
   const { createAvailabilityKnock, isCreatingKnock } = useNotifications();
   
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -58,6 +58,8 @@ export default function Dashboard() {
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
   const [debouncedUsername, setDebouncedUsername] = useState("");
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [pendingEventId, setPendingEventId] = useState<number | null>(null);
+  const [pendingEventUserId, setPendingEventUserId] = useState<string | null>(null);
 
   const prevPendingCount = useRef<number>(0);
   
@@ -125,6 +127,79 @@ export default function Dashboard() {
       }
     }
   }, [user]);
+
+  // Effect to resolve friend when friends list loads and we have a pending event
+  useEffect(() => {
+    if (pendingEventUserId && pendingEventUserId !== user?.id && friends.length > 0) {
+      const friend = friends.find(f => f.friend.id === pendingEventUserId);
+      if (friend && (!selectedFriend || selectedFriend.id !== friend.friend.id)) {
+        setSelectedFriend(friend.friend);
+      }
+    }
+  }, [pendingEventUserId, friends, user?.id, selectedFriend]);
+
+  // Effect to select pending event once entries are loaded
+  useEffect(() => {
+    if (pendingEventId && entries.length > 0) {
+      const foundEvent = entries.find((e: CalendarEntryResponse) => e.id === pendingEventId);
+      if (foundEvent) {
+        setSelectedEvent(foundEvent);
+        setSelectedSlot(undefined);
+        setIsDialogOpen(true);
+        setPendingEventId(null);
+        setPendingEventUserId(null);
+      }
+    }
+  }, [pendingEventId, entries]);
+
+  // Fallback timeout to clear pending event ID if not found after data loads
+  useEffect(() => {
+    // Wait for data to load and correct calendar to be displayed
+    if (pendingEventId && pendingEventUserId && !isLoading && !isFriendsLoading) {
+      // Check if we're viewing the correct calendar
+      const isCorrectCalendar = pendingEventUserId === user?.id 
+        ? !selectedFriend 
+        : selectedFriend?.id === pendingEventUserId;
+      
+      if (isCorrectCalendar) {
+        const timeout = setTimeout(() => {
+          if (pendingEventId) {
+            toast({
+              title: "Event not found",
+              description: "The event may have been deleted or is no longer available.",
+              variant: "destructive",
+            });
+            setPendingEventId(null);
+            setPendingEventUserId(null);
+          }
+        }, 1500); // Shorter timeout since data is already loaded
+        return () => clearTimeout(timeout);
+      }
+    }
+  }, [pendingEventId, pendingEventUserId, isLoading, isFriendsLoading, user?.id, selectedFriend]);
+
+  const handleTodayEventClick = (eventId: number, eventDate: Date, eventUserId: string) => {
+    // Navigate to the event's date
+    setCurrentDate(eventDate);
+    // Store the pending event user ID for friend resolution
+    setPendingEventUserId(eventUserId);
+    
+    // Determine if we need to view a friend's calendar or our own
+    if (eventUserId === user?.id) {
+      // It's our own event, view our calendar
+      setSelectedFriend(undefined);
+    } else {
+      // It's a friend's event/availability, try to find the friend now
+      const friend = friends.find(f => f.friend.id === eventUserId);
+      if (friend) {
+        setSelectedFriend(friend.friend);
+      }
+      // If friends list is not loaded yet, the effect above will handle it
+    }
+    
+    // Set the pending event ID to be selected once entries load
+    setPendingEventId(eventId);
+  };
 
   const playKnockSound = () => {
     const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
@@ -665,6 +740,7 @@ export default function Dashboard() {
       <TodayEventsDialog
         isOpen={isTodayDialogOpen}
         onClose={() => setIsTodayDialogOpen(false)}
+        onEventClick={handleTodayEventClick}
       />
 
       {/* Profile Setup Dialog - for new users */}

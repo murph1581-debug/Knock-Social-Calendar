@@ -10,9 +10,10 @@ import { useAuth } from "@/hooks/use-auth";
 type TodayEventsDialogProps = {
   isOpen: boolean;
   onClose: () => void;
+  onEventClick?: (eventId: number, eventDate: Date, userId: string) => void;
 };
 
-export function TodayEventsDialog({ isOpen, onClose }: TodayEventsDialogProps) {
+export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEventsDialogProps) {
   const { todayEvents, isLoading } = useTodayEvents();
   const { user } = useAuth();
 
@@ -89,7 +90,13 @@ export function TodayEventsDialog({ isOpen, onClose }: TodayEventsDialogProps) {
                     return (
                       <div 
                         key={event.id} 
-                        className="p-4 border rounded-lg hover-elevate transition-all"
+                        className="p-4 border rounded-lg hover-elevate transition-all cursor-pointer"
+                        onClick={() => {
+                          if (onEventClick) {
+                            onEventClick(event.id, eventStart, event.userId);
+                            onClose();
+                          }
+                        }}
                         data-testid={`today-event-${event.id}`}
                       >
                         <div className="flex items-start justify-between gap-3">
@@ -160,7 +167,13 @@ export function TodayEventsDialog({ isOpen, onClose }: TodayEventsDialogProps) {
                     return (
                       <div 
                         key={slot.id} 
-                        className="p-3 border border-green-200 bg-green-50 dark:bg-green-950 dark:border-green-800 rounded-lg hover-elevate transition-all"
+                        className="p-3 border border-green-200 bg-green-50 dark:bg-green-950 dark:border-green-800 rounded-lg hover-elevate transition-all cursor-pointer"
+                        onClick={() => {
+                          if (onEventClick) {
+                            onEventClick(slot.id, slotStart, slot.userId);
+                            onClose();
+                          }
+                        }}
                         data-testid={`today-availability-${slot.id}`}
                       >
                         <div className="flex items-center gap-3">
