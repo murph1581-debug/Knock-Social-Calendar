@@ -77,6 +77,11 @@ export function EventDialog({
   const { friends } = useFriends();
   const [showInviteSection, setShowInviteSection] = useState(false);
 
+  // Check if this is a past event (end time has passed)
+  const isPastEvent = existingEvent 
+    ? parseISO(existingEvent.endTime as unknown as string) < new Date() 
+    : false;
+
   const form = useForm<EventFormValues>({
     resolver: zodResolver(eventFormSchema),
     defaultValues: {
@@ -154,6 +159,9 @@ export function EventDialog({
 
   const watchedRecurrenceType = form.watch("recurrenceType");
 
+  // Read-only if: viewing someone else's event OR it's a past event
+  const isReadOnly = (!isOwner && !!existingEvent) || isPastEvent;
+
   const handleSubmit = (values: EventFormValues) => {
     const submissionData = {
       ...values,
@@ -173,6 +181,7 @@ export function EventDialog({
   };
 
   const toggleFriendSelection = (friendId: string) => {
+    if (isReadOnly) return;
     const current = form.getValues("visibleToFriendIds") || [];
     if (current.includes(friendId)) {
       form.setValue("visibleToFriendIds", current.filter(id => id !== friendId));
@@ -182,6 +191,7 @@ export function EventDialog({
   };
 
   const toggleRecurrenceDay = (day: string) => {
+    if (isReadOnly) return;
     const current = form.getValues("recurrenceDays") || [];
     if (current.includes(day)) {
       form.setValue("recurrenceDays", current.filter(d => d !== day));
@@ -190,7 +200,6 @@ export function EventDialog({
     }
   };
 
-  const isReadOnly = !isOwner && !!existingEvent;
   const selectedGroup = groups.find(g => g.id === form.watch("visibleToGroupId"));
 
   const attendeeUserIds = existingEvent?.attendees?.map(a => a.userId) || [];
@@ -380,7 +389,7 @@ export function EventDialog({
                     name="visibility"
                     render={({ field }) => (
                       <FormItem>
-                        <Select onValueChange={field.onChange} value={field.value}>
+                        <Select onValueChange={field.onChange} value={field.value} disabled={isReadOnly}>
                           <FormControl>
                             <SelectTrigger data-testid="select-visibility">
                               <SelectValue placeholder="Select visibility" />
@@ -405,6 +414,7 @@ export function EventDialog({
                           <Select 
                             onValueChange={(val) => field.onChange(val ? Number(val) : null)} 
                             value={field.value?.toString() || ""}
+                            disabled={isReadOnly}
                           >
                             <FormControl>
                               <SelectTrigger data-testid="select-group">
@@ -444,11 +454,11 @@ export function EventDialog({
                           return (
                             <div 
                               key={f.friend.id}
-                              className="flex items-center gap-2 p-1.5 rounded hover-elevate cursor-pointer"
-                              onClick={() => toggleFriendSelection(f.friend.id)}
+                              className={`flex items-center gap-2 p-1.5 rounded ${isReadOnly ? 'opacity-50' : 'hover-elevate cursor-pointer'}`}
+                              onClick={() => !isReadOnly && toggleFriendSelection(f.friend.id)}
                               data-testid={`friend-visibility-${f.friend.id}`}
                             >
-                              <Checkbox checked={isSelected} />
+                              <Checkbox checked={isSelected} disabled={isReadOnly} />
                               <Avatar className="w-6 h-6">
                                 <AvatarImage src={f.friend.profileImageUrl || undefined} />
                                 <AvatarFallback className="text-[10px]">{(f.friend.firstName || "U")[0]}</AvatarFallback>
@@ -484,6 +494,7 @@ export function EventDialog({
                             <Switch
                               checked={field.value}
                               onCheckedChange={field.onChange}
+                              disabled={isReadOnly}
                               data-testid="switch-requires-rsvp"
                             />
                           </FormControl>
@@ -505,7 +516,7 @@ export function EventDialog({
                     name="recurrenceType"
                     render={({ field }) => (
                       <FormItem>
-                        <Select onValueChange={field.onChange} value={field.value || "none"}>
+                        <Select onValueChange={field.onChange} value={field.value || "none"} disabled={isReadOnly}>
                           <FormControl>
                             <SelectTrigger data-testid="select-recurrence">
                               <SelectValue placeholder="Does not repeat" />
@@ -537,6 +548,7 @@ export function EventDialog({
                             size="sm"
                             className="text-xs capitalize"
                             onClick={() => toggleRecurrenceDay(day)}
+                            disabled={isReadOnly}
                             data-testid={`recurrence-day-${day}`}
                           >
                             {day.slice(0, 3)}
@@ -559,6 +571,7 @@ export function EventDialog({
                               type="date" 
                               {...field}
                               value={field.value || ""}
+                              disabled={isReadOnly}
                               data-testid="input-recurrence-end"
                             />
                           </FormControl>
@@ -763,7 +776,7 @@ export function EventDialog({
             <DialogFooter className="gap-2 sm:gap-0">
               {isOwner && (
                 <>
-                  {existingEvent && (
+                  {existingEvent && !isPastEvent && (
                     <Button 
                       type="button" 
                       variant="destructive" 
@@ -775,10 +788,14 @@ export function EventDialog({
                       Delete
                     </Button>
                   )}
-                  <Button type="button" variant="outline" onClick={onClose} data-testid="button-cancel">Cancel</Button>
-                  <Button type="submit" disabled={isProcessing} data-testid="button-save-event">
-                    {existingEvent ? "Save Changes" : "Create Entry"}
+                  <Button type="button" variant="outline" onClick={onClose} data-testid="button-cancel">
+                    {isPastEvent ? "Close" : "Cancel"}
                   </Button>
+                  {!isPastEvent && (
+                    <Button type="submit" disabled={isProcessing} data-testid="button-save-event">
+                      {existingEvent ? "Save Changes" : "Create Entry"}
+                    </Button>
+                  )}
                 </>
               )}
 

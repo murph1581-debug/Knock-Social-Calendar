@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification,
+  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
-  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse
+  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse
 } from "@shared/schema";
 import { eq, or, and, ne, desc, inArray } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
@@ -59,6 +59,11 @@ export interface IStorage {
   createEventChangeNotifications(entryId: number, attendeeUserIds: string[], changeType: "time_changed" | "cancelled", oldStart: Date, oldEnd: Date, newStart: Date, newEnd: Date): Promise<void>;
   getEventChangeNotifications(userId: string): Promise<EventChangeNotificationResponse[]>;
   markEventChangeNotificationRead(id: number): Promise<void>;
+  
+  // Availability knocks - request friend to create available time
+  createAvailabilityKnock(requesterId: string, receiverId: string): Promise<AvailabilityKnockResponse>;
+  getAvailabilityKnocks(userId: string): Promise<AvailabilityKnockResponse[]>;
+  markAvailabilityKnockRead(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -623,6 +628,38 @@ export class DatabaseStorage implements IStorage {
     await db.update(eventChangeNotifications)
       .set({ isRead: true })
       .where(eq(eventChangeNotifications.id, id));
+  }
+
+  // --- Availability Knocks ---
+  async createAvailabilityKnock(requesterId: string, receiverId: string): Promise<AvailabilityKnockResponse> {
+    const [knock] = await db.insert(availabilityKnocks)
+      .values({ requesterId, receiverId })
+      .returning();
+    const requester = await this.getUser(requesterId);
+    return { ...knock, requester: requester! };
+  }
+
+  async getAvailabilityKnocks(userId: string): Promise<AvailabilityKnockResponse[]> {
+    const knocks = await db.select()
+      .from(availabilityKnocks)
+      .where(
+        and(
+          eq(availabilityKnocks.receiverId, userId),
+          eq(availabilityKnocks.isRead, false)
+        )
+      )
+      .orderBy(desc(availabilityKnocks.createdAt));
+    
+    return Promise.all(knocks.map(async (knock) => {
+      const requester = await this.getUser(knock.requesterId);
+      return { ...knock, requester: requester! };
+    }));
+  }
+
+  async markAvailabilityKnockRead(id: number): Promise<void> {
+    await db.update(availabilityKnocks)
+      .set({ isRead: true })
+      .where(eq(availabilityKnocks.id, id));
   }
 }
 

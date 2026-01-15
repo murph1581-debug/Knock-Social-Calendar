@@ -455,7 +455,10 @@ export async function registerRoutes(
     // Get event change notifications (time changes)
     const eventChanges = await storage.getEventChangeNotifications(userId);
     
-    res.json({ hangoutRequests, specificEvents, eventChanges });
+    // Get availability knock requests
+    const availabilityKnocks = await storage.getAvailabilityKnocks(userId);
+    
+    res.json({ hangoutRequests, specificEvents, eventChanges, availabilityKnocks });
   });
 
   // Mark event change notification as read
@@ -471,6 +474,27 @@ export async function registerRoutes(
     
     const events = await storage.getTodayEvents(userId);
     res.json(events);
+  });
+
+  // Mark availability knock as read
+  app.post(api.notifications.markAvailabilityKnockRead.path, isAuthenticated, async (req, res) => {
+    const { id } = req.params;
+    await storage.markAvailabilityKnockRead(Number(id));
+    res.json({ success: true });
+  });
+
+  // --- Availability Knocks ---
+  app.post(api.availabilityKnocks.create.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { receiverId } = api.availabilityKnocks.create.input.parse(req.body);
+    
+    if (receiverId === userId) {
+      return res.status(400).json({ message: "Cannot send knock to yourself" });
+    }
+    
+    const knock = await storage.createAvailabilityKnock(userId, receiverId);
+    res.status(201).json(knock);
   });
 
   return httpServer;

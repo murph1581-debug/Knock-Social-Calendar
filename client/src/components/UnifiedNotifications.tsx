@@ -18,7 +18,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, specificEvents, eventChanges, refetch: refetchNotifications, markEventChangeRead } = useNotifications();
+  const { hangoutRequests, specificEvents, eventChanges, availabilityKnocks, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -65,7 +65,7 @@ export function UnifiedNotifications() {
     return userAttendee?.status !== "invited";
   });
 
-  const totalNotifications = hangoutRequests.length + rsvpEvents.length + eventChanges.length;
+  const totalNotifications = hangoutRequests.length + rsvpEvents.length + eventChanges.length + availabilityKnocks.length;
 
   useEffect(() => {
     if (totalNotifications > previousCount && previousCount > 0) {
@@ -325,13 +325,45 @@ export function UnifiedNotifications() {
 
             <TabsContent value="updates" className="m-0">
               <ScrollArea className="max-h-80">
-                {eventChanges.length === 0 ? (
+                {eventChanges.length === 0 && availabilityKnocks.length === 0 ? (
                   <div className="p-6 text-center text-muted-foreground">
                     <RefreshCw className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">No event updates</p>
+                    <p className="text-sm">No updates</p>
                   </div>
                 ) : (
                   <div className="divide-y">
+                    {availabilityKnocks.map((knock) => (
+                      <div key={`knock-${knock.id}`} className="p-3" data-testid={`availability-knock-${knock.id}`}>
+                        <div className="flex items-start gap-3">
+                          <Avatar className="h-10 w-10">
+                            <AvatarImage src={knock.requester?.profileImageUrl || undefined} />
+                            <AvatarFallback>
+                              {(knock.requester?.username || knock.requester?.firstName || knock.requester?.email || "?")[0].toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm">
+                              {knock.requester?.username || knock.requester?.firstName || "Someone"} is requesting that you make some available time on your calendar
+                            </p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              They want to hang out with you!
+                            </p>
+                          </div>
+                        </div>
+                        
+                        <div className="flex justify-end mt-3">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => markAvailabilityKnockRead(knock.id)}
+                            data-testid={`dismiss-knock-${knock.id}`}
+                          >
+                            <Check className="w-4 h-4 mr-1" />
+                            Got it
+                          </Button>
+                        </div>
+                      </div>
+                    ))}
                     {eventChanges.map((change) => {
                       const oldStart = new Date(change.oldStartTime as unknown as string);
                       const newStart = new Date(change.newStartTime as unknown as string);

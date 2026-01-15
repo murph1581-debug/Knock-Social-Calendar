@@ -264,7 +264,7 @@ export const api = {
     create: {
       method: 'POST' as const,
       path: '/api/hangouts',
-      input: insertHangoutRequestSchema.extend({
+      input: insertHangoutRequestSchema.omit({ requesterId: true }).extend({
         proposedStartTime: z.string(),
         proposedEndTime: z.string(),
       }),
@@ -305,6 +305,7 @@ export const api = {
           hangoutRequests: z.array(z.any()),
           specificEvents: z.array(z.any()),
           eventChanges: z.array(z.any()),
+          availabilityKnocks: z.array(z.any()),
         }),
       },
     },
@@ -320,6 +321,28 @@ export const api = {
       path: '/api/notifications/event-change/:id/read',
       responses: {
         200: z.object({ success: z.boolean() }),
+      },
+    },
+    markAvailabilityKnockRead: {
+      method: 'POST' as const,
+      path: '/api/notifications/availability-knock/:id/read',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
+  },
+
+  // Availability Knocks
+  availabilityKnocks: {
+    create: {
+      method: 'POST' as const,
+      path: '/api/availability-knock',
+      input: z.object({
+        receiverId: z.string(),
+      }),
+      responses: {
+        201: z.any(),
+        400: errorSchemas.validation,
       },
     },
   },

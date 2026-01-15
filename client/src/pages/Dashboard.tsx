@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useCalendar } from "@/hooks/use-calendar";
 import { useFriends } from "@/hooks/use-friends";
+import { useNotifications } from "@/hooks/use-notifications";
 import { CalendarGrid } from "@/components/CalendarGrid";
 import { FriendList } from "@/components/FriendList";
 import { EventDialog } from "@/components/EventDialog";
@@ -14,7 +15,8 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand } from "lucide-react";
+import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
@@ -31,6 +33,7 @@ export default function Dashboard() {
   const { user, logout, updateProfile, isUpdatingProfile } = useAuth();
   const { toast } = useToast();
   const { pendingRequests } = useFriends();
+  const { createAvailabilityKnock, isCreatingKnock } = useNotifications();
   
   const [currentDate, setCurrentDate] = useState(new Date());
   const [selectedFriend, setSelectedFriend] = useState<User | undefined>(undefined);
@@ -157,8 +160,12 @@ export default function Dashboard() {
   };
 
   const handleEventClick = (entry: CalendarEntryResponse) => {
-    // If clicking on an available slot in a friend's calendar, open hangout request dialog
-    if (!isOwner && entry.type === 'available') {
+    // Check if this entry is in the past
+    const endTime = parseISO(entry.endTime as unknown as string);
+    const isPast = endTime < new Date();
+    
+    // If clicking on an available slot in a friend's calendar and not past, open hangout request dialog
+    if (!isOwner && entry.type === 'available' && !isPast) {
       setSelectedAvailableSlot(entry);
       setIsHangoutDialogOpen(true);
       return;
@@ -302,9 +309,55 @@ export default function Dashboard() {
             
             {/* Back button when viewing friend's calendar */}
             {selectedFriend && (
-              <Button variant="outline" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 px-4 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" data-testid="button-back-to-me">
-                My Cal
-              </Button>
+              <>
+                <Button variant="outline" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 px-4 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" data-testid="button-back-to-me">
+                  My Cal
+                </Button>
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      className="h-8 px-3 text-xs font-medium bg-purple-50 border-purple-200 text-purple-600 hover:bg-purple-100 shrink-0"
+                      data-testid="button-request-availability"
+                    >
+                      <Hand className="w-4 h-4 mr-1" />
+                      Knock
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-72 p-4" align="start">
+                    <div className="space-y-3">
+                      <p className="text-sm font-medium">
+                        Let {selectedFriend.username || selectedFriend.firstName || "your friend"} know that you would like them to create some available time.
+                      </p>
+                      <Button 
+                        className="w-full bg-purple-600 hover:bg-purple-700"
+                        onClick={() => {
+                          createAvailabilityKnock(selectedFriend.id, {
+                            onSuccess: () => {
+                              toast({
+                                title: "Request sent!",
+                                description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
+                              });
+                            },
+                            onError: () => {
+                              toast({
+                                title: "Error",
+                                description: "Failed to send request",
+                                variant: "destructive",
+                              });
+                            },
+                          });
+                        }}
+                        disabled={isCreatingKnock}
+                        data-testid="button-send-availability-request"
+                      >
+                        {isCreatingKnock ? "Sending..." : "Send Request"}
+                      </Button>
+                    </div>
+                  </PopoverContent>
+                </Popover>
+              </>
             )}
           </div>
 

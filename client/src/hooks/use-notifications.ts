@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse } from "@shared/schema";
+import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { api, buildUrl } from "@shared/routes";
 
@@ -7,6 +7,7 @@ export type NotificationsData = {
   hangoutRequests: HangoutRequestResponse[];
   specificEvents: CalendarEntryResponse[];
   eventChanges: EventChangeNotificationResponse[];
+  availabilityKnocks: AvailabilityKnockResponse[];
 };
 
 export function useNotifications() {
@@ -26,13 +27,39 @@ export function useNotifications() {
     },
   });
 
+  const markAvailabilityKnockReadMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "POST",
+        buildUrl(api.notifications.markAvailabilityKnockRead.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const createAvailabilityKnockMutation = useMutation({
+    mutationFn: async (receiverId: string) => {
+      const res = await apiRequest("POST", api.availabilityKnocks.create.path, { receiverId });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
   return {
     hangoutRequests: data?.hangoutRequests || [],
     specificEvents: data?.specificEvents || [],
     eventChanges: data?.eventChanges || [],
+    availabilityKnocks: data?.availabilityKnocks || [],
     isLoading,
     refetch,
     markEventChangeRead: markEventChangeReadMutation.mutate,
+    markAvailabilityKnockRead: markAvailabilityKnockReadMutation.mutate,
+    createAvailabilityKnock: createAvailabilityKnockMutation.mutate,
+    isCreatingKnock: createAvailabilityKnockMutation.isPending,
   };
 }
 

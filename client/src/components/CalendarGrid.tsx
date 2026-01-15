@@ -142,12 +142,23 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
   };
 
+  const isPastEntry = (entry: CalendarEntryResponse) => {
+    const endTime = parseISO(entry.endTime as unknown as string);
+    return endTime < new Date();
+  };
+
   const getTypeStyles = (entry: CalendarEntryResponse) => {
     const { type, openToJoin, isMasked, attendees } = entry;
     const hasConfirmedAttendees = attendees?.some(a => a.status === 'going') || false;
+    const isPast = isPastEntry(entry);
     
     if (isMasked) {
       return "bg-gray-200 border-gray-400 text-gray-600 opacity-75 cursor-default";
+    }
+    
+    // Past entries are grayed out
+    if (isPast) {
+      return "bg-gray-200 border-gray-300 text-gray-500 opacity-60 cursor-pointer";
     }
     
     // Confirmed hangouts/events with attendees show in blue

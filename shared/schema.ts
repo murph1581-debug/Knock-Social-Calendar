@@ -97,6 +97,15 @@ export const eventChangeNotifications = pgTable("event_change_notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Availability knock requests - when a user requests that a friend create available time
+export const availabilityKnocks = pgTable("availability_knocks", {
+  id: serial("id").primaryKey(),
+  requesterId: varchar("requester_id").notNull().references(() => users.id),
+  receiverId: varchar("receiver_id").notNull().references(() => users.id),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // === SCHEMAS ===
 
 export const insertFriendshipSchema = createInsertSchema(friendships).omit({ 
@@ -135,6 +144,12 @@ export const insertEventChangeNotificationSchema = createInsertSchema(eventChang
   isRead: true
 });
 
+export const insertAvailabilityKnockSchema = createInsertSchema(availabilityKnocks).omit({
+  id: true,
+  createdAt: true,
+  isRead: true
+});
+
 // === EXPLICIT API CONTRACT TYPES ===
 
 // Insert types
@@ -153,6 +168,8 @@ export type HangoutRequest = typeof hangoutRequests.$inferSelect;
 export type InsertHangoutRequest = z.infer<typeof insertHangoutRequestSchema>;
 export type EventChangeNotification = typeof eventChangeNotifications.$inferSelect;
 export type InsertEventChangeNotification = z.infer<typeof insertEventChangeNotificationSchema>;
+export type AvailabilityKnock = typeof availabilityKnocks.$inferSelect;
+export type InsertAvailabilityKnock = z.infer<typeof insertAvailabilityKnockSchema>;
 
 // Response types
 export type FriendshipResponse = Friendship & { 
@@ -178,4 +195,8 @@ export type HangoutRequestResponse = HangoutRequest & {
 export type EventChangeNotificationResponse = EventChangeNotification & {
   event: CalendarEntry;
   host: User;
+};
+
+export type AvailabilityKnockResponse = AvailabilityKnock & {
+  requester: User;
 };
