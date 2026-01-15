@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { Search, UserPlus, Check, X, MessageCircle, Calendar as CalendarIcon, Trash2 } from "lucide-react";
-import { formatDistanceToNow } from "date-fns";
+import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight } from "lucide-react";
 import { useFriends } from "@/hooks/use-friends";
+import { useGroups } from "@/hooks/use-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import type { User } from "@shared/schema";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { User, FriendGroupResponse } from "@shared/schema";
 
 type FriendListProps = {
   onSelectFriend: (friend: User) => void;
@@ -15,33 +17,17 @@ type FriendListProps = {
 };
 
 export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps) {
-  const { friends, searchUsers, sendRequest, respondToRequest, removeFriend } = useFriends();
+  const { friends, pendingRequests, searchUsers, sendRequest, respondToRequest, removeFriend } = useFriends();
+  const { groups, createGroup, deleteGroup, addMember, removeMember } = useGroups();
+  
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<User[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [newGroupName, setNewGroupName] = useState("");
+  const [isGroupsOpen, setIsGroupsOpen] = useState(true);
+  const [selectedGroupForMember, setSelectedGroupForMember] = useState<number | null>(null);
+  const [selectedFriendForGroup, setSelectedFriendForGroup] = useState<string>("");
 
-  const pendingRequests = friends.filter(f => f.status === "pending" && f.receiverId !== f.friend.id); 
-  // Note: logic is slightly tricky - in 'friends' list, 'friend' is the OTHER person.
-  // If I sent the request, status is pending. If they sent it, status is pending.
-  // Ideally backend separates 'incoming' vs 'outgoing'. 
-  // For simplicity, let's assume 'friends' hook returns actionable items or we check IDs.
-  // Actually, simplified schema: requesterId, receiverId.
-  // If I am receiverId and status is pending -> Incoming Request.
-  
-  // Let's filter in UI based on presumed current user context or backend response structure.
-  // The backend returns FriendshipResponse which has `friend` object. 
-  // But we need to know who initiated. 
-  // Let's assume the backend `list` endpoint returns a flag or we check `friend.id`.
-  // Wait, `FriendshipResponse` has `requesterId`. We can compare.
-  
-  // Implementation note: We need current user ID to know if it's incoming/outgoing.
-  // Just showing all 'pending' for now with Accept/Reject if we are the receiver would be best.
-  // Since we don't have current user ID easily in this component without props, 
-  // let's assume the UI handles "Incoming Requests" vs "Sent Requests" generically.
-
-  const activeFriends = friends.filter(f => f.status === "accepted");
-  
-  // Simple search handler
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
@@ -54,6 +40,20 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
     }
   };
 
+  const handleCreateGroup = () => {
+    if (newGroupName.trim()) {
+      createGroup(newGroupName.trim());
+      setNewGroupName("");
+    }
+  };
+
+  const handleAddMemberToGroup = () => {
+    if (selectedGroupForMember && selectedFriendForGroup) {
+      addMember({ groupId: selectedGroupForMember, friendId: selectedFriendForGroup });
+      setSelectedFriendForGroup("");
+    }
+  };
+
   return (
     <div className="flex flex-col h-full bg-gray-50/50 border-r">
       <div className="p-4 border-b bg-white">
@@ -61,7 +61,7 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
         
         <Dialog>
           <DialogTrigger asChild>
-            <Button className="w-full gap-2" variant="outline">
+            <Button className="w-full gap-2" variant="outline" data-testid="button-add-friend">
               <UserPlus className="w-4 h-4" /> Add Friend
             </Button>
           </DialogTrigger>
@@ -71,11 +71,12 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
             </DialogHeader>
             <form onSubmit={handleSearch} className="flex gap-2 mt-4">
               <Input 
-                placeholder="Search by username..." 
+                placeholder="Search by name or email..." 
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
+                data-testid="input-search-users"
               />
-              <Button type="submit" disabled={isSearching}>
+              <Button type="submit" disabled={isSearching} data-testid="button-search">
                 {isSearching ? "..." : <Search className="w-4 h-4" />}
               </Button>
             </form>
@@ -84,15 +85,15 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                 <p className="text-center text-sm text-muted-foreground">No users found.</p>
               )}
               {searchResults.map(user => (
-                <div key={user.id} className="flex items-center justify-between p-2 border rounded-lg">
+                <div key={user.id} className="flex items-center justify-between p-2 border rounded-lg" data-testid={`user-result-${user.id}`}>
                   <div className="flex items-center gap-2">
                     <Avatar>
                       <AvatarImage src={user.profileImageUrl || undefined} />
-                      <AvatarFallback>{user.username[0].toUpperCase()}</AvatarFallback>
+                      <AvatarFallback>{(user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <div className="text-sm font-medium">{user.username}</div>
+                    <div className="text-sm font-medium">{user.firstName} {user.lastName}</div>
                   </div>
-                  <Button size="sm" onClick={() => sendRequest(user.id)}>
+                  <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
                     Add
                   </Button>
                 </div>
@@ -104,24 +105,25 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
 
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-6">
-          {/* Requests Section - simplified, ideally strictly incoming */}
-          {friends.some(f => f.status === "pending") && (
+          {/* Pending Requests */}
+          {pendingRequests.length > 0 && (
             <div className="space-y-3">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Requests</h3>
-              {friends.filter(f => f.status === "pending").map(req => (
-                <div key={req.id} className="bg-white p-3 rounded-lg border shadow-sm">
+              {pendingRequests.map(req => (
+                <div key={req.id} className="bg-white p-3 rounded-lg border shadow-sm" data-testid={`pending-request-${req.id}`}>
                   <div className="flex items-center gap-3 mb-3">
                     <Avatar className="w-8 h-8">
                       <AvatarImage src={req.friend.profileImageUrl || undefined} />
-                      <AvatarFallback>{req.friend.username[0].toUpperCase()}</AvatarFallback>
+                      <AvatarFallback>{(req.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <div className="text-sm font-medium truncate">{req.friend.username}</div>
+                    <div className="text-sm font-medium truncate">{req.friend.firstName} {req.friend.lastName}</div>
                   </div>
                   <div className="flex gap-2">
                     <Button 
                       size="sm" 
                       className="flex-1 h-8 bg-emerald-600 hover:bg-emerald-700" 
                       onClick={() => respondToRequest({ id: req.id, status: "accepted" })}
+                      data-testid={`button-accept-${req.id}`}
                     >
                       <Check className="w-4 h-4 mr-1" /> Accept
                     </Button>
@@ -130,6 +132,7 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                       variant="outline" 
                       className="flex-1 h-8 text-destructive hover:bg-destructive/10"
                       onClick={() => respondToRequest({ id: req.id, status: "rejected" })}
+                      data-testid={`button-reject-${req.id}`}
                     >
                       <X className="w-4 h-4" />
                     </Button>
@@ -139,12 +142,116 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
             </div>
           )}
 
+          {/* Groups Section */}
+          <Collapsible open={isGroupsOpen} onOpenChange={setIsGroupsOpen}>
+            <CollapsibleTrigger asChild>
+              <button className="flex items-center gap-2 w-full text-left mb-3">
+                {isGroupsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider flex items-center gap-2">
+                  <Users className="w-3 h-3" /> Groups ({groups.length})
+                </h3>
+              </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-2">
+              {/* Create Group */}
+              <div className="flex gap-2 mb-3">
+                <Input 
+                  placeholder="New group name..." 
+                  value={newGroupName}
+                  onChange={(e) => setNewGroupName(e.target.value)}
+                  className="h-8 text-sm"
+                  data-testid="input-new-group"
+                />
+                <Button size="sm" onClick={handleCreateGroup} className="h-8" data-testid="button-create-group">
+                  <Plus className="w-4 h-4" />
+                </Button>
+              </div>
+
+              {groups.map((group) => (
+                <div key={group.id} className="bg-white p-3 rounded-lg border" data-testid={`group-${group.id}`}>
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-medium text-sm">{group.name}</span>
+                    <Button 
+                      variant="ghost" 
+                      size="icon" 
+                      className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                      onClick={() => deleteGroup(group.id)}
+                      data-testid={`button-delete-group-${group.id}`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </Button>
+                  </div>
+                  
+                  {/* Group Members */}
+                  <div className="space-y-1">
+                    {group.members.map((member) => (
+                      <div key={member.id} className="flex items-center justify-between text-xs py-1 px-2 bg-gray-50 rounded">
+                        <span>{member.firstName || member.email}</span>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="h-5 w-5"
+                          onClick={() => removeMember({ groupId: group.id, friendId: member.id })}
+                        >
+                          <X className="w-3 h-3" />
+                        </Button>
+                      </div>
+                    ))}
+                    {group.members.length === 0 && (
+                      <p className="text-xs text-muted-foreground italic">No members yet</p>
+                    )}
+                  </div>
+
+                  {/* Add Member to Group */}
+                  {friends.length > 0 && (
+                    <div className="mt-2 flex gap-1">
+                      <Select 
+                        value={selectedGroupForMember === group.id ? selectedFriendForGroup : ""} 
+                        onValueChange={(val) => {
+                          setSelectedGroupForMember(group.id);
+                          setSelectedFriendForGroup(val);
+                        }}
+                      >
+                        <SelectTrigger className="h-7 text-xs flex-1">
+                          <SelectValue placeholder="Add friend..." />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {friends
+                            .filter(f => !group.members.some(m => m.id === f.friend.id))
+                            .map(f => (
+                              <SelectItem key={f.friend.id} value={f.friend.id}>
+                                {f.friend.firstName || f.friend.email}
+                              </SelectItem>
+                            ))
+                          }
+                        </SelectContent>
+                      </Select>
+                      <Button 
+                        size="sm" 
+                        className="h-7 px-2"
+                        onClick={() => {
+                          if (selectedGroupForMember === group.id && selectedFriendForGroup) {
+                            addMember({ groupId: group.id, friendId: selectedFriendForGroup });
+                            setSelectedFriendForGroup("");
+                          }
+                        }}
+                        disabled={selectedGroupForMember !== group.id || !selectedFriendForGroup}
+                      >
+                        <Plus className="w-3 h-3" />
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </CollapsibleContent>
+          </Collapsible>
+
           {/* Active Friends */}
           <div className="space-y-2">
             <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Connections ({activeFriends.length})
+              Friends ({friends.length})
             </h3>
-            {activeFriends.map(friendship => (
+            {friends.map(friendship => (
               <div 
                 key={friendship.id}
                 onClick={() => onSelectFriend(friendship.friend)}
@@ -154,21 +261,21 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                     ? "bg-primary/10 border-primary/20 border shadow-sm" 
                     : "hover:bg-white hover:shadow-sm border border-transparent"}
                 `}
+                data-testid={`friend-${friendship.friend.id}`}
               >
                 <div className="flex items-center gap-3 overflow-hidden">
                   <Avatar className="w-9 h-9 border-2 border-white shadow-sm">
                     <AvatarImage src={friendship.friend.profileImageUrl || undefined} />
-                    <AvatarFallback>{friendship.friend.username[0].toUpperCase()}</AvatarFallback>
+                    <AvatarFallback>{(friendship.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="truncate">
-                    <div className="text-sm font-medium leading-none">{friendship.friend.username}</div>
+                    <div className="text-sm font-medium leading-none">{friendship.friend.firstName} {friendship.friend.lastName}</div>
                     <div className="text-[10px] text-muted-foreground mt-1">
                       Tap to view calendar
                     </div>
                   </div>
                 </div>
                 
-                {/* Hover Actions */}
                 <Button
                   variant="ghost"
                   size="icon"
@@ -177,13 +284,14 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                     e.stopPropagation();
                     if (confirm("Remove friend?")) removeFriend(friendship.id);
                   }}
+                  data-testid={`button-remove-friend-${friendship.id}`}
                 >
                   <Trash2 className="w-3 h-3" />
                 </Button>
               </div>
             ))}
 
-            {activeFriends.length === 0 && (
+            {friends.length === 0 && (
               <div className="text-center py-8 text-muted-foreground text-sm">
                 No friends yet. <br/>Start searching above!
               </div>

@@ -17,10 +17,11 @@ export async function registerRoutes(
   // --- Friendships ---
 
   app.get(api.friends.list.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore - req.user is typed via passport but TS might complain
+    // @ts-ignore
     const userId = req.user.claims.sub;
     const friends = await storage.getFriendships(userId);
-    res.json(friends);
+    const pending = await storage.getPendingFriendRequests(userId);
+    res.json({ friends, pending });
   });
 
   app.get(api.friends.search.path, isAuthenticated, async (req, res) => {
@@ -64,6 +65,50 @@ export async function registerRoutes(
     res.status(204).end();
   });
 
+  // --- Groups ---
+
+  app.get(api.groups.list.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const groups = await storage.getGroups(userId);
+    res.json(groups);
+  });
+
+  app.post(api.groups.create.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { name } = api.groups.create.input.parse(req.body);
+    const group = await storage.createGroup(userId, name);
+    res.status(201).json(group);
+  });
+
+  app.put(api.groups.update.path, isAuthenticated, async (req, res) => {
+    const { id } = req.params;
+    const { name } = api.groups.update.input.parse(req.body);
+    const updated = await storage.updateGroup(Number(id), name);
+    if (!updated) return res.status(404).json({ message: "Group not found" });
+    res.json(updated);
+  });
+
+  app.delete(api.groups.delete.path, isAuthenticated, async (req, res) => {
+    const { id } = req.params;
+    await storage.deleteGroup(Number(id));
+    res.status(204).end();
+  });
+
+  app.post(api.groups.addMember.path, isAuthenticated, async (req, res) => {
+    const { id } = req.params;
+    const { friendId } = api.groups.addMember.input.parse(req.body);
+    await storage.addGroupMember(Number(id), friendId);
+    res.status(201).json({ message: "Member added" });
+  });
+
+  app.delete(api.groups.removeMember.path, isAuthenticated, async (req, res) => {
+    const { id, friendId } = req.params;
+    await storage.removeGroupMember(Number(id), friendId);
+    res.status(204).end();
+  });
+
   // --- Calendar ---
 
   app.get(api.calendar.list.path, isAuthenticated, async (req, res) => {
@@ -71,11 +116,8 @@ export async function registerRoutes(
     const currentUserId = req.user.claims.sub;
     const targetUserId = req.query.userId as string || currentUserId;
     
-    // TODO: Verify friendship if targetUserId !== currentUserId
+    const entries = await storage.getCalendarEntries(targetUserId, currentUserId);
     
-    const entries = await storage.getCalendarEntries(targetUserId);
-    
-    // Add isAttendee flag
     const hydratedEntries = entries.map(entry => ({
       ...entry,
       isAttendee: entry.attendees?.some(a => a.userId === currentUserId)
@@ -87,7 +129,6 @@ export async function registerRoutes(
   app.post(api.calendar.create.path, isAuthenticated, async (req, res) => {
     // @ts-ignore
     const userId = req.user.claims.sub;
-    // Handle date conversion
     const body = api.calendar.create.input.parse(req.body);
     
     const entry = await storage.createCalendarEntry({
@@ -157,6 +198,22 @@ export async function registerRoutes(
     
     await storage.leaveEvent(Number(id), userId);
     res.json({ message: "Left event" });
+  });
+
+  app.post(api.calendar.invite.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    const { friendId } = api.calendar.invite.input.parse(req.body);
+    
+    const entry = await storage.getCalendarEntry(Number(id));
+    if (!entry) return res.status(404).json({ message: "Entry not found" });
+    if (entry.userId !== userId) {
+      return res.status(403).json({ message: "Only the host can invite friends" });
+    }
+
+    const attendee = await storage.inviteToEvent(Number(id), friendId);
+    res.json(attendee);
   });
 
   return httpServer;

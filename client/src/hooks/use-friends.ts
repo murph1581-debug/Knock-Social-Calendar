@@ -1,31 +1,37 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type FriendshipResponse, type User } from "@shared/routes";
+import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
+import type { FriendshipResponse, User } from "@shared/schema";
+
+type FriendsResponse = {
+  friends: FriendshipResponse[];
+  pending: FriendshipResponse[];
+};
 
 export function useFriends() {
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  // List friends (accepted & pending)
-  const { data: friends = [], isLoading } = useQuery({
+  const { data, isLoading } = useQuery<FriendsResponse>({
     queryKey: [api.friends.list.path],
     queryFn: async () => {
       const res = await fetch(api.friends.list.path, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch friends");
-      return api.friends.list.responses[200].parse(await res.json());
+      return res.json();
     },
   });
 
-  // Search users
+  const friends = data?.friends || [];
+  const pendingRequests = data?.pending || [];
+
   const searchUsers = async (query: string): Promise<User[]> => {
     if (!query) return [];
     const url = buildUrl(api.friends.search.path) + `?query=${encodeURIComponent(query)}`;
     const res = await fetch(url, { credentials: "include" });
     if (!res.ok) throw new Error("Search failed");
-    return api.friends.search.responses[200].parse(await res.json());
+    return res.json();
   };
 
-  // Send friend request
   const requestMutation = useMutation({
     mutationFn: async (receiverId: string) => {
       const res = await fetch(api.friends.request.path, {
@@ -38,7 +44,7 @@ export function useFriends() {
         if (res.status === 400) throw new Error("Request already sent or invalid");
         throw new Error("Failed to send request");
       }
-      return api.friends.request.responses[201].parse(await res.json());
+      return res.json();
     },
     onSuccess: () => {
       toast({ title: "Request Sent", description: "Friend request sent successfully!" });
@@ -49,7 +55,6 @@ export function useFriends() {
     },
   });
 
-  // Respond to request
   const respondMutation = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: "accepted" | "rejected" }) => {
       const url = buildUrl(api.friends.respond.path, { id });
@@ -60,7 +65,7 @@ export function useFriends() {
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to respond to request");
-      return api.friends.respond.responses[200].parse(await res.json());
+      return res.json();
     },
     onSuccess: (_, variables) => {
       toast({ 
@@ -71,7 +76,6 @@ export function useFriends() {
     },
   });
 
-  // Remove friend
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
       const url = buildUrl(api.friends.delete.path, { id });
@@ -89,6 +93,7 @@ export function useFriends() {
 
   return {
     friends,
+    pendingRequests,
     isLoading,
     searchUsers,
     sendRequest: requestMutation.mutate,

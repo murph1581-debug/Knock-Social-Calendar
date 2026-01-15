@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { api, buildUrl, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest } from "@shared/routes";
+import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
 
 type UseCalendarOptions = {
@@ -30,13 +30,13 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
 
       const res = await fetch(url, { credentials: "include" });
       if (!res.ok) throw new Error("Failed to fetch calendar");
-      return api.calendar.list.responses[200].parse(await res.json());
+      return res.json();
     },
     enabled,
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: CreateCalendarEntryRequest & { startTime: string; endTime: string }) => {
+    mutationFn: async (data: any) => {
       const res = await fetch(api.calendar.create.path, {
         method: api.calendar.create.method,
         headers: { "Content-Type": "application/json" },
@@ -44,7 +44,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to create entry");
-      return api.calendar.create.responses[201].parse(await res.json());
+      return res.json();
     },
     onSuccess: () => {
       toast({ title: "Success", description: "Calendar updated!" });
@@ -53,7 +53,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, ...data }: { id: number } & UpdateCalendarEntryRequest & { startTime?: string; endTime?: string }) => {
+    mutationFn: async ({ id, ...data }: { id: number } & Record<string, any>) => {
       const url = buildUrl(api.calendar.update.path, { id });
       const res = await fetch(url, {
         method: api.calendar.update.method,
@@ -62,7 +62,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to update entry");
-      return api.calendar.update.responses[200].parse(await res.json());
+      return res.json();
     },
     onSuccess: () => {
       toast({ title: "Success", description: "Entry updated!" });
@@ -95,7 +95,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
         credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to join event");
-      return api.calendar.join.responses[200].parse(await res.json());
+      return res.json();
     },
     onSuccess: () => {
       toast({ title: "Joined!", description: "You're on the list." });
@@ -118,6 +118,24 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
     },
   });
 
+  const inviteMutation = useMutation({
+    mutationFn: async ({ id, friendId }: { id: number; friendId: string }) => {
+      const url = buildUrl(api.calendar.invite.path, { id });
+      const res = await fetch(url, {
+        method: api.calendar.invite.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ friendId }),
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to invite friend");
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Invited!", description: "Friend has been invited to the event." });
+      queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
+    },
+  });
+
   return {
     entries,
     isLoading,
@@ -126,6 +144,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
     deleteEntry: deleteMutation.mutate,
     joinEvent: joinMutation.mutate,
     leaveEvent: leaveMutation.mutate,
-    isMutating: createMutation.isPending || updateMutation.isPending || deleteMutation.isPending || joinMutation.isPending || leaveMutation.isPending,
+    inviteFriend: inviteMutation.mutate,
+    isMutating: createMutation.isPending || updateMutation.isPending || deleteMutation.isPending || joinMutation.isPending || leaveMutation.isPending || inviteMutation.isPending,
   };
 }
