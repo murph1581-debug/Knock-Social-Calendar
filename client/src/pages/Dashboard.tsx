@@ -423,37 +423,40 @@ export default function Dashboard() {
             />
           </div>
 
-          {/* Bottom Bar - Calendar Owner Name */}
-          <div 
-            className={cn(
-              "h-10 flex-shrink-0 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t",
-              selectedFriend 
-                ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300" 
-                : "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
-            )}
-            data-testid="bar-calendar-owner"
-          >
-            <div className="flex items-center gap-2">
-              <Avatar className="h-6 w-6 border border-white/50">
-                <AvatarImage src={selectedFriend ? selectedFriend.profileImageUrl || undefined : user.profileImageUrl || undefined} />
-                <AvatarFallback className="text-xs">{(selectedFriend ? friendDisplayName : displayName)[0].toUpperCase()}</AvatarFallback>
-              </Avatar>
-              <span>{selectedFriend ? friendDisplayName : displayName}'s Calendar</span>
-            </div>
-          </div>
-
-          {/* Floating Add Button */}
-          {isOwner && (
-            <Button
-              className="fixed bottom-16 right-6 h-14 w-14 rounded-full shadow-lg z-30"
-              size="icon"
-              onClick={handleAddEvent}
-              data-testid="button-add-event-fab"
-            >
-              <Plus className="w-6 h-6" />
-            </Button>
-          )}
+          {/* Spacer for fixed bottom bar */}
+          <div className="h-10 flex-shrink-0" />
         </div>
+
+        {/* Fixed Bottom Bar - Calendar Owner Name */}
+        <div 
+          className={cn(
+            "fixed bottom-0 left-0 right-0 lg:left-80 h-10 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20",
+            selectedFriend 
+              ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300" 
+              : "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
+          )}
+          data-testid="bar-calendar-owner"
+        >
+          <div className="flex items-center gap-2">
+            <Avatar className="h-6 w-6 border border-white/50">
+              <AvatarImage src={selectedFriend ? selectedFriend.profileImageUrl || undefined : user.profileImageUrl || undefined} />
+              <AvatarFallback className="text-xs">{(selectedFriend ? friendDisplayName : displayName)[0].toUpperCase()}</AvatarFallback>
+            </Avatar>
+            <span>{selectedFriend ? friendDisplayName : displayName}'s Calendar</span>
+          </div>
+        </div>
+
+        {/* Floating Add Button */}
+        {isOwner && (
+          <Button
+            className="fixed bottom-14 right-6 h-14 w-14 rounded-full shadow-lg z-30"
+            size="icon"
+            onClick={handleAddEvent}
+            data-testid="button-add-event-fab"
+          >
+            <Plus className="w-6 h-6" />
+          </Button>
+        )}
       </div>
 
       {/* Create/Edit Modal */}
