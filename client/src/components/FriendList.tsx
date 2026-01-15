@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar } from "lucide-react";
+import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar, Star } from "lucide-react";
 import { useFriends } from "@/hooks/use-friends";
 import { useGroups } from "@/hooks/use-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -16,9 +16,10 @@ type FriendListProps = {
   selectedFriendId?: string;
   onMyCalendarClick: () => void;
   isViewingOwnCalendar: boolean;
+  onTodayEventsClick: () => void;
 };
 
-export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick, isViewingOwnCalendar }: FriendListProps) {
+export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick, isViewingOwnCalendar, onTodayEventsClick }: FriendListProps) {
   const { friends, pendingRequests, searchUsers, sendRequest, respondToRequest, removeFriend } = useFriends();
   const { groups, createGroup, deleteGroup, addMember, removeMember } = useGroups();
   
@@ -120,6 +121,17 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
           >
             <Calendar className="w-4 h-4" />
             My Calendar
+          </Button>
+
+          {/* Today's Events Button */}
+          <Button 
+            variant="outline"
+            className="w-full gap-2 justify-start text-yellow-600 border-yellow-300 hover:bg-yellow-50"
+            onClick={onTodayEventsClick}
+            data-testid="button-today-events"
+          >
+            <Star className="w-4 h-4" />
+            Things Going On Today
           </Button>
 
           {/* Pending Requests */}

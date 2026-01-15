@@ -269,6 +269,27 @@ export const api = {
       },
     },
   },
+
+  // Notifications
+  notifications: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/notifications',
+      responses: {
+        200: z.object({
+          hangoutRequests: z.array(z.any()),
+          specificEvents: z.array(z.any()),
+        }),
+      },
+    },
+    today: {
+      method: 'GET' as const,
+      path: '/api/notifications/today',
+      responses: {
+        200: z.array(z.any()),
+      },
+    },
+  },
 };
 
 // ============================================

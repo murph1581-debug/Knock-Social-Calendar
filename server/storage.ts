@@ -46,6 +46,12 @@ export interface IStorage {
   createHangoutRequest(data: InsertHangoutRequest): Promise<HangoutRequestResponse>;
   updateHangoutRequestStatus(id: number, status: "accepted" | "declined", resultingEventId?: number): Promise<HangoutRequest | undefined>;
   getHangoutRequest(id: number): Promise<HangoutRequestResponse | undefined>;
+  
+  // Notifications - events specifically shared with user (not all_friends)
+  getSpecificEventNotifications(userId: string): Promise<CalendarEntryResponse[]>;
+  
+  // Today's events - events user is invited to, open events from friends, and confirmed events
+  getTodayEvents(userId: string): Promise<CalendarEntryResponse[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -347,6 +353,161 @@ export class DatabaseStorage implements IStorage {
     const requester = await this.getUser(request.requesterId);
     const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, request.availableSlotId)).limit(1);
     return { ...request, requester: requester!, availableSlot: slot[0] };
+  }
+
+  // --- Notifications ---
+  async getSpecificEventNotifications(userId: string): Promise<CalendarEntryResponse[]> {
+    // Get all friends
+    const friendsList = await this.getFriendships(userId);
+    const friendIds = friendsList.map(f => f.friend.id);
+    if (friendIds.length === 0) return [];
+
+    // Get groups the user belongs to
+    const userGroups = await db.select({ groupId: friendGroupMembers.groupId })
+      .from(friendGroupMembers)
+      .where(eq(friendGroupMembers.friendId, userId));
+    const userGroupIds = userGroups.map(g => g.groupId);
+
+    // Get all calendar entries from friends
+    const allFriendEntries = await db.select()
+      .from(calendarEntries)
+      .where(inArray(calendarEntries.userId, friendIds));
+
+    // Filter to only entries specifically shared (not all_friends visibility)
+    const specificEntries = allFriendEntries.filter(e => {
+      // Must be an event type
+      if (e.type !== 'event') return false;
+      // Only include specific_friends or specific_group visibility (not all_friends)
+      if (e.visibility === 'specific_friends' && e.visibleToFriendIds?.includes(userId)) return true;
+      if (e.visibility === 'specific_group' && e.visibleToGroupId && userGroupIds.includes(e.visibleToGroupId)) return true;
+      return false;
+    });
+
+    // Get full entry responses with host and attendees
+    return Promise.all(specificEntries.map(async (entry) => {
+      const host = await this.getUser(entry.userId);
+      const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
+      const attendeesWithUsers = await Promise.all(attendees.map(async (att) => {
+        const user = await this.getUser(att.userId);
+        return { ...att, user: user! };
+      }));
+      const viewerAttendance = attendees.find(a => a.userId === userId);
+      return { ...entry, host: host!, attendees: attendeesWithUsers, isAttendee: !!viewerAttendance, isMasked: false };
+    }));
+  }
+
+  async getTodayEvents(userId: string): Promise<CalendarEntryResponse[]> {
+    const today = new Date();
+    const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+
+    // Get all friends
+    const friendsList = await this.getFriendships(userId);
+    const friendIds = friendsList.map(f => f.friend.id);
+
+    // Get groups the user belongs to
+    const userGroups = await db.select({ groupId: friendGroupMembers.groupId })
+      .from(friendGroupMembers)
+      .where(eq(friendGroupMembers.friendId, userId));
+    const userGroupIds = userGroups.map(g => g.groupId);
+
+    // Get all calendar entries from friends for today
+    let friendEntries: CalendarEntry[] = [];
+    if (friendIds.length > 0) {
+      friendEntries = await db.select()
+        .from(calendarEntries)
+        .where(inArray(calendarEntries.userId, friendIds));
+    }
+
+    // Filter to today's events
+    friendEntries = friendEntries.filter(e => {
+      const entryStart = new Date(e.startTime);
+      return entryStart >= startOfDay && entryStart < endOfDay;
+    });
+
+    // Filter visible entries
+    const visibleEntries = friendEntries.filter(e => {
+      if (e.type !== 'event') return false;
+      if (e.visibility === 'all_friends') return true;
+      if (e.visibility === 'specific_friends' && e.visibleToFriendIds?.includes(userId)) return true;
+      if (e.visibility === 'specific_group' && e.visibleToGroupId && userGroupIds.includes(e.visibleToGroupId)) return true;
+      return false;
+    });
+
+    // Get user's own events for today
+    let ownEntries = await db.select()
+      .from(calendarEntries)
+      .where(eq(calendarEntries.userId, userId));
+    
+    ownEntries = ownEntries.filter(e => {
+      if (e.type !== 'event') return false;
+      const entryStart = new Date(e.startTime);
+      return entryStart >= startOfDay && entryStart < endOfDay;
+    });
+
+    // Get events user is attending
+    const userAttendances = await db.select()
+      .from(eventAttendees)
+      .where(eq(eventAttendees.userId, userId));
+    
+    const attendingEntryIds = userAttendances
+      .filter(a => a.status === 'going' || a.status === 'maybe')
+      .map(a => a.entryId);
+
+    // Combine all entries
+    const allEntryIds = new Set<number>();
+    const allEntries: CalendarEntry[] = [];
+    
+    // Add own events
+    for (const entry of ownEntries) {
+      if (!allEntryIds.has(entry.id)) {
+        allEntryIds.add(entry.id);
+        allEntries.push(entry);
+      }
+    }
+    
+    // Add visible friend events
+    for (const entry of visibleEntries) {
+      if (!allEntryIds.has(entry.id)) {
+        allEntryIds.add(entry.id);
+        allEntries.push(entry);
+      }
+    }
+
+    // Add events the user is attending (that might be from today)
+    if (attendingEntryIds.length > 0) {
+      const attendingEntries = await db.select()
+        .from(calendarEntries)
+        .where(inArray(calendarEntries.id, attendingEntryIds));
+      
+      for (const entry of attendingEntries) {
+        const entryStart = new Date(entry.startTime);
+        if (entryStart >= startOfDay && entryStart < endOfDay && !allEntryIds.has(entry.id)) {
+          allEntryIds.add(entry.id);
+          allEntries.push(entry);
+        }
+      }
+    }
+
+    // Get full entry responses
+    return Promise.all(allEntries.map(async (entry) => {
+      const host = await this.getUser(entry.userId);
+      const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
+      const attendeesWithUsers = await Promise.all(attendees.map(async (att) => {
+        const user = await this.getUser(att.userId);
+        return { ...att, user: user! };
+      }));
+      const viewerAttendance = attendees.find(a => a.userId === userId);
+      const isHost = entry.userId === userId;
+      return { 
+        ...entry, 
+        host: host!, 
+        attendees: attendeesWithUsers, 
+        isAttendee: !!viewerAttendance,
+        isHost,
+        isMasked: false 
+      };
+    }));
   }
 }
 

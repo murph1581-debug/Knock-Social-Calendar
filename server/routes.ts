@@ -337,5 +337,27 @@ export async function registerRoutes(
     res.json(request);
   });
 
+  // --- Notifications ---
+  app.get(api.notifications.list.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    
+    // Get hangout requests
+    const hangoutRequests = await storage.getHangoutRequests(userId);
+    
+    // Get events specifically shared with user (not all_friends)
+    const specificEvents = await storage.getSpecificEventNotifications(userId);
+    
+    res.json({ hangoutRequests, specificEvents });
+  });
+
+  app.get(api.notifications.today.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    
+    const events = await storage.getTodayEvents(userId);
+    res.json(events);
+  });
+
   return httpServer;
 }

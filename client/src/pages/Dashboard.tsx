@@ -6,7 +6,8 @@ import { CalendarGrid } from "@/components/CalendarGrid";
 import { FriendList } from "@/components/FriendList";
 import { EventDialog } from "@/components/EventDialog";
 import { HangoutRequestDialog } from "@/components/HangoutRequestDialog";
-import { HangoutNotifications } from "@/components/HangoutNotifications";
+import { UnifiedNotifications } from "@/components/UnifiedNotifications";
+import { TodayEventsDialog } from "@/components/TodayEventsDialog";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -43,6 +44,7 @@ export default function Dashboard() {
   
   const [isHangoutDialogOpen, setIsHangoutDialogOpen] = useState(false);
   const [selectedAvailableSlot, setSelectedAvailableSlot] = useState<CalendarEntryResponse | null>(null);
+  const [isTodayDialogOpen, setIsTodayDialogOpen] = useState(false);
 
   const prevPendingCount = useRef<number>(0);
   
@@ -224,6 +226,7 @@ export default function Dashboard() {
           selectedFriendId={selectedFriend?.id}
           onMyCalendarClick={handleMyCalendarClick}
           isViewingOwnCalendar={!selectedFriend}
+          onTodayEventsClick={() => setIsTodayDialogOpen(true)}
         />
       </div>
 
@@ -245,6 +248,10 @@ export default function Dashboard() {
                   selectedFriendId={selectedFriend?.id}
                   onMyCalendarClick={handleMyCalendarClick}
                   isViewingOwnCalendar={!selectedFriend}
+                  onTodayEventsClick={() => {
+                    setIsTodayDialogOpen(true);
+                    setIsMobileSidebarOpen(false);
+                  }}
                 />
               </SheetContent>
             </Sheet>
@@ -329,8 +336,8 @@ export default function Dashboard() {
               </Button>
             </div>
 
-            {/* Hangout Notifications */}
-            <HangoutNotifications />
+            {/* Unified Notifications */}
+            <UnifiedNotifications />
 
             {/* User Section */}
             <div className="flex items-center gap-2 lg:gap-3 lg:pl-6 lg:border-l">
@@ -456,6 +463,12 @@ export default function Dashboard() {
           setSelectedAvailableSlot(null);
         }}
         availableSlot={selectedAvailableSlot}
+      />
+
+      {/* Today's Events Dialog */}
+      <TodayEventsDialog
+        isOpen={isTodayDialogOpen}
+        onClose={() => setIsTodayDialogOpen(false)}
       />
     </div>
   );
