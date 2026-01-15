@@ -281,7 +281,7 @@ export default function Dashboard() {
             <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" size="icon" className="lg:hidden" data-testid="button-mobile-menu">
-                  <Menu className="w-7 h-7 text-orange-500 stroke-[2.5]" />
+                  <Menu className="w-10 h-10 text-orange-500 stroke-[3]" />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 p-0">
@@ -319,11 +319,11 @@ export default function Dashboard() {
               <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
                 <PopoverTrigger asChild>
                   <button 
-                    className="px-2 lg:px-4 text-xs lg:text-sm font-medium w-24 lg:w-36 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
+                    className="px-2 lg:px-4 text-xs lg:text-sm font-bold w-24 lg:w-36 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
                     data-testid="button-month-picker"
                   >
                     {format(currentDate, "MMM yyyy")}
-                    <ChevronDown className="w-3 h-3" />
+                    <ChevronDown className="w-3 h-3 stroke-[2.5]" />
                   </button>
                 </PopoverTrigger>
                 <PopoverContent className="w-64 p-3 bg-white dark:bg-gray-900 border shadow-lg" align="center">
@@ -389,7 +389,7 @@ export default function Dashboard() {
               <DropdownMenu modal>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="text-muted-foreground" data-testid="button-user-menu">
-                    <ChevronDown className="w-4 h-4" />
+                    <ChevronDown className="w-5 h-5 stroke-[2.5]" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border shadow-lg">

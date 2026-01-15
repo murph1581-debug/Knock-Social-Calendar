@@ -103,7 +103,7 @@ export function UnifiedNotifications() {
             className="relative"
             data-testid="button-notifications"
           >
-            <Bell className="w-5 h-5" />
+            <Bell className="w-5 h-5 stroke-[2.5]" />
             {totalNotifications > 0 && (
               <Badge 
                 className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs"
