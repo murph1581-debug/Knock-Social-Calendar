@@ -501,6 +501,12 @@ export async function registerRoutes(
       return res.status(400).json({ message: "Cannot send knock to yourself" });
     }
     
+    // Check if user has already sent a knock to this friend within the last week
+    const recentKnock = await storage.getRecentKnockToFriend(userId, receiverId);
+    if (recentKnock) {
+      return res.status(429).json({ message: "sorry only 1 knock per week" });
+    }
+    
     const knock = await storage.createAvailabilityKnock(userId, receiverId);
     res.status(201).json(knock);
   });

@@ -5,7 +5,7 @@ import {
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
   type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse
 } from "@shared/schema";
-import { eq, or, and, ne, desc, inArray } from "drizzle-orm";
+import { eq, or, and, ne, desc, inArray, gte } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
 
 export interface IStorage {
@@ -65,6 +65,7 @@ export interface IStorage {
   createAvailabilityKnock(requesterId: string, receiverId: string): Promise<AvailabilityKnockResponse>;
   getAvailabilityKnocks(userId: string): Promise<AvailabilityKnockResponse[]>;
   markAvailabilityKnockRead(id: number): Promise<void>;
+  getRecentKnockToFriend(requesterId: string, receiverId: string): Promise<AvailabilityKnock | null>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -728,6 +729,24 @@ export class DatabaseStorage implements IStorage {
     await db.update(availabilityKnocks)
       .set({ isRead: true })
       .where(eq(availabilityKnocks.id, id));
+  }
+
+  async getRecentKnockToFriend(requesterId: string, receiverId: string): Promise<AvailabilityKnock | null> {
+    const oneWeekAgo = new Date();
+    oneWeekAgo.setDate(oneWeekAgo.getDate() - 7);
+    
+    const recentKnock = await db.select()
+      .from(availabilityKnocks)
+      .where(
+        and(
+          eq(availabilityKnocks.requesterId, requesterId),
+          eq(availabilityKnocks.receiverId, receiverId),
+          gte(availabilityKnocks.createdAt, oneWeekAgo)
+        )
+      )
+      .limit(1);
+    
+    return recentKnock.length > 0 ? recentKnock[0] : null;
   }
 }
 
