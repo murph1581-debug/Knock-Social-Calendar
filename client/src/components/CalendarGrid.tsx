@@ -159,7 +159,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       onTouchEnd={onTouchEnd}
     >
       {/* Header: Days of Week */}
-      <div className={cn("grid border-b bg-gray-50/50 backdrop-blur", isMobile ? "grid-cols-4" : "grid-cols-8")}>
+      <div className={cn("grid border-b bg-gray-50/50 backdrop-blur", isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")}>
         <div className="p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center">
           {isMobile ? "" : `GMT${format(new Date(), "x")}`}
         </div>
@@ -190,12 +190,12 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       
       {/* Grid: Time Slots */}
       <div className="flex-1 overflow-y-auto relative custom-scrollbar" ref={scrollContainerRef}>
-        <div className={cn("grid relative", isMobile ? "grid-cols-4 min-h-[1200px]" : "grid-cols-8 min-h-[1200px]")}>
+        <div className={cn("grid relative", isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr] min-h-[1200px]" : "grid-cols-[3rem_repeat(7,1fr)] min-h-[1200px]")}>
           {/* Time Labels Column */}
-          <div className="border-r bg-gray-50/30 sticky left-0 z-50">
+          <div className="border-r bg-gray-50/30 sticky left-0 z-50 w-10 md:w-12">
             {hours.map((hour) => (
-              <div key={hour} className="h-12 md:h-[50px] border-b text-[10px] md:text-xs text-muted-foreground p-1 md:p-2 text-right relative">
-                <span className="-top-2 relative">{format(setHours(new Date(), hour), "h a")}</span>
+              <div key={hour} className="h-12 md:h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pr-1 md:pr-2 text-right relative">
+                <span className="-top-2 relative">{format(setHours(new Date(), hour), "ha")}</span>
               </div>
             ))}
           </div>

@@ -20,6 +20,7 @@ import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ProfileImageUpload } from "@/components/ProfileImageUpload";
 import { setMonth, setYear, getMonth, getYear } from "date-fns";
 
@@ -350,9 +351,19 @@ export default function Dashboard() {
                 <AvatarFallback>{displayName[0].toUpperCase()}</AvatarFallback>
               </Avatar>
               <span className="hidden lg:inline text-sm font-medium">{displayName}</span>
-              <Button variant="ghost" size="icon" onClick={() => logout()} className="text-muted-foreground hover:text-destructive" data-testid="button-logout">
-                <LogOut className="w-4 h-4" />
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="text-muted-foreground" data-testid="button-user-menu">
+                    <ChevronDown className="w-4 h-4" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onClick={() => logout()} className="text-destructive cursor-pointer" data-testid="button-logout">
+                    <LogOut className="w-4 h-4 mr-2" />
+                    Sign Out
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
         </header>

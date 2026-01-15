@@ -20,7 +20,7 @@ import { useFriends } from "@/hooks/use-friends";
 import type { CalendarEntryResponse, FriendGroupResponse } from "@shared/schema";
 
 const eventFormSchema = z.object({
-  title: z.string().min(1, "Title is required"),
+  title: z.string().optional().default(""),
   description: z.string().optional(),
   location: z.string().optional(),
   type: z.enum(["available", "unavailable", "event"]),
@@ -33,6 +33,14 @@ const eventFormSchema = z.object({
   recurrenceType: z.enum(["none", "daily", "weekly", "biweekly", "monthly", "custom"]).default("none"),
   recurrenceDays: z.array(z.string()).optional().nullable(),
   recurrenceEndDate: z.string().optional().nullable(),
+}).refine((data) => {
+  if (data.type === "available") {
+    return true;
+  }
+  return data.title && data.title.length > 0;
+}, {
+  message: "Title is required",
+  path: ["title"],
 });
 
 type EventFormValues = z.infer<typeof eventFormSchema>;
@@ -115,8 +123,8 @@ export function EventDialog({
           title: "",
           description: "",
           location: "",
-          type: "available",
-          openToJoin: true,
+          type: "event",
+          openToJoin: false,
           startTime: format(start, "yyyy-MM-dd'T'HH:mm"),
           endTime: format(end, "yyyy-MM-dd'T'HH:mm"),
           visibility: "all_friends",
@@ -136,6 +144,7 @@ export function EventDialog({
   const handleSubmit = (values: EventFormValues) => {
     const submissionData = {
       ...values,
+      title: values.type === "available" ? "Available" : values.title,
       startTime: new Date(values.startTime).toISOString(),
       endTime: new Date(values.endTime).toISOString(),
       visibleToGroupId: values.visibility === "specific_group" ? values.visibleToGroupId : null,
@@ -193,19 +202,22 @@ export function EventDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-            <FormField
-              control={form.control}
-              name="title"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Title</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Coffee, Work, Gym..." {...field} disabled={isReadOnly} data-testid="input-event-title" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Show title field only for non-available types */}
+            {watchedType !== "available" && (
+              <FormField
+                control={form.control}
+                name="title"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Title</FormLabel>
+                    <FormControl>
+                      <Input placeholder="Coffee, Work, Gym..." {...field} disabled={isReadOnly} data-testid="input-event-title" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
 
             {isOwner && !existingEvent && (
               <div className="flex items-center space-x-2 p-3 bg-green-50 dark:bg-green-950 rounded-lg border border-green-200 dark:border-green-800">
@@ -213,7 +225,15 @@ export function EventDialog({
                   id="availableTimeSlot"
                   checked={watchedType === "available"}
                   onCheckedChange={(checked) => {
-                    form.setValue("type", checked ? "available" : "event");
+                    if (checked) {
+                      form.setValue("type", "available");
+                      form.setValue("title", "Available");
+                      form.setValue("openToJoin", true);
+                    } else {
+                      form.setValue("type", "event");
+                      form.setValue("title", "");
+                      form.setValue("openToJoin", false);
+                    }
                   }}
                   data-testid="checkbox-available-time-slot"
                 />
@@ -221,7 +241,7 @@ export function EventDialog({
                   htmlFor="availableTimeSlot"
                   className="text-sm font-medium leading-none cursor-pointer"
                 >
-                  Create an available time slot
+                  Mark as available time slot
                 </label>
               </div>
             )}
