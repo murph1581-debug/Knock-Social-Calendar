@@ -345,7 +345,7 @@ export default function Dashboard() {
                       Knock
                     </Button>
                   </PopoverTrigger>
-                  <PopoverContent className="w-72 p-4" align="start">
+                  <PopoverContent className="w-72 p-4 bg-background border shadow-lg" align="start">
                     <div className="space-y-3">
                       <p className="text-sm font-medium">
                         Let {selectedFriend.username || selectedFriend.firstName || "your friend"} know that you would like them to create some available time.
