@@ -28,8 +28,21 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   const [isSearching, setIsSearching] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [isGroupsOpen, setIsGroupsOpen] = useState(true);
+  const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
   const [selectedGroupForMember, setSelectedGroupForMember] = useState<number | null>(null);
   const [selectedFriendForGroup, setSelectedFriendForGroup] = useState<string>("");
+
+  const toggleGroupExpanded = (groupId: number) => {
+    setExpandedGroups(prev => {
+      const next = new Set(prev);
+      if (next.has(groupId)) {
+        next.delete(groupId);
+      } else {
+        next.add(groupId);
+      }
+      return next;
+    });
+  };
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,77 +218,97 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
               </div>
 
               {groups.map((group) => (
-                <div key={group.id} className="bg-white p-3 rounded-lg border" data-testid={`group-${group.id}`}>
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="font-medium text-sm">{group.name}</span>
+                <div key={group.id} className="bg-white rounded-lg border" data-testid={`group-${group.id}`}>
+                  <button
+                    type="button"
+                    className="flex items-center justify-between w-full p-3 text-left"
+                    onClick={() => toggleGroupExpanded(group.id)}
+                    data-testid={`button-toggle-group-${group.id}`}
+                  >
+                    <div className="flex items-center gap-2">
+                      {expandedGroups.has(group.id) ? (
+                        <ChevronDown className="w-4 h-4 text-muted-foreground" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4 text-muted-foreground" />
+                      )}
+                      <span className="font-medium text-sm">{group.name}</span>
+                      <span className="text-xs text-muted-foreground">({group.members.length})</span>
+                    </div>
                     <Button 
                       variant="ghost" 
                       size="icon" 
                       className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                      onClick={() => deleteGroup(group.id)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteGroup(group.id);
+                      }}
                       data-testid={`button-delete-group-${group.id}`}
                     >
                       <Trash2 className="w-3 h-3" />
                     </Button>
-                  </div>
+                  </button>
                   
-                  {/* Group Members */}
-                  <div className="space-y-1">
-                    {group.members.map((member) => (
-                      <div key={member.id} className="flex items-center justify-between text-xs py-1 px-2 bg-gray-50 rounded">
-                        <span>{member.username || member.firstName || member.email}</span>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="h-5 w-5"
-                          onClick={() => removeMember({ groupId: group.id, friendId: member.id })}
-                        >
-                          <X className="w-3 h-3" />
-                        </Button>
+                  {expandedGroups.has(group.id) && (
+                    <div className="px-3 pb-3 space-y-2">
+                      {/* Group Members */}
+                      <div className="space-y-1">
+                        {group.members.map((member) => (
+                          <div key={member.id} className="flex items-center justify-between text-xs py-1 px-2 bg-gray-50 rounded">
+                            <span>{member.username || member.firstName || member.email}</span>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              className="h-5 w-5"
+                              onClick={() => removeMember({ groupId: group.id, friendId: member.id })}
+                            >
+                              <X className="w-3 h-3" />
+                            </Button>
+                          </div>
+                        ))}
+                        {group.members.length === 0 && (
+                          <p className="text-xs text-muted-foreground italic">No members yet</p>
+                        )}
                       </div>
-                    ))}
-                    {group.members.length === 0 && (
-                      <p className="text-xs text-muted-foreground italic">No members yet</p>
-                    )}
-                  </div>
 
-                  {/* Add Member to Group */}
-                  {friends.length > 0 && (
-                    <div className="mt-2 flex gap-1">
-                      <Select 
-                        value={selectedGroupForMember === group.id ? selectedFriendForGroup : ""} 
-                        onValueChange={(val) => {
-                          setSelectedGroupForMember(group.id);
-                          setSelectedFriendForGroup(val);
-                        }}
-                      >
-                        <SelectTrigger className="text-xs flex-1" data-testid={`select-add-member-${group.id}`}>
-                          <SelectValue placeholder="Add friend..." />
-                        </SelectTrigger>
-                        <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg max-h-48 overflow-y-auto">
-                          {friends
-                            .filter(f => !group.members.some(m => m.id === f.friend.id))
-                            .map(f => (
-                              <SelectItem key={f.friend.id} value={f.friend.id} className="bg-white dark:bg-gray-900">
-                                {f.friend.username || f.friend.firstName || f.friend.email}
-                              </SelectItem>
-                            ))
-                          }
-                        </SelectContent>
-                      </Select>
-                      <Button 
-                        size="sm"
-                        onClick={() => {
-                          if (selectedGroupForMember === group.id && selectedFriendForGroup) {
-                            addMember({ groupId: group.id, friendId: selectedFriendForGroup });
-                            setSelectedFriendForGroup("");
-                          }
-                        }}
-                        disabled={selectedGroupForMember !== group.id || !selectedFriendForGroup}
-                        data-testid={`button-add-member-${group.id}`}
-                      >
-                        <Plus className="w-3 h-3" />
-                      </Button>
+                      {/* Add Member to Group */}
+                      {friends.length > 0 && (
+                        <div className="flex gap-1">
+                          <Select 
+                            value={selectedGroupForMember === group.id ? selectedFriendForGroup : ""} 
+                            onValueChange={(val) => {
+                              setSelectedGroupForMember(group.id);
+                              setSelectedFriendForGroup(val);
+                            }}
+                          >
+                            <SelectTrigger className="text-xs flex-1" data-testid={`select-add-member-${group.id}`}>
+                              <SelectValue placeholder="Add friend..." />
+                            </SelectTrigger>
+                            <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg max-h-48 overflow-y-auto">
+                              {friends
+                                .filter(f => !group.members.some(m => m.id === f.friend.id))
+                                .map(f => (
+                                  <SelectItem key={f.friend.id} value={f.friend.id} className="bg-white dark:bg-gray-900">
+                                    {f.friend.username || f.friend.firstName || f.friend.email}
+                                  </SelectItem>
+                                ))
+                              }
+                            </SelectContent>
+                          </Select>
+                          <Button 
+                            size="sm"
+                            onClick={() => {
+                              if (selectedGroupForMember === group.id && selectedFriendForGroup) {
+                                addMember({ groupId: group.id, friendId: selectedFriendForGroup });
+                                setSelectedFriendForGroup("");
+                              }
+                            }}
+                            disabled={selectedGroupForMember !== group.id || !selectedFriendForGroup}
+                            data-testid={`button-add-member-${group.id}`}
+                          >
+                            <Plus className="w-3 h-3" />
+                          </Button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
