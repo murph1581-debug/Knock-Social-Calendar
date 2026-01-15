@@ -26,6 +26,7 @@ type ProfileUpdate = {
   firstName?: string;
   lastName?: string;
   profileImageUrl?: string;
+  username?: string;
 };
 
 export function useAuth() {

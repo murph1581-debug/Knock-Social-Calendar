@@ -8,6 +8,7 @@ import { EventDialog } from "@/components/EventDialog";
 import { HangoutRequestDialog } from "@/components/HangoutRequestDialog";
 import { UnifiedNotifications } from "@/components/UnifiedNotifications";
 import { TodayEventsDialog } from "@/components/TodayEventsDialog";
+import { ProfileSetupDialog } from "@/components/ProfileSetupDialog";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
@@ -23,6 +24,8 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ProfileImageUpload } from "@/components/ProfileImageUpload";
 import { setMonth, setYear, getMonth, getYear } from "date-fns";
+import { useQuery } from "@tanstack/react-query";
+import { Check, Loader2 as Loader2Icon } from "lucide-react";
 
 export default function Dashboard() {
   const { user, logout, updateProfile, isUpdatingProfile } = useAuth();
@@ -37,9 +40,11 @@ export default function Dashboard() {
   const [selectedEvent, setSelectedEvent] = useState<CalendarEntryResponse | undefined>(undefined);
   
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
+  const [isProfileSetupOpen, setIsProfileSetupOpen] = useState(false);
   const [profileFirstName, setProfileFirstName] = useState("");
   const [profileLastName, setProfileLastName] = useState("");
   const [profileImageUrl, setProfileImageUrl] = useState("");
+  const [profileUsername, setProfileUsername] = useState("");
   
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   
@@ -47,6 +52,7 @@ export default function Dashboard() {
   const [selectedAvailableSlot, setSelectedAvailableSlot] = useState<CalendarEntryResponse | null>(null);
   const [isTodayDialogOpen, setIsTodayDialogOpen] = useState(false);
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+  const [debouncedUsername, setDebouncedUsername] = useState("");
 
   const prevPendingCount = useRef<number>(0);
   
@@ -80,10 +86,31 @@ export default function Dashboard() {
   }, [pendingRequests.length]);
 
   useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedUsername(profileUsername);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [profileUsername]);
+
+  const isUsernameChanged = user?.username !== profileUsername && profileUsername.length > 0;
+  const isValidUsernameFormat = /^[a-zA-Z0-9-]+$/.test(profileUsername);
+  const isValidUsernameLength = profileUsername.length >= 2 && profileUsername.length <= 20;
+  
+  const { data: usernameAvailability, isLoading: isCheckingUsername } = useQuery<{ available: boolean }>({
+    queryKey: ['/api/profile/check-username', debouncedUsername],
+    enabled: isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && debouncedUsername === profileUsername,
+  });
+
+  useEffect(() => {
     if (user) {
       setProfileFirstName(user.firstName || "");
       setProfileLastName(user.lastName || "");
       setProfileImageUrl(user.profileImageUrl || "");
+      setProfileUsername(user.username || "");
+      
+      if (!user.username) {
+        setIsProfileSetupOpen(true);
+      }
     }
   }, [user]);
 
@@ -194,11 +221,17 @@ export default function Dashboard() {
   };
 
   const handleSaveProfile = () => {
-    updateProfile({
+    const updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string } = {
       firstName: profileFirstName,
       lastName: profileLastName,
       profileImageUrl: profileImageUrl,
-    });
+    };
+    
+    if (isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && usernameAvailability?.available) {
+      updates.username = profileUsername;
+    }
+    
+    updateProfile(updates);
     setIsProfileDialogOpen(false);
     toast({
       title: "Profile updated",
@@ -214,9 +247,9 @@ export default function Dashboard() {
 
   if (!user) return null;
 
-  const displayName = user.firstName || user.email?.split('@')[0] || 'User';
+  const displayName = user.username || user.firstName || user.email?.split('@')[0] || 'User';
   const friendDisplayName = selectedFriend 
-    ? `${selectedFriend.firstName || selectedFriend.email?.split('@')[0] || 'Friend'}${selectedFriend.lastName ? ` ${selectedFriend.lastName}` : ''}`
+    ? selectedFriend.username || `${selectedFriend.firstName || selectedFriend.email?.split('@')[0] || 'Friend'}${selectedFriend.lastName ? ` ${selectedFriend.lastName}` : ''}`
     : '';
 
   return (
@@ -424,18 +457,51 @@ export default function Dashboard() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Edit Profile</DialogTitle>
-            <DialogDescription>Update your name and profile picture.</DialogDescription>
+            <DialogDescription>Update your username, name, and profile picture.</DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-4">
             <div className="flex flex-col items-center gap-4">
               <Avatar className="h-20 w-20 border-2 border-gray-200">
                 <AvatarImage src={profileImageUrl?.startsWith('/objects/') ? profileImageUrl : profileImageUrl || undefined} />
-                <AvatarFallback className="text-2xl">{(profileFirstName || displayName)[0].toUpperCase()}</AvatarFallback>
+                <AvatarFallback className="text-2xl">{(profileUsername || profileFirstName || displayName)[0].toUpperCase()}</AvatarFallback>
               </Avatar>
               <ProfileImageUpload 
                 currentImageUrl={profileImageUrl}
                 onImageUploaded={(url) => setProfileImageUrl(url)}
               />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="username">Username</Label>
+              <div className="relative">
+                <Input
+                  id="username"
+                  value={profileUsername}
+                  onChange={(e) => setProfileUsername(e.target.value.toLowerCase())}
+                  placeholder="your-username"
+                  className="pr-10"
+                  maxLength={20}
+                  data-testid="input-username"
+                />
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  {isCheckingUsername && isUsernameChanged && (
+                    <Loader2Icon className="w-4 h-4 animate-spin text-muted-foreground" />
+                  )}
+                  {!isCheckingUsername && isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && usernameAvailability?.available && (
+                    <Check className="w-4 h-4 text-green-500" data-testid="icon-username-available" />
+                  )}
+                  {!isCheckingUsername && isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && usernameAvailability?.available === false && (
+                    <X className="w-4 h-4 text-red-500" data-testid="icon-username-unavailable" />
+                  )}
+                </div>
+              </div>
+              <p className="text-xs text-muted-foreground">
+                2-20 characters. Letters, numbers, and dashes only.
+              </p>
+              {isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && !isCheckingUsername && usernameAvailability && (
+                <p className={`text-xs ${usernameAvailability.available ? 'text-green-600' : 'text-destructive'}`}>
+                  {usernameAvailability.available ? 'Username is available!' : 'Username is not available'}
+                </p>
+              )}
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
@@ -485,6 +551,12 @@ export default function Dashboard() {
       <TodayEventsDialog
         isOpen={isTodayDialogOpen}
         onClose={() => setIsTodayDialogOpen(false)}
+      />
+
+      {/* Profile Setup Dialog - for new users */}
+      <ProfileSetupDialog
+        isOpen={isProfileSetupOpen}
+        onClose={() => setIsProfileSetupOpen(false)}
       />
     </div>
   );
