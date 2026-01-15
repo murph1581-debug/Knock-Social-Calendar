@@ -122,9 +122,12 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   <div 
                     key={`${day}-${hour}`}
                     className="h-20 border-b hover:bg-gray-50/80 transition-colors cursor-pointer"
+                    data-testid={`slot-${format(day, 'yyyy-MM-dd')}-${hour}`}
                     onClick={() => {
-                      const clickedDate = setMinutes(setHours(day, hour), 0);
-                      onSlotClick(clickedDate);
+                      if (isOwner) {
+                        const clickedDate = setMinutes(setHours(day, hour), 0);
+                        onSlotClick(clickedDate);
+                      }
                     }}
                   />
                 ))}
