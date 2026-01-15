@@ -252,11 +252,11 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                         <SelectTrigger className="text-xs flex-1" data-testid={`select-add-member-${group.id}`}>
                           <SelectValue placeholder="Add friend..." />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg max-h-48 overflow-y-auto">
                           {friends
                             .filter(f => !group.members.some(m => m.id === f.friend.id))
                             .map(f => (
-                              <SelectItem key={f.friend.id} value={f.friend.id}>
+                              <SelectItem key={f.friend.id} value={f.friend.id} className="bg-white dark:bg-gray-900">
                                 {f.friend.username || f.friend.firstName || f.friend.email}
                               </SelectItem>
                             ))
