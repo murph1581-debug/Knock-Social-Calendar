@@ -13,12 +13,13 @@ type CalendarGridProps = {
   entries: CalendarEntryResponse[];
   onSlotClick: (date: Date) => void;
   onEventClick: (entry: CalendarEntryResponse) => void;
+  onDateChange?: (date: Date) => void;
   viewingUser?: User;
   isOwner: boolean;
   isFriendCalendar?: boolean;
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, viewingUser, isOwner, isFriendCalendar = false }: CalendarGridProps) {
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, viewingUser, isOwner, isFriendCalendar = false }: CalendarGridProps) {
   const START_HOUR = 0;
   const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
@@ -64,13 +65,23 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     const isLeftSwipe = distance > minSwipeDistance;
     const isRightSwipe = distance < -minSwipeDistance;
     
-    if (isLeftSwipe && mobileStartIndex < allDays.length - 3) {
+    if (isLeftSwipe) {
       setSwipeDirection('left');
-      setMobileStartIndex(prev => Math.min(prev + 3, allDays.length - 3));
+      if (mobileStartIndex < allDays.length - 3) {
+        setMobileStartIndex(prev => prev + 3);
+      } else {
+        onDateChange?.(addDays(currentDate, 7));
+        setMobileStartIndex(0);
+      }
     }
-    if (isRightSwipe && mobileStartIndex > 0) {
+    if (isRightSwipe) {
       setSwipeDirection('right');
-      setMobileStartIndex(prev => Math.max(prev - 3, 0));
+      if (mobileStartIndex > 0) {
+        setMobileStartIndex(prev => prev - 3);
+      } else {
+        onDateChange?.(subDays(currentDate, 7));
+        setMobileStartIndex(allDays.length - 3);
+      }
     }
   };
 
@@ -81,6 +92,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       return () => clearTimeout(timer);
     }
   }, [swipeDirection, mobileStartIndex]);
+
+  // Reset mobileStartIndex when currentDate changes externally (e.g., month picker or week buttons)
+  useEffect(() => {
+    setMobileStartIndex(0);
+  }, [currentDate]);
 
   const weekEntries = useMemo(() => {
     return entries.filter(entry => {
@@ -194,7 +210,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           {/* Time Labels Column */}
           <div className="border-r bg-gray-50/30 sticky left-0 z-50 w-10 md:w-12">
             {hours.map((hour) => (
-              <div key={hour} className="h-12 md:h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pr-1 md:pr-2 text-right relative">
+              <div key={hour} className="h-12 md:h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pl-1 pr-1 md:pl-1 md:pr-2 text-right relative">
                 <span className="-top-2 relative">{format(setHours(new Date(), hour), "ha")}</span>
               </div>
             ))}

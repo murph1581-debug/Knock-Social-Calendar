@@ -46,6 +46,7 @@ export default function Dashboard() {
   const [isHangoutDialogOpen, setIsHangoutDialogOpen] = useState(false);
   const [selectedAvailableSlot, setSelectedAvailableSlot] = useState<CalendarEntryResponse | null>(null);
   const [isTodayDialogOpen, setIsTodayDialogOpen] = useState(false);
+  const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
 
   const prevPendingCount = useRef<number>(0);
   
@@ -284,10 +285,10 @@ export default function Dashboard() {
               <Button variant="ghost" size="icon" onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
                 <ChevronLeft className="w-4 h-4" />
               </Button>
-              <Popover>
+              <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen}>
                 <PopoverTrigger asChild>
                   <button 
-                    className="px-2 lg:px-4 text-xs lg:text-sm font-medium w-24 lg:w-36 text-center flex items-center justify-center gap-1 hover:bg-white rounded py-1 transition-colors"
+                    className="px-2 lg:px-4 text-xs lg:text-sm font-medium w-24 lg:w-36 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
                     data-testid="button-month-picker"
                   >
                     {format(currentDate, "MMM yyyy")}
@@ -322,7 +323,10 @@ export default function Dashboard() {
                           variant={getMonth(currentDate) === idx ? "default" : "ghost"}
                           size="sm"
                           className="h-8"
-                          onClick={() => setCurrentDate(setMonth(currentDate, idx))}
+                          onClick={() => {
+                            setCurrentDate(setMonth(currentDate, idx));
+                            setIsMonthPickerOpen(false);
+                          }}
                           data-testid={`button-month-${month.toLowerCase()}`}
                         >
                           {month}
@@ -381,6 +385,7 @@ export default function Dashboard() {
             entries={entries}
             onSlotClick={handleSlotClick}
             onEventClick={handleEventClick}
+            onDateChange={setCurrentDate}
             isOwner={isOwner}
             isFriendCalendar={!!selectedFriend}
           />

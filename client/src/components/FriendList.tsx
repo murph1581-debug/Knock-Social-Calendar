@@ -60,54 +60,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   return (
     <div className="flex flex-col h-full bg-gray-50/50 border-r">
       <div className="p-4 border-b bg-white">
-        <h2 className="text-lg font-bold font-display mb-4">Friends</h2>
-        
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button className="w-full gap-2" variant="outline" data-testid="button-add-friend">
-              <UserPlus className="w-4 h-4" /> Add Friend
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Find People</DialogTitle>
-              <DialogDescription>Search for friends by name or email to add them.</DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSearch} className="flex gap-2 mt-4">
-              <Input 
-                placeholder="Search by name or email..." 
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                data-testid="input-search-users"
-              />
-              <Button type="submit" disabled={isSearching} data-testid="button-search">
-                {isSearching ? "..." : <Search className="w-4 h-4" />}
-              </Button>
-            </form>
-            <div className="mt-4 space-y-2">
-              {searchResults.length === 0 && searchQuery && !isSearching && (
-                <p className="text-center text-sm text-muted-foreground">No users found.</p>
-              )}
-              {searchResults.map(user => (
-                <div key={user.id} className="flex items-center justify-between p-2 border rounded-lg" data-testid={`user-result-${user.id}`}>
-                  <div className="flex items-center gap-2">
-                    <Avatar>
-                      <AvatarImage src={user.profileImageUrl || undefined} />
-                      <AvatarFallback>{(user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <div className="text-sm font-medium">{user.firstName} {user.lastName}</div>
-                      <div className="text-xs text-muted-foreground">{user.email}</div>
-                    </div>
-                  </div>
-                  <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
-                    Add
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </DialogContent>
-        </Dialog>
+        <h2 className="text-lg font-bold font-display">Menu</h2>
       </div>
 
       <ScrollArea className="flex-1">
@@ -133,6 +86,54 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             <Star className="w-4 h-4" />
             Things Going On Today
           </Button>
+
+          {/* Add Friend Button */}
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button className="w-full gap-2 justify-start" variant="outline" data-testid="button-add-friend">
+                <UserPlus className="w-4 h-4" /> Add Friend
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Find People</DialogTitle>
+                <DialogDescription>Search for friends by name or email to add them.</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSearch} className="flex gap-2 mt-4">
+                <Input 
+                  placeholder="Search by name or email..." 
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  data-testid="input-search-users"
+                />
+                <Button type="submit" disabled={isSearching} data-testid="button-search">
+                  {isSearching ? "..." : <Search className="w-4 h-4" />}
+                </Button>
+              </form>
+              <div className="mt-4 space-y-2">
+                {searchResults.length === 0 && searchQuery && !isSearching && (
+                  <p className="text-center text-sm text-muted-foreground">No users found.</p>
+                )}
+                {searchResults.map(user => (
+                  <div key={user.id} className="flex items-center justify-between p-2 border rounded-lg" data-testid={`user-result-${user.id}`}>
+                    <div className="flex items-center gap-2">
+                      <Avatar>
+                        <AvatarImage src={user.profileImageUrl || undefined} />
+                        <AvatarFallback>{(user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <div>
+                        <div className="text-sm font-medium">{user.firstName} {user.lastName}</div>
+                        <div className="text-xs text-muted-foreground">{user.email}</div>
+                      </div>
+                    </div>
+                    <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
+                      Add
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </DialogContent>
+          </Dialog>
 
           {/* Pending Requests */}
           {pendingRequests.length > 0 && (
