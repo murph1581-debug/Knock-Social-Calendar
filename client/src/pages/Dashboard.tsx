@@ -360,10 +360,21 @@ export default function Dashboard() {
                                 description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
                               });
                             },
-                            onError: () => {
+                            onError: (error: Error) => {
+                              // Parse error message from server response
+                              let errorMessage = "Failed to send request";
+                              try {
+                                const errorText = error.message.split(": ").slice(1).join(": ");
+                                const parsed = JSON.parse(errorText);
+                                if (parsed.message) {
+                                  errorMessage = parsed.message;
+                                }
+                              } catch {
+                                // Use default message if parsing fails
+                              }
                               toast({
                                 title: "Error",
-                                description: "Failed to send request",
+                                description: errorMessage,
                                 variant: "destructive",
                               });
                             },
