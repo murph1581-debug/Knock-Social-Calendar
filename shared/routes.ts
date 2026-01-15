@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { insertCalendarEntrySchema } from './schema';
+import { insertCalendarEntrySchema, insertFriendGroupSchema } from './schema';
 
 // ============================================
 // SHARED ERROR SCHEMAS
@@ -30,7 +30,7 @@ export const api = {
       method: 'GET' as const,
       path: '/api/friends',
       responses: {
-        200: z.array(z.any()), // Typed properly in schema.ts (FriendshipResponse) but keeping simple here to avoid circular deps if needed
+        200: z.array(z.any()),
       },
     },
     search: {
@@ -40,7 +40,7 @@ export const api = {
         query: z.string(),
       }),
       responses: {
-        200: z.array(z.any()), // Returns User[]
+        200: z.array(z.any()),
       },
     },
     request: {
@@ -50,7 +50,7 @@ export const api = {
         receiverId: z.string(),
       }),
       responses: {
-        201: z.any(), // Friendship
+        201: z.any(),
         400: errorSchemas.validation,
       },
     },
@@ -61,7 +61,7 @@ export const api = {
         status: z.enum(['accepted', 'rejected']),
       }),
       responses: {
-        200: z.any(), // Friendship
+        200: z.any(),
         404: errorSchemas.notFound,
       },
     },
@@ -75,29 +75,83 @@ export const api = {
     },
   },
 
+  // Groups
+  groups: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/groups',
+      responses: {
+        200: z.array(z.any()),
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/groups',
+      input: insertFriendGroupSchema,
+      responses: {
+        201: z.any(),
+        400: errorSchemas.validation,
+      },
+    },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/groups/:id',
+      input: insertFriendGroupSchema,
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/groups/:id',
+      responses: {
+        204: z.void(),
+        404: errorSchemas.notFound,
+      },
+    },
+    addMember: {
+      method: 'POST' as const,
+      path: '/api/groups/:id/members',
+      input: z.object({ friendId: z.string() }),
+      responses: {
+        201: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
+    removeMember: {
+      method: 'DELETE' as const,
+      path: '/api/groups/:id/members/:friendId',
+      responses: {
+        204: z.void(),
+        404: errorSchemas.notFound,
+      },
+    },
+  },
+
   // Calendar
   calendar: {
     list: {
       method: 'GET' as const,
       path: '/api/calendar',
       input: z.object({
-        userId: z.string().optional(), // If provided, get that user's calendar. Else own.
-        start: z.string().optional(), // ISO date
-        end: z.string().optional(),   // ISO date
+        userId: z.string().optional(),
+        start: z.string().optional(),
+        end: z.string().optional(),
       }).optional(),
       responses: {
-        200: z.array(z.any()), // CalendarEntryResponse[]
+        200: z.array(z.any()),
       },
     },
     create: {
       method: 'POST' as const,
       path: '/api/calendar',
       input: insertCalendarEntrySchema.extend({
-        startTime: z.string(), // ISO strings for transport
+        startTime: z.string(),
         endTime: z.string(),
       }),
       responses: {
-        201: z.any(), // CalendarEntryResponse
+        201: z.any(),
         400: errorSchemas.validation,
       },
     },
@@ -109,7 +163,7 @@ export const api = {
         endTime: z.string().optional(),
       }),
       responses: {
-        200: z.any(), // CalendarEntryResponse
+        200: z.any(),
         400: errorSchemas.validation,
         404: errorSchemas.notFound,
       },
@@ -126,10 +180,10 @@ export const api = {
       method: 'POST' as const,
       path: '/api/calendar/:id/join',
       input: z.object({
-        status: z.enum(['going', 'maybe']).default('going'),
+        status: z.enum(['going', 'maybe', 'invited']).default('going'),
       }),
       responses: {
-        200: z.any(), // EventAttendee
+        200: z.any(),
         404: errorSchemas.notFound,
       },
     },
@@ -138,6 +192,17 @@ export const api = {
       path: '/api/calendar/:id/leave',
       responses: {
         200: z.void(),
+        404: errorSchemas.notFound,
+      },
+    },
+    invite: {
+      method: 'POST' as const,
+      path: '/api/calendar/:id/invite',
+      input: z.object({
+        friendId: z.string(),
+      }),
+      responses: {
+        200: z.any(),
         404: errorSchemas.notFound,
       },
     },

@@ -57,7 +57,7 @@ export const eventAttendees = pgTable("event_attendees", {
   id: serial("id").primaryKey(),
   entryId: integer("entry_id").notNull().references(() => calendarEntries.id),
   userId: varchar("user_id").notNull().references(() => users.id),
-  status: text("status", { enum: ["going", "maybe"] }).notNull().default("going"),
+  status: text("status", { enum: ["going", "maybe", "invited"] }).notNull().default("going"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
