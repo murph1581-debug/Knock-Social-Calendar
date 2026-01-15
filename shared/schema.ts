@@ -50,6 +50,8 @@ export const calendarEntries = pgTable("calendar_entries", {
   visibility: text("visibility", { enum: ["all_friends", "specific_group", "specific_friends"] }).notNull().default("all_friends"),
   visibleToGroupId: integer("visible_to_group_id").references(() => friendGroups.id),
   visibleToFriendIds: text("visible_to_friend_ids").array(),
+  // RSVP - when true, invited friends get a formal invitation and can respond
+  requiresRsvp: boolean("requires_rsvp").default(false),
   // Recurrence fields
   recurrenceType: text("recurrence_type", { enum: ["none", "daily", "weekly", "biweekly", "monthly", "custom"] }).default("none"),
   recurrenceDays: text("recurrence_days").array(), // For custom: ["monday", "wednesday", etc.]
@@ -63,7 +65,8 @@ export const eventAttendees = pgTable("event_attendees", {
   id: serial("id").primaryKey(),
   entryId: integer("entry_id").notNull().references(() => calendarEntries.id),
   userId: varchar("user_id").notNull().references(() => users.id),
-  status: text("status", { enum: ["going", "maybe", "invited", "requested"] }).notNull().default("going"),
+  // Status: going (Yes), maybe (Not sure), declined (No), invited (pending response), requested (asked to join open event)
+  status: text("status", { enum: ["going", "maybe", "declined", "invited", "requested"] }).notNull().default("going"),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
