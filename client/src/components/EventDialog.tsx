@@ -241,7 +241,7 @@ export function EventDialog({
                   htmlFor="availableTimeSlot"
                   className="text-sm font-medium leading-none cursor-pointer"
                 >
-                  Mark as available time slot
+                  Make a window on your calendar to show you're available to some or all of your friends
                 </label>
               </div>
             )}
