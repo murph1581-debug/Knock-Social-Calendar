@@ -184,6 +184,7 @@ export type CalendarEntryResponse = CalendarEntry & {
   attendees?: (EventAttendee & { user: User })[]; 
   host?: User; 
   isAttendee?: boolean;
+  viewerAttendanceStatus?: "going" | "maybe" | "invited" | "requested" | null;
   isMasked?: boolean; // true when viewer is not attendee/host and event has accepted attendees
 };
 

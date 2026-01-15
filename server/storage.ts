@@ -261,7 +261,22 @@ export class DatabaseStorage implements IStorage {
       const attendedEntries = await db.select()
         .from(calendarEntries)
         .where(inArray(calendarEntries.id, newEntryIds));
-      entries = [...entries, ...attendedEntries];
+      
+      // If viewing someone else's calendar, only show events where the viewer is also invited/attending
+      if (userId !== viewerId) {
+        const viewerAttendances = await db.select({ entryId: eventAttendees.entryId })
+          .from(eventAttendees)
+          .where(eq(eventAttendees.userId, viewerId));
+        const viewerAttendedIds = viewerAttendances.map(a => a.entryId);
+        
+        // Filter to only include events where viewer is host or also invited
+        const visibleAttendedEntries = attendedEntries.filter(e => 
+          e.userId === viewerId || viewerAttendedIds.includes(e.id)
+        );
+        entries = [...entries, ...visibleAttendedEntries];
+      } else {
+        entries = [...entries, ...attendedEntries];
+      }
     }
 
     // Process all entries
@@ -277,6 +292,7 @@ export class DatabaseStorage implements IStorage {
       const isHost = entry.userId === viewerId;
       const viewerAttendance = attendees.find(a => a.userId === viewerId);
       const isAttendee = !!viewerAttendance;
+      const viewerAttendanceStatus = viewerAttendance?.status as "going" | "maybe" | "invited" | "requested" | null || null;
       
       // Check if event has confirmed attendees (going or maybe)
       const hasConfirmedAttendees = attendees.some(a => a.status === 'going' || a.status === 'maybe');
@@ -294,11 +310,12 @@ export class DatabaseStorage implements IStorage {
           host: host!, 
           attendees: [], // Hide attendee list from non-attendees
           isAttendee: false,
+          viewerAttendanceStatus: null,
           isMasked: true
         };
       }
       
-      return { ...entry, host: host!, attendees: attendeesWithUsers, isAttendee, isMasked: false };
+      return { ...entry, host: host!, attendees: attendeesWithUsers, isAttendee, viewerAttendanceStatus, isMasked: false };
     }));
   }
 
