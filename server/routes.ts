@@ -216,5 +216,19 @@ export async function registerRoutes(
     res.json(attendee);
   });
 
+  // --- Profile ---
+  
+  app.patch(api.profile.update.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const updates = api.profile.update.input.parse(req.body);
+    
+    const updated = await storage.updateUserProfile(userId, updates);
+    if (!updated) {
+      return res.status(400).json({ message: "Failed to update profile" });
+    }
+    res.json(updated);
+  });
+
   return httpServer;
 }

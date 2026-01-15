@@ -207,6 +207,23 @@ export const api = {
       },
     },
   },
+
+  // Profile
+  profile: {
+    update: {
+      method: 'PATCH' as const,
+      path: '/api/profile',
+      input: z.object({
+        firstName: z.string().optional(),
+        lastName: z.string().optional(),
+        profileImageUrl: z.string().optional(),
+      }),
+      responses: {
+        200: z.any(),
+        400: errorSchemas.validation,
+      },
+    },
+  },
 };
 
 // ============================================

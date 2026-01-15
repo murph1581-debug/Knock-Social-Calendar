@@ -1,7 +1,7 @@
-import { useMemo } from "react";
-import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, getHours, setHours, setMinutes } from "date-fns";
+import { useMemo, useState, useRef, useEffect } from "react";
+import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
 import { motion } from "framer-motion";
-import { Plus, Users, Clock, MapPin, X } from "lucide-react";
+import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -13,22 +13,64 @@ type CalendarGridProps = {
   entries: CalendarEntryResponse[];
   onSlotClick: (date: Date) => void;
   onEventClick: (entry: CalendarEntryResponse) => void;
-  viewingUser?: User; // If viewing someone else's calendar
+  viewingUser?: User;
   isOwner: boolean;
+  isFriendCalendar?: boolean;
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, viewingUser, isOwner }: CalendarGridProps) {
-  // Calendar View Configuration
-  const START_HOUR = 8; // 8 AM
-  const END_HOUR = 23; // 11 PM
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, viewingUser, isOwner, isFriendCalendar = false }: CalendarGridProps) {
+  const START_HOUR = 0;
+  const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
 
-  const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
+  const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
   const weekEnd = endOfWeek(currentDate, { weekStartsOn: 1 });
-  const days = eachDayOfInterval({ start: weekStart, end: weekEnd });
+  const allDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
   const hours = Array.from({ length: HOURS_COUNT }, (_, i) => i + START_HOUR);
 
-  // Filter entries for this week to avoid unnecessary processing
+  const [mobileStartIndex, setMobileStartIndex] = useState(0);
+  const [touchStart, setTouchStart] = useState<number | null>(null);
+  const [touchEnd, setTouchEnd] = useState<number | null>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+
+  const [isMobile, setIsMobile] = useState(false);
+  
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  const visibleDays = isMobile 
+    ? allDays.slice(mobileStartIndex, mobileStartIndex + 3)
+    : allDays;
+
+  const minSwipeDistance = 50;
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    setTouchEnd(null);
+    setTouchStart(e.targetTouches[0].clientX);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    setTouchEnd(e.targetTouches[0].clientX);
+  };
+
+  const onTouchEnd = () => {
+    if (!touchStart || !touchEnd) return;
+    const distance = touchStart - touchEnd;
+    const isLeftSwipe = distance > minSwipeDistance;
+    const isRightSwipe = distance < -minSwipeDistance;
+    
+    if (isLeftSwipe && mobileStartIndex < allDays.length - 3) {
+      setMobileStartIndex(prev => Math.min(prev + 1, allDays.length - 3));
+    }
+    if (isRightSwipe && mobileStartIndex > 0) {
+      setMobileStartIndex(prev => Math.max(prev - 1, 0));
+    }
+  };
+
   const weekEntries = useMemo(() => {
     return entries.filter(entry => {
       const start = parseISO(entry.startTime as unknown as string);
@@ -36,17 +78,14 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     });
   }, [entries, weekStart, weekEnd]);
 
-  // Positioning helper
   const getEventStyle = (entry: CalendarEntryResponse) => {
     const start = parseISO(entry.startTime as unknown as string);
     const end = parseISO(entry.endTime as unknown as string);
     
-    // Calculate vertical position
     const startHour = getHours(start) + (start.getMinutes() / 60);
     const endHour = getHours(end) + (end.getMinutes() / 60);
     const duration = endHour - startHour;
     
-    // Relative to grid start
     const topOffset = startHour - START_HOUR;
     
     return {
@@ -56,11 +95,25 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   };
 
   const getTypeStyles = (type: string, openToJoin: boolean, isMasked?: boolean) => {
-    // Masked events show as gray/busy
     if (isMasked) {
       return "bg-gray-200 border-gray-400 text-gray-600 opacity-75 cursor-default";
     }
     
+    if (isFriendCalendar) {
+      switch (type) {
+        case "available":
+          return "bg-emerald-100 border-emerald-300 text-emerald-900 hover:bg-emerald-200";
+        case "unavailable":
+          return "bg-rose-100 border-rose-300 text-rose-900 opacity-80";
+        case "event":
+          return openToJoin 
+            ? "bg-purple-100 border-purple-300 text-purple-900 hover:bg-purple-200" 
+            : "bg-purple-50 border-purple-200 text-purple-800";
+        default:
+          return "bg-gray-100 border-gray-300 text-gray-900";
+      }
+    }
+
     switch (type) {
       case "available":
         return "bg-emerald-100 border-emerald-300 text-emerald-900 hover:bg-emerald-200";
@@ -75,27 +128,39 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     }
   };
 
+  const getTodayHighlightColor = () => {
+    return isFriendCalendar ? "bg-purple-500" : "bg-primary";
+  };
+
   return (
-    <div className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden">
+    <div 
+      className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+    >
       {/* Header: Days of Week */}
-      <div className="grid grid-cols-8 border-b bg-gray-50/50 backdrop-blur">
-        <div className="p-4 border-r text-xs font-medium text-muted-foreground text-center flex items-center justify-center">
-          GMT{format(new Date(), "x")}
+      <div className={cn("grid border-b bg-gray-50/50 backdrop-blur", isMobile ? "grid-cols-4" : "grid-cols-8")}>
+        <div className="p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center">
+          {isMobile ? "" : `GMT${format(new Date(), "x")}`}
         </div>
-        {days.map((day) => (
+        {visibleDays.map((day) => (
           <div 
             key={day.toString()} 
             className={cn(
-              "p-3 text-center border-r last:border-r-0 transition-colors",
-              isToday(day) ? "bg-primary/5" : ""
+              "p-2 md:p-3 text-center border-r last:border-r-0 transition-colors",
+              isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
             )}
           >
-            <div className={cn("text-xs font-medium uppercase mb-1", isToday(day) ? "text-primary" : "text-muted-foreground")}>
+            <div className={cn(
+              "text-xs md:text-sm font-medium uppercase mb-1", 
+              isToday(day) ? (isFriendCalendar ? "text-purple-600" : "text-primary") : "text-muted-foreground"
+            )}>
               {format(day, "EEE")}
             </div>
             <div className={cn(
-              "text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full",
-              isToday(day) ? "bg-primary text-primary-foreground shadow-md" : "text-foreground"
+              "text-base md:text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full",
+              isToday(day) ? `${getTodayHighlightColor()} text-white shadow-md` : "text-foreground"
             )}>
               {format(day, "d")}
             </div>
@@ -103,21 +168,45 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         ))}
       </div>
 
+      {/* Mobile Swipe Indicator */}
+      {isMobile && (
+        <div className="flex items-center justify-between px-2 py-1 bg-gray-100 border-b text-xs text-muted-foreground">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            onClick={() => setMobileStartIndex(prev => Math.max(prev - 1, 0))}
+            disabled={mobileStartIndex === 0}
+            data-testid="button-swipe-prev"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </Button>
+          <span>Swipe for more days</span>
+          <Button 
+            variant="ghost" 
+            size="icon"
+            onClick={() => setMobileStartIndex(prev => Math.min(prev + 1, allDays.length - 3))}
+            disabled={mobileStartIndex >= allDays.length - 3}
+            data-testid="button-swipe-next"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </Button>
+        </div>
+      )}
+
       {/* Grid: Time Slots */}
-      <div className="flex-1 overflow-y-auto relative custom-scrollbar">
-        <div className="grid grid-cols-8 relative min-h-[800px]">
+      <div className="flex-1 overflow-y-auto relative custom-scrollbar" ref={scrollContainerRef}>
+        <div className={cn("grid relative", isMobile ? "grid-cols-4 min-h-[1200px]" : "grid-cols-8 min-h-[1200px]")}>
           {/* Time Labels Column */}
-          <div className="border-r bg-gray-50/30 sticky left-0 z-10">
+          <div className="border-r bg-gray-50/30 sticky left-0 z-50">
             {hours.map((hour) => (
-              <div key={hour} className="h-20 border-b text-xs text-muted-foreground p-2 text-right relative">
-                <span className="-top-2.5 relative">{format(setHours(new Date(), hour), "h a")}</span>
+              <div key={hour} className="h-12 md:h-[50px] border-b text-[10px] md:text-xs text-muted-foreground p-1 md:p-2 text-right relative">
+                <span className="-top-2 relative">{format(setHours(new Date(), hour), "h a")}</span>
               </div>
             ))}
           </div>
 
           {/* Days Columns */}
-          {days.map((day) => {
-            // Find entries for this day
+          {visibleDays.map((day) => {
             const dayEntries = weekEntries.filter(e => isSameDay(parseISO(e.startTime as unknown as string), day));
 
             return (
@@ -126,7 +215,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 {hours.map((hour) => (
                   <div 
                     key={`${day}-${hour}`}
-                    className="h-20 border-b hover:bg-gray-50/80 transition-colors cursor-pointer"
+                    className="h-12 md:h-[50px] border-b transition-colors cursor-pointer hover-elevate"
                     data-testid={`slot-${format(day, 'yyyy-MM-dd')}-${hour}`}
                     onClick={() => {
                       if (isOwner) {
@@ -143,14 +232,13 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     layoutId={`entry-${entry.id}`}
                     key={entry.id}
                     className={cn(
-                      "absolute inset-x-1 rounded-md border p-2 text-xs shadow-sm overflow-hidden z-10 transition-all",
+                      "absolute inset-x-0.5 md:inset-x-1 rounded-md border p-1 md:p-2 text-[10px] md:text-xs shadow-sm overflow-hidden z-10 transition-all",
                       entry.isMasked ? "" : "cursor-pointer",
                       getTypeStyles(entry.type, entry.openToJoin || false, entry.isMasked)
                     )}
                     style={getEventStyle(entry)}
                     onClick={(e) => {
                       e.stopPropagation();
-                      // Don't open event dialog for masked entries
                       if (!entry.isMasked) {
                         onEventClick(entry);
                       }
@@ -160,19 +248,19 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     animate={{ opacity: 1, scale: 1 }}
                   >
                     <div className="font-semibold truncate flex items-center gap-1">
-                      {entry.type === 'available' && <Clock className="w-3 h-3" />}
+                      {entry.type === 'available' && <Clock className="w-2.5 md:w-3 h-2.5 md:h-3" />}
                       {entry.title}
                     </div>
                     {entry.location && !entry.isMasked && (
-                      <div className="flex items-center gap-1 text-[10px] opacity-80 truncate mt-0.5">
+                      <div className="hidden md:flex items-center gap-1 text-[10px] opacity-80 truncate mt-0.5">
                         <MapPin className="w-2.5 h-2.5" />
                         {entry.location}
                       </div>
                     )}
                     {entry.type === 'event' && entry.openToJoin && !entry.isMasked && (
-                      <div className="absolute bottom-1 right-1">
-                         <div className="bg-white/30 backdrop-blur rounded-full px-1.5 py-0.5 text-[10px] flex items-center gap-0.5">
-                           <Users className="w-2.5 h-2.5" />
+                      <div className="absolute bottom-0.5 md:bottom-1 right-0.5 md:right-1">
+                         <div className="bg-white/30 backdrop-blur rounded-full px-1 py-0.5 text-[8px] md:text-[10px] flex items-center gap-0.5">
+                           <Users className="w-2 md:w-2.5 h-2 md:h-2.5" />
                            {entry.attendees?.length || 0}
                          </div>
                       </div>

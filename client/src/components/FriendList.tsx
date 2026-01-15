@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight } from "lucide-react";
+import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar } from "lucide-react";
 import { useFriends } from "@/hooks/use-friends";
 import { useGroups } from "@/hooks/use-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -14,9 +14,11 @@ import type { User, FriendGroupResponse } from "@shared/schema";
 type FriendListProps = {
   onSelectFriend: (friend: User) => void;
   selectedFriendId?: string;
+  onMyCalendarClick: () => void;
+  isViewingOwnCalendar: boolean;
 };
 
-export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps) {
+export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick, isViewingOwnCalendar }: FriendListProps) {
   const { friends, pendingRequests, searchUsers, sendRequest, respondToRequest, removeFriend } = useFriends();
   const { groups, createGroup, deleteGroup, addMember, removeMember } = useGroups();
   
@@ -92,7 +94,10 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                       <AvatarImage src={user.profileImageUrl || undefined} />
                       <AvatarFallback>{(user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <div className="text-sm font-medium">{user.firstName} {user.lastName}</div>
+                    <div>
+                      <div className="text-sm font-medium">{user.firstName} {user.lastName}</div>
+                      <div className="text-xs text-muted-foreground">{user.email}</div>
+                    </div>
                   </div>
                   <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
                     Add
@@ -106,6 +111,17 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
 
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-6">
+          {/* My Calendar Button */}
+          <Button 
+            variant={isViewingOwnCalendar ? "default" : "outline"}
+            className="w-full gap-2 justify-start"
+            onClick={onMyCalendarClick}
+            data-testid="button-my-calendar"
+          >
+            <Calendar className="w-4 h-4" />
+            My Calendar
+          </Button>
+
           {/* Pending Requests */}
           {pendingRequests.length > 0 && (
             <div className="space-y-3">
@@ -117,12 +133,15 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                       <AvatarImage src={req.friend.profileImageUrl || undefined} />
                       <AvatarFallback>{(req.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
                     </Avatar>
-                    <div className="text-sm font-medium truncate">{req.friend.firstName} {req.friend.lastName}</div>
+                    <div className="truncate">
+                      <div className="text-sm font-medium">{req.friend.firstName} {req.friend.lastName}</div>
+                      <div className="text-xs text-muted-foreground">{req.friend.email}</div>
+                    </div>
                   </div>
                   <div className="flex gap-2">
                     <Button 
                       size="sm" 
-                      className="flex-1 h-8 bg-emerald-600 hover:bg-emerald-700" 
+                      className="flex-1 bg-emerald-600" 
                       onClick={() => respondToRequest({ id: req.id, status: "accepted" })}
                       data-testid={`button-accept-${req.id}`}
                     >
@@ -131,7 +150,7 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                     <Button 
                       size="sm" 
                       variant="outline" 
-                      className="flex-1 h-8 text-destructive hover:bg-destructive/10"
+                      className="flex-1 text-destructive"
                       onClick={() => respondToRequest({ id: req.id, status: "rejected" })}
                       data-testid={`button-reject-${req.id}`}
                     >
@@ -160,10 +179,10 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                   placeholder="New group name..." 
                   value={newGroupName}
                   onChange={(e) => setNewGroupName(e.target.value)}
-                  className="h-8 text-sm"
+                  className="text-sm"
                   data-testid="input-new-group"
                 />
-                <Button size="sm" onClick={handleCreateGroup} className="h-8" data-testid="button-create-group">
+                <Button size="sm" onClick={handleCreateGroup} data-testid="button-create-group">
                   <Plus className="w-4 h-4" />
                 </Button>
               </div>
@@ -213,7 +232,7 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                           setSelectedFriendForGroup(val);
                         }}
                       >
-                        <SelectTrigger className="h-7 text-xs flex-1">
+                        <SelectTrigger className="text-xs flex-1" data-testid={`select-add-member-${group.id}`}>
                           <SelectValue placeholder="Add friend..." />
                         </SelectTrigger>
                         <SelectContent>
@@ -228,8 +247,7 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                         </SelectContent>
                       </Select>
                       <Button 
-                        size="sm" 
-                        className="h-7 px-2"
+                        size="sm"
                         onClick={() => {
                           if (selectedGroupForMember === group.id && selectedFriendForGroup) {
                             addMember({ groupId: group.id, friendId: selectedFriendForGroup });
@@ -237,6 +255,7 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                           }
                         }}
                         disabled={selectedGroupForMember !== group.id || !selectedFriendForGroup}
+                        data-testid={`button-add-member-${group.id}`}
                       >
                         <Plus className="w-3 h-3" />
                       </Button>
@@ -257,10 +276,10 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                 key={friendship.id}
                 onClick={() => onSelectFriend(friendship.friend)}
                 className={`
-                  group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all
+                  group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all hover-elevate
                   ${selectedFriendId === friendship.friend.id 
                     ? "bg-primary/10 border-primary/20 border shadow-sm" 
-                    : "hover:bg-white hover:shadow-sm border border-transparent"}
+                    : "border border-transparent"}
                 `}
                 data-testid={`friend-${friendship.friend.id}`}
               >
@@ -270,7 +289,9 @@ export function FriendList({ onSelectFriend, selectedFriendId }: FriendListProps
                     <AvatarFallback>{(friendship.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
                   </Avatar>
                   <div className="truncate">
-                    <div className="text-sm font-medium leading-none">{friendship.friend.firstName} {friendship.friend.lastName}</div>
+                    <div className="text-sm font-medium leading-none">
+                      {friendship.friend.firstName || friendship.friend.email?.split('@')[0]} {friendship.friend.lastName}
+                    </div>
                     <div className="text-[10px] text-muted-foreground mt-1">
                       Tap to view calendar
                     </div>

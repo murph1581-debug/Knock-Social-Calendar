@@ -27,6 +27,7 @@ export interface IStorage {
   // Users
   searchUsers(query: string, currentUserId: string): Promise<User[]>;
   getUser(id: string): Promise<User | undefined>;
+  updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string }): Promise<User | undefined>;
 
   // Calendar
   getCalendarEntries(userId: string, viewerId: string, start?: Date, end?: Date): Promise<CalendarEntryResponse[]>;
@@ -166,6 +167,17 @@ export class DatabaseStorage implements IStorage {
 
   async getUser(id: string): Promise<User | undefined> {
     return authStorage.getUser(id);
+  }
+
+  async updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string }): Promise<User | undefined> {
+    const [updated] = await db.update(users)
+      .set({ 
+        ...updates, 
+        updatedAt: new Date() 
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated;
   }
 
   // --- Calendar ---
