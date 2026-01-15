@@ -14,6 +14,13 @@ Knock is a social calendar application that enables users to coordinate schedule
 - **Privacy Options**: When accepting, users can toggle "Open to other friends" to allow others to join the hangout
 - **Color Scheme**: Green = available slots, Blue = confirmed events with attendees, Orange = user's calendar entries
 
+### RSVP System
+- **Request RSVP Toggle**: When creating events visible to specific friends or groups, users can enable "Request RSVP"
+- **Auto-Invite**: When RSVP is enabled, all visible friends/group members are automatically added as attendees with "invited" status
+- **RSVP Notifications**: Invited friends receive RSVP invitations in their Invitations tab with Yes/No/Maybe response buttons
+- **Response Tracking**: Event details show RSVP responses grouped by status (Yes, Maybe, No, Awaiting Response)
+- **Backend Route**: `/api/calendar/:id/rsvp` handles RSVP responses with authorization checks
+
 ### Calendar Display
 - Weekly grid view showing all 24 hours
 - Mobile shows 3 days with swipe navigation (3 days per swipe)
