@@ -298,25 +298,14 @@ export default function Dashboard() {
               </SheetContent>
             </Sheet>
             
-            <h1 className="text-sm lg:text-xl font-bold font-display flex items-center gap-1 lg:gap-2 min-w-0">
-              {selectedFriend ? (
-                <>
-                  <span className={cn("text-purple-600 truncate max-w-[120px] sm:max-w-none", selectedFriend ? "text-purple-600" : "text-primary")}>
-                    {selectedFriend.firstName || 'Friend'}
-                  </span>
-                  <Button variant="ghost" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-6 text-xs border shrink-0" data-testid="button-back-to-me">
-                    <X className="w-3 h-3 mr-1" />
-                    <span className="hidden sm:inline">Back</span>
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <CalendarIcon className="w-4 h-4 text-primary shrink-0" />
-                  <span className="hidden sm:inline">My Calendar</span>
-                  <span className="sm:hidden">My Cal</span>
-                </>
-              )}
-            </h1>
+            {/* Back button when viewing friend's calendar */}
+            {selectedFriend && (
+              <Button variant="ghost" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 text-xs border shrink-0" data-testid="button-back-to-me">
+                <X className="w-3 h-3 mr-1" />
+                <span className="hidden sm:inline">Back to My Calendar</span>
+                <span className="sm:hidden">Back</span>
+              </Button>
+            )}
           </div>
 
           <div className="flex items-center gap-2 lg:gap-6">
@@ -430,10 +419,29 @@ export default function Dashboard() {
             isFriendCalendar={!!selectedFriend}
           />
 
+          {/* Bottom Bar - Calendar Owner Name */}
+          <div 
+            className={cn(
+              "h-10 flex items-center justify-center px-4 text-sm font-medium shadow-inner",
+              selectedFriend 
+                ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300" 
+                : "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
+            )}
+            data-testid="bar-calendar-owner"
+          >
+            <div className="flex items-center gap-2">
+              <Avatar className="h-6 w-6 border border-white/50">
+                <AvatarImage src={selectedFriend ? selectedFriend.profileImageUrl || undefined : user.profileImageUrl || undefined} />
+                <AvatarFallback className="text-xs">{(selectedFriend ? friendDisplayName : displayName)[0].toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <span>{selectedFriend ? friendDisplayName : displayName}'s Calendar</span>
+            </div>
+          </div>
+
           {/* Floating Add Button */}
           {isOwner && (
             <Button
-              className="fixed bottom-6 right-6 h-14 w-14 rounded-full shadow-lg z-30"
+              className="fixed bottom-16 right-6 h-14 w-14 rounded-full shadow-lg z-30"
               size="icon"
               onClick={handleAddEvent}
               data-testid="button-add-event-fab"
