@@ -64,8 +64,18 @@ export function useNotifications() {
 }
 
 export function useTodayEvents() {
+  // Get user's timezone offset in minutes
+  const tzOffset = new Date().getTimezoneOffset();
+  
   const { data: todayEvents = [], isLoading, refetch } = useQuery<CalendarEntryResponse[]>({
-    queryKey: ["/api/notifications/today"],
+    queryKey: ["/api/notifications/today", tzOffset],
+    queryFn: async () => {
+      const res = await fetch(`/api/notifications/today?tzOffset=${tzOffset}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch today's events");
+      return res.json();
+    },
   });
 
   return {

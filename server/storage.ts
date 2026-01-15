@@ -54,7 +54,7 @@ export interface IStorage {
   getSpecificEventNotifications(userId: string): Promise<CalendarEntryResponse[]>;
   
   // Today's events - events user is invited to, open events from friends, and confirmed events
-  getTodayEvents(userId: string): Promise<CalendarEntryResponse[]>;
+  getTodayEvents(userId: string, tzOffset?: number): Promise<CalendarEntryResponse[]>;
   
   // Event change notifications - notify attendees when event times change
   createEventChangeNotifications(entryId: number, attendeeUserIds: string[], changeType: "time_changed" | "cancelled", oldStart: Date, oldEnd: Date, newStart: Date, newEnd: Date): Promise<void>;
@@ -507,10 +507,18 @@ export class DatabaseStorage implements IStorage {
     }));
   }
 
-  async getTodayEvents(userId: string): Promise<CalendarEntryResponse[]> {
-    const today = new Date();
-    const startOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate());
-    const endOfDay = new Date(today.getFullYear(), today.getMonth(), today.getDate() + 1);
+  async getTodayEvents(userId: string, tzOffset: number = 0): Promise<CalendarEntryResponse[]> {
+    // tzOffset is in minutes, same as JavaScript's getTimezoneOffset()
+    // Positive values mean west of UTC, negative mean east
+    const now = new Date();
+    // Adjust for user's timezone to get their "local" current time
+    const userLocalTime = new Date(now.getTime() - tzOffset * 60 * 1000);
+    // Get start and end of day in user's timezone, then convert to UTC for comparison
+    const startOfDayLocal = new Date(userLocalTime.getFullYear(), userLocalTime.getMonth(), userLocalTime.getDate());
+    const endOfDayLocal = new Date(userLocalTime.getFullYear(), userLocalTime.getMonth(), userLocalTime.getDate() + 1);
+    // Convert back to UTC for database comparison
+    const startOfDay = new Date(startOfDayLocal.getTime() + tzOffset * 60 * 1000);
+    const endOfDay = new Date(endOfDayLocal.getTime() + tzOffset * 60 * 1000);
 
     // Get all friends
     const friendsList = await this.getFriendships(userId);

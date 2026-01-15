@@ -315,6 +315,9 @@ export const api = {
     today: {
       method: 'GET' as const,
       path: '/api/notifications/today',
+      input: z.object({
+        tzOffset: z.coerce.number().optional(),
+      }),
       responses: {
         200: z.array(z.any()),
       },

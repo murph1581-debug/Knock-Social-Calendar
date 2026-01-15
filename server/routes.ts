@@ -478,8 +478,9 @@ export async function registerRoutes(
   app.get(api.notifications.today.path, isAuthenticated, async (req, res) => {
     // @ts-ignore
     const userId = req.user.claims.sub;
+    const tzOffset = req.query.tzOffset ? Number(req.query.tzOffset) : 0;
     
-    const events = await storage.getTodayEvents(userId);
+    const events = await storage.getTodayEvents(userId, tzOffset);
     res.json(events);
   });
 
