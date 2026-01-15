@@ -476,28 +476,30 @@ export class DatabaseStorage implements IStorage {
         .where(inArray(calendarEntries.userId, friendIds));
     }
 
-    // Filter to today's events
+    // Filter to today's entries
     friendEntries = friendEntries.filter(e => {
       const entryStart = new Date(e.startTime);
       return entryStart >= startOfDay && entryStart < endOfDay;
     });
 
-    // Filter visible entries
+    // Filter visible entries - include events AND available slots
     const visibleEntries = friendEntries.filter(e => {
-      if (e.type !== 'event') return false;
+      // Include available slots and events (not unavailable which is private)
+      if (e.type === 'unavailable') return false;
       if (e.visibility === 'all_friends') return true;
       if (e.visibility === 'specific_friends' && e.visibleToFriendIds?.includes(userId)) return true;
       if (e.visibility === 'specific_group' && e.visibleToGroupId && userGroupIds.includes(e.visibleToGroupId)) return true;
       return false;
     });
 
-    // Get user's own events for today
+    // Get user's own entries for today (events AND available slots)
     let ownEntries = await db.select()
       .from(calendarEntries)
       .where(eq(calendarEntries.userId, userId));
     
     ownEntries = ownEntries.filter(e => {
-      if (e.type !== 'event') return false;
+      // Include events and available slots (not unavailable for today view)
+      if (e.type === 'unavailable') return false;
       const entryStart = new Date(e.startTime);
       return entryStart >= startOfDay && entryStart < endOfDay;
     });
@@ -515,7 +517,7 @@ export class DatabaseStorage implements IStorage {
     const allEntryIds = new Set<number>();
     const allEntries: CalendarEntry[] = [];
     
-    // Add own events
+    // Add own entries
     for (const entry of ownEntries) {
       if (!allEntryIds.has(entry.id)) {
         allEntryIds.add(entry.id);
@@ -523,7 +525,7 @@ export class DatabaseStorage implements IStorage {
       }
     }
     
-    // Add visible friend events
+    // Add visible friend entries
     for (const entry of visibleEntries) {
       if (!allEntryIds.has(entry.id)) {
         allEntryIds.add(entry.id);

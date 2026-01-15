@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { format, addHours, addMonths, startOfHour } from "date-fns";
-import { UserPlus, Users, Repeat, Check, Mail, Clock } from "lucide-react";
+import { format, addHours, addMonths, startOfHour, parseISO } from "date-fns";
+import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -217,7 +217,7 @@ export function EventDialog({
                 name="title"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Title</FormLabel>
+                    <FormLabel>Event Name</FormLabel>
                     <FormControl>
                       <Input placeholder="Coffee, Work, Gym..." {...field} disabled={isReadOnly} data-testid="input-event-title" />
                     </FormControl>
@@ -254,79 +254,100 @@ export function EventDialog({
               </div>
             )}
 
-            <div className="space-y-3">
-              <FormField
-                control={form.control}
-                name="startTime"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Start</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="datetime-local" 
-                        {...field} 
-                        disabled={isReadOnly} 
-                        data-testid="input-start-time" 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+            {/* Time section - editable for owner, read-only display for non-owner */}
+            {isReadOnly && existingEvent ? (
+              <div className="space-y-3 p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border">
+                <div className="flex items-center gap-2 text-sm">
+                  <Clock className="w-4 h-4 text-muted-foreground" />
+                  <span className="font-medium">
+                    {(() => {
+                      try {
+                        const start = new Date(existingEvent.startTime as unknown as string);
+                        const end = new Date(existingEvent.endTime as unknown as string);
+                        return `${format(start, "EEEE, MMMM d, yyyy")}`;
+                      } catch {
+                        return "Date unavailable";
+                      }
+                    })()}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <span className="ml-6">
+                    {(() => {
+                      try {
+                        const start = new Date(existingEvent.startTime as unknown as string);
+                        const end = new Date(existingEvent.endTime as unknown as string);
+                        return `${format(start, "h:mm a")} - ${format(end, "h:mm a")}`;
+                      } catch {
+                        return "Time unavailable";
+                      }
+                    })()}
+                  </span>
+                </div>
+                {existingEvent.location && (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                    <MapPin className="w-4 h-4" />
+                    <span>{existingEvent.location}</span>
+                  </div>
                 )}
-              />
-              <FormField
-                control={form.control}
-                name="endTime"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>End</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="datetime-local" 
-                        {...field} 
-                        disabled={isReadOnly}
-                        min={watchedStartTime}
-                        data-testid="input-end-time" 
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
+                {existingEvent.description && (
+                  <p className="text-sm text-muted-foreground mt-2">{existingEvent.description}</p>
                 )}
-              />
-            </div>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <FormField
+                  control={form.control}
+                  name="startTime"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Start</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="datetime-local" 
+                          {...field} 
+                          disabled={isReadOnly} 
+                          data-testid="input-start-time" 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="endTime"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>End</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="datetime-local" 
+                          {...field} 
+                          disabled={isReadOnly}
+                          min={watchedStartTime}
+                          data-testid="input-end-time" 
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            )}
 
             {isOwner && (
               <>
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField
-                    control={form.control}
-                    name="type"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Type</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value} disabled={isReadOnly}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-event-type">
-                              <SelectValue placeholder="Select type" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
-                            <SelectItem value="available">Available</SelectItem>
-                            <SelectItem value="unavailable">Unavailable</SelectItem>
-                            <SelectItem value="event">Event</SelectItem>
-                          </SelectContent>
-                        </Select>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  
+                {/* Open to Join toggle - only show for regular events, not available slots */}
+                {watchedType !== "available" && (
                   <FormField
                     control={form.control}
                     name="openToJoin"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm mt-auto h-[42px]">
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
                         <div className="space-y-0.5">
                           <FormLabel className="text-sm">Open to Join?</FormLabel>
+                          <p className="text-xs text-muted-foreground">Allow friends to join this event</p>
                         </div>
                         <FormControl>
                           <Switch
@@ -339,7 +360,7 @@ export function EventDialog({
                       </FormItem>
                     )}
                   />
-                </div>
+                )}
 
                 {/* Visibility Section */}
                 <div className="space-y-3 p-3 bg-gray-50 rounded-lg border">
@@ -543,39 +564,44 @@ export function EventDialog({
               </>
             )}
 
-            <FormField
-              control={form.control}
-              name="location"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Location</FormLabel>
-                  <FormControl>
-                    <Input placeholder="Where is this happening?" {...field} disabled={isReadOnly} data-testid="input-location" />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+            {/* Hide location and description for available time slots */}
+            {watchedType !== "available" && (
+              <>
+                <FormField
+                  control={form.control}
+                  name="location"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Location</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Where is this happening?" {...field} disabled={isReadOnly} data-testid="input-location" />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
 
-            <FormField
-              control={form.control}
-              name="description"
-              render={({ field }) => (
-                <FormItem>
-                  <FormLabel>Description</FormLabel>
-                  <FormControl>
-                    <Textarea 
-                      placeholder="Add details..." 
-                      className="resize-none" 
-                      {...field} 
-                      disabled={isReadOnly}
-                      data-testid="input-description"
-                    />
-                  </FormControl>
-                  <FormMessage />
-                </FormItem>
-              )}
-            />
+                <FormField
+                  control={form.control}
+                  name="description"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Description</FormLabel>
+                      <FormControl>
+                        <Textarea 
+                          placeholder="Add details..." 
+                          className="resize-none" 
+                          {...field} 
+                          disabled={isReadOnly}
+                          data-testid="input-description"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </>
+            )}
 
             {/* RSVP Responses Section - for events that require RSVP */}
             {existingEvent && (existingEvent as any).requiresRsvp && existingEvent.attendees && existingEvent.attendees.length > 0 && (
