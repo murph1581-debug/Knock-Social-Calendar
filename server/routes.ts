@@ -224,16 +224,43 @@ export async function registerRoutes(
 
   // --- Profile ---
   
+  app.get(api.profile.checkUsername.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const username = req.query.username as string;
+    
+    if (!username || username.length < 2 || username.length > 20) {
+      return res.json({ available: false, username });
+    }
+    
+    // Validate format: letters, numbers, dashes only
+    if (!/^[a-zA-Z0-9-]+$/.test(username)) {
+      return res.json({ available: false, username });
+    }
+    
+    const available = await storage.checkUsernameAvailability(username.toLowerCase(), userId);
+    res.json({ available, username });
+  });
+  
   app.patch(api.profile.update.path, isAuthenticated, async (req, res) => {
     // @ts-ignore
     const userId = req.user.claims.sub;
     const updates = api.profile.update.input.parse(req.body);
     
-    const updated = await storage.updateUserProfile(userId, updates);
-    if (!updated) {
-      return res.status(400).json({ message: "Failed to update profile" });
+    // Normalize username to lowercase
+    if (updates.username) {
+      updates.username = updates.username.toLowerCase();
     }
-    res.json(updated);
+    
+    try {
+      const updated = await storage.updateUserProfile(userId, updates);
+      if (!updated) {
+        return res.status(400).json({ message: "Failed to update profile" });
+      }
+      res.json(updated);
+    } catch (error: any) {
+      return res.status(400).json({ message: error.message || "Failed to update profile" });
+    }
   });
 
   // --- Hangout Requests ---

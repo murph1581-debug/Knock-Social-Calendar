@@ -27,7 +27,8 @@ export interface IStorage {
   // Users
   searchUsers(query: string, currentUserId: string): Promise<User[]>;
   getUser(id: string): Promise<User | undefined>;
-  updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string }): Promise<User | undefined>;
+  updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string }): Promise<User | undefined>;
+  checkUsernameAvailability(username: string, excludeUserId?: string): Promise<boolean>;
 
   // Calendar
   getCalendarEntries(userId: string, viewerId: string, start?: Date, end?: Date): Promise<CalendarEntryResponse[]>;
@@ -181,7 +182,15 @@ export class DatabaseStorage implements IStorage {
     return authStorage.getUser(id);
   }
 
-  async updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string }): Promise<User | undefined> {
+  async updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string }): Promise<User | undefined> {
+    // If updating username, check availability first
+    if (updates.username) {
+      const isAvailable = await this.checkUsernameAvailability(updates.username, userId);
+      if (!isAvailable) {
+        throw new Error("Username is already taken");
+      }
+    }
+    
     const [updated] = await db.update(users)
       .set({ 
         ...updates, 
@@ -190,6 +199,16 @@ export class DatabaseStorage implements IStorage {
       .where(eq(users.id, userId))
       .returning();
     return updated;
+  }
+
+  async checkUsernameAvailability(username: string, excludeUserId?: string): Promise<boolean> {
+    const existingUsers = await db.select()
+      .from(users)
+      .where(eq(users.username, username.toLowerCase()));
+    
+    if (existingUsers.length === 0) return true;
+    if (excludeUserId && existingUsers.length === 1 && existingUsers[0].id === excludeUserId) return true;
+    return false;
   }
 
   // --- Calendar ---

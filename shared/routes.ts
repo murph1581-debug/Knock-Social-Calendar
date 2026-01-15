@@ -219,10 +219,24 @@ export const api = {
         firstName: z.string().optional(),
         lastName: z.string().optional(),
         profileImageUrl: z.string().optional(),
+        username: z.string().min(2).max(20).regex(/^[a-zA-Z0-9-]+$/).optional(),
       }),
       responses: {
         200: z.any(),
         400: errorSchemas.validation,
+      },
+    },
+    checkUsername: {
+      method: 'GET' as const,
+      path: '/api/profile/check-username',
+      input: z.object({
+        username: z.string(),
+      }),
+      responses: {
+        200: z.object({
+          available: z.boolean(),
+          username: z.string(),
+        }),
       },
     },
   },
