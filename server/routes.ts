@@ -1,16 +1,163 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
+import { api } from "@shared/routes";
+import { z } from "zod";
+import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
-  // put application routes here
-  // prefix all routes with /api
+  
+  // Setup Auth FIRST
+  await setupAuth(app);
+  registerAuthRoutes(app);
 
-  // use storage to perform CRUD operations on the storage interface
-  // e.g. storage.insertUser(user) or storage.getUserByUsername(username)
+  // --- Friendships ---
+
+  app.get(api.friends.list.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore - req.user is typed via passport but TS might complain
+    const userId = req.user.claims.sub;
+    const friends = await storage.getFriendships(userId);
+    res.json(friends);
+  });
+
+  app.get(api.friends.search.path, isAuthenticated, async (req, res) => {
+    const query = req.query.query as string;
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    if (!query || query.length < 2) return res.json([]);
+    
+    const users = await storage.searchUsers(query, userId);
+    res.json(users);
+  });
+
+  app.post(api.friends.request.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { receiverId } = api.friends.request.input.parse(req.body);
+    
+    if (receiverId === userId) {
+      return res.status(400).json({ message: "Cannot add yourself" });
+    }
+
+    const friendship = await storage.createFriendRequest(userId, receiverId);
+    res.status(201).json(friendship);
+  });
+
+  app.patch(api.friends.respond.path, isAuthenticated, async (req, res) => {
+    const { id } = req.params;
+    const { status } = api.friends.respond.input.parse(req.body);
+    
+    const updated = await storage.updateFriendshipStatus(Number(id), status);
+    if (!updated && status === 'accepted') {
+       return res.status(404).json({ message: "Friendship request not found" });
+    }
+    
+    res.json(updated || { message: "Deleted" });
+  });
+
+  app.delete(api.friends.delete.path, isAuthenticated, async (req, res) => {
+    const { id } = req.params;
+    await storage.deleteFriendship(Number(id));
+    res.status(204).end();
+  });
+
+  // --- Calendar ---
+
+  app.get(api.calendar.list.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const currentUserId = req.user.claims.sub;
+    const targetUserId = req.query.userId as string || currentUserId;
+    
+    // TODO: Verify friendship if targetUserId !== currentUserId
+    
+    const entries = await storage.getCalendarEntries(targetUserId);
+    
+    // Add isAttendee flag
+    const hydratedEntries = entries.map(entry => ({
+      ...entry,
+      isAttendee: entry.attendees?.some(a => a.userId === currentUserId)
+    }));
+
+    res.json(hydratedEntries);
+  });
+
+  app.post(api.calendar.create.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    // Handle date conversion
+    const body = api.calendar.create.input.parse(req.body);
+    
+    const entry = await storage.createCalendarEntry({
+      ...body,
+      userId,
+      startTime: new Date(body.startTime),
+      endTime: new Date(body.endTime)
+    });
+    
+    res.status(201).json(entry);
+  });
+
+  app.put(api.calendar.update.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    
+    const existing = await storage.getCalendarEntry(Number(id));
+    if (!existing || existing.userId !== userId) {
+      return res.status(404).json({ message: "Entry not found or unauthorized" });
+    }
+
+    const body = api.calendar.update.input.parse(req.body);
+    const updates: any = { ...body };
+    if (body.startTime) updates.startTime = new Date(body.startTime);
+    if (body.endTime) updates.endTime = new Date(body.endTime);
+
+    const updated = await storage.updateCalendarEntry(Number(id), updates);
+    res.json(updated);
+  });
+
+  app.delete(api.calendar.delete.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    
+    const existing = await storage.getCalendarEntry(Number(id));
+    if (!existing || existing.userId !== userId) {
+      return res.status(404).json({ message: "Entry not found or unauthorized" });
+    }
+
+    await storage.deleteCalendarEntry(Number(id));
+    res.status(204).end();
+  });
+
+  app.post(api.calendar.join.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    const { status } = api.calendar.join.input.parse(req.body);
+    
+    const entry = await storage.getCalendarEntry(Number(id));
+    if (!entry) return res.status(404).json({ message: "Entry not found" });
+
+    if (!entry.openToJoin) {
+      return res.status(400).json({ message: "This event is not open to join" });
+    }
+
+    const attendee = await storage.joinEvent(Number(id), userId, status);
+    res.json(attendee);
+  });
+
+  app.post(api.calendar.leave.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    
+    await storage.leaveEvent(Number(id), userId);
+    res.json({ message: "Left event" });
+  });
 
   return httpServer;
 }
