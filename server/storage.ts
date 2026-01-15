@@ -41,6 +41,7 @@ export interface IStorage {
   joinEvent(entryId: number, userId: string, status: "going" | "maybe" | "invited"): Promise<EventAttendee>;
   leaveEvent(entryId: number, userId: string): Promise<void>;
   inviteToEvent(entryId: number, friendId: string): Promise<EventAttendee>;
+  updateAttendeeStatus(entryId: number, userId: string, status: "going" | "maybe" | "declined"): Promise<EventAttendee | undefined>;
   
   // Hangout Requests
   getHangoutRequests(userId: string): Promise<HangoutRequestResponse[]>;
@@ -321,6 +322,20 @@ export class DatabaseStorage implements IStorage {
 
   async inviteToEvent(entryId: number, friendId: string): Promise<EventAttendee> {
     return await this.joinEvent(entryId, friendId, "invited");
+  }
+
+  async updateAttendeeStatus(entryId: number, userId: string, status: "going" | "maybe" | "declined"): Promise<EventAttendee | undefined> {
+    const existing = await db.select().from(eventAttendees).where(
+      and(eq(eventAttendees.entryId, entryId), eq(eventAttendees.userId, userId))
+    ).limit(1);
+
+    if (existing.length === 0) return undefined;
+
+    const [updated] = await db.update(eventAttendees)
+      .set({ status })
+      .where(eq(eventAttendees.id, existing[0].id))
+      .returning();
+    return updated;
   }
 
   // --- Hangout Requests ---

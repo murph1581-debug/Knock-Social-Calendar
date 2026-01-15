@@ -208,6 +208,17 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    respondRsvp: {
+      method: 'POST' as const,
+      path: '/api/calendar/:id/rsvp',
+      input: z.object({
+        status: z.enum(['going', 'maybe', 'declined']),
+      }),
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
   },
 
   // Profile

@@ -143,7 +143,29 @@ export async function registerRoutes(
       recurrenceEndDate: body.recurrenceEndDate ? new Date(body.recurrenceEndDate) : null
     });
     
-    res.status(201).json(entry);
+    // Auto-invite friends when RSVP is required
+    if ((body as any).requiresRsvp) {
+      let friendsToInvite: string[] = [];
+      
+      if (body.visibility === "specific_friends" && body.visibleToFriendIds) {
+        friendsToInvite = body.visibleToFriendIds;
+      } else if (body.visibility === "specific_group" && body.visibleToGroupId) {
+        const groups = await storage.getGroups(userId);
+        const group = groups.find(g => g.id === body.visibleToGroupId);
+        if (group) {
+          friendsToInvite = group.members.map(m => m.id);
+        }
+      }
+      
+      // Invite each friend with 'invited' status
+      for (const friendId of friendsToInvite) {
+        await storage.inviteToEvent(entry.id, friendId);
+      }
+    }
+    
+    // Re-fetch the entry to include the attendees
+    const finalEntry = await storage.getCalendarEntry(entry.id);
+    res.status(201).json(finalEntry);
   });
 
   app.put(api.calendar.update.path, isAuthenticated, async (req, res) => {
@@ -219,6 +241,26 @@ export async function registerRoutes(
     }
 
     const attendee = await storage.inviteToEvent(Number(id), friendId);
+    res.json(attendee);
+  });
+
+  // RSVP Response - allows invited users to respond with going/maybe/declined
+  app.post(api.calendar.respondRsvp.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    const { status } = api.calendar.respondRsvp.input.parse(req.body);
+    
+    const entry = await storage.getCalendarEntry(Number(id));
+    if (!entry) return res.status(404).json({ message: "Entry not found" });
+    
+    // Check if user is invited to this event
+    const isInvited = entry.attendees?.some(a => a.userId === userId);
+    if (!isInvited) {
+      return res.status(403).json({ message: "You are not invited to this event" });
+    }
+
+    const attendee = await storage.updateAttendeeStatus(Number(id), userId, status);
     res.json(attendee);
   });
 

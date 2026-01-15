@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { format, parseISO } from "date-fns";
-import { Bell, Check, X, Calendar, Clock, Users, MapPin } from "lucide-react";
+import { Bell, Check, X, Calendar, Clock, Users, MapPin, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -13,17 +13,59 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useHangouts, type HangoutRequestWithRequester } from "@/hooks/use-hangouts";
 import { useToast } from "@/hooks/use-toast";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest, queryClient } from "@/lib/queryClient";
+import { useAuth } from "@/hooks/use-auth";
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, specificEvents } = useNotifications();
+  const { hangoutRequests, specificEvents, refetch: refetchNotifications } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
+  const { user } = useAuth();
   const [previousCount, setPreviousCount] = useState(0);
   const [acceptDialogOpen, setAcceptDialogOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<HangoutRequestWithRequester | null>(null);
   const [openToOthers, setOpenToOthers] = useState(false);
 
-  const totalNotifications = hangoutRequests.length + specificEvents.length;
+  // RSVP response mutation
+  const rsvpMutation = useMutation({
+    mutationFn: async ({ eventId, status }: { eventId: number; status: "going" | "maybe" | "declined" }) => {
+      const res = await apiRequest("POST", `/api/calendar/${eventId}/rsvp`, { status });
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      const statusLabels = { going: "Yes", maybe: "Maybe", declined: "No" };
+      toast({
+        title: "RSVP sent!",
+        description: `You responded "${statusLabels[variables.status]}" to the invitation`,
+      });
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar"] });
+    },
+    onError: () => {
+      toast({
+        title: "Error",
+        description: "Failed to send RSVP response",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Filter events that require RSVP where user hasn't responded yet
+  const rsvpEvents = specificEvents.filter(event => {
+    if (!(event as any).requiresRsvp) return false;
+    const userAttendee = event.attendees?.find(a => a.userId === user?.id);
+    return userAttendee?.status === "invited";
+  });
+
+  // Events that don't require RSVP or user has already responded
+  const otherEvents = specificEvents.filter(event => {
+    if (!(event as any).requiresRsvp) return true;
+    const userAttendee = event.attendees?.find(a => a.userId === user?.id);
+    return userAttendee?.status !== "invited";
+  });
+
+  const totalNotifications = hangoutRequests.length + rsvpEvents.length;
 
   useEffect(() => {
     if (totalNotifications > previousCount && previousCount > 0) {
@@ -123,7 +165,7 @@ export function UnifiedNotifications() {
                   Hangouts {hangoutRequests.length > 0 && `(${hangoutRequests.length})`}
                 </TabsTrigger>
                 <TabsTrigger value="invites" className="flex-1" data-testid="tab-invites">
-                  Invites {specificEvents.length > 0 && `(${specificEvents.length})`}
+                  Invites {rsvpEvents.length > 0 && `(${rsvpEvents.length})`}
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -196,14 +238,14 @@ export function UnifiedNotifications() {
 
             <TabsContent value="invites" className="m-0">
               <ScrollArea className="max-h-80">
-                {specificEvents.length === 0 ? (
+                {rsvpEvents.length === 0 ? (
                   <div className="p-6 text-center text-muted-foreground">
                     <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
                     <p className="text-sm">No event invites</p>
                   </div>
                 ) : (
                   <div className="divide-y">
-                    {specificEvents.map((event) => {
+                    {rsvpEvents.map((event) => {
                       const eventStart = parseISO(event.startTime as unknown as string);
                       
                       return (
@@ -217,7 +259,7 @@ export function UnifiedNotifications() {
                             </Avatar>
                             <div className="flex-1 min-w-0">
                               <p className="text-sm text-muted-foreground">
-                                {event.host?.firstName || "Someone"} shared an event with you
+                                {event.host?.firstName || "Someone"} invited you
                               </p>
                               <p className="font-semibold truncate">
                                 {event.title}
@@ -233,6 +275,42 @@ export function UnifiedNotifications() {
                                 </div>
                               )}
                             </div>
+                          </div>
+                          
+                          {/* RSVP Response Buttons */}
+                          <div className="flex gap-2 mt-3">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 text-red-600 border-red-200 hover:bg-red-50"
+                              onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "declined" })}
+                              disabled={rsvpMutation.isPending}
+                              data-testid={`rsvp-no-${event.id}`}
+                            >
+                              <X className="w-4 h-4 mr-1" />
+                              No
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1 text-amber-600 border-amber-200 hover:bg-amber-50"
+                              onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "maybe" })}
+                              disabled={rsvpMutation.isPending}
+                              data-testid={`rsvp-maybe-${event.id}`}
+                            >
+                              <HelpCircle className="w-4 h-4 mr-1" />
+                              Maybe
+                            </Button>
+                            <Button
+                              size="sm"
+                              className="flex-1"
+                              onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "going" })}
+                              disabled={rsvpMutation.isPending}
+                              data-testid={`rsvp-yes-${event.id}`}
+                            >
+                              <Check className="w-4 h-4 mr-1" />
+                              Yes
+                            </Button>
                           </div>
                         </div>
                       );

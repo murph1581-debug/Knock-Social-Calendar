@@ -3,7 +3,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format, addHours, addMonths } from "date-fns";
-import { UserPlus, Users, Repeat, Check } from "lucide-react";
+import { UserPlus, Users, Repeat, Check, Mail, Clock } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -30,6 +30,7 @@ const eventFormSchema = z.object({
   visibility: z.enum(["all_friends", "specific_group", "specific_friends"]).default("all_friends"),
   visibleToGroupId: z.number().optional().nullable(),
   visibleToFriendIds: z.array(z.string()).optional().nullable(),
+  requiresRsvp: z.boolean().default(false),
   recurrenceType: z.enum(["none", "daily", "weekly", "biweekly", "monthly", "custom"]).default("none"),
   recurrenceDays: z.array(z.string()).optional().nullable(),
   recurrenceEndDate: z.string().optional().nullable(),
@@ -87,6 +88,7 @@ export function EventDialog({
       visibility: "all_friends",
       visibleToGroupId: null,
       visibleToFriendIds: [],
+      requiresRsvp: false,
       recurrenceType: "none",
       recurrenceDays: [],
       recurrenceEndDate: null,
@@ -110,6 +112,7 @@ export function EventDialog({
           visibility: existingEvent.visibility as any || "all_friends",
           visibleToGroupId: existingEvent.visibleToGroupId || null,
           visibleToFriendIds: (existingEvent as any).visibleToFriendIds || [],
+          requiresRsvp: (existingEvent as any).requiresRsvp || false,
           recurrenceType: (existingEvent as any).recurrenceType || "none",
           recurrenceDays: (existingEvent as any).recurrenceDays || [],
           recurrenceEndDate: (existingEvent as any).recurrenceEndDate 
@@ -130,6 +133,7 @@ export function EventDialog({
           visibility: "all_friends",
           visibleToGroupId: null,
           visibleToFriendIds: [],
+          requiresRsvp: false,
           recurrenceType: "none",
           recurrenceDays: [],
           recurrenceEndDate: format(addMonths(start, 3), "yyyy-MM-dd"),
@@ -149,6 +153,7 @@ export function EventDialog({
       endTime: new Date(values.endTime).toISOString(),
       visibleToGroupId: values.visibility === "specific_group" ? values.visibleToGroupId : null,
       visibleToFriendIds: values.visibility === "specific_friends" ? values.visibleToFriendIds : null,
+      requiresRsvp: (values.visibility === "specific_group" || values.visibility === "specific_friends") ? values.requiresRsvp : false,
       recurrenceType: values.recurrenceType || "none",
       recurrenceDays: values.recurrenceType === "custom" ? values.recurrenceDays : null,
       recurrenceEndDate: values.recurrenceType !== "none" && values.recurrenceEndDate 
@@ -417,6 +422,34 @@ export function EventDialog({
                   {watchedVisibility === "specific_friends" && friends.length === 0 && (
                     <p className="text-xs text-muted-foreground italic">No friends yet</p>
                   )}
+                  
+                  {/* RSVP Toggle - only for specific groups or friends */}
+                  {(watchedVisibility === "specific_group" || watchedVisibility === "specific_friends") && (
+                    <FormField
+                      control={form.control}
+                      name="requiresRsvp"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border border-purple-200 bg-purple-50 p-3 mt-3">
+                          <div className="space-y-0.5">
+                            <div className="flex items-center gap-2">
+                              <Mail className="w-4 h-4 text-purple-600" />
+                              <FormLabel className="text-sm font-medium">Request RSVP</FormLabel>
+                            </div>
+                            <p className="text-xs text-muted-foreground">
+                              Send formal invitations and track responses
+                            </p>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              data-testid="switch-requires-rsvp"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
                 </div>
 
                 {/* Recurrence Section */}
@@ -530,8 +563,98 @@ export function EventDialog({
               )}
             />
 
-            {/* Attendees Section */}
-            {existingEvent && existingEvent.attendees && existingEvent.attendees.length > 0 && (
+            {/* RSVP Responses Section - for events that require RSVP */}
+            {existingEvent && (existingEvent as any).requiresRsvp && existingEvent.attendees && existingEvent.attendees.length > 0 && (
+              <div className="space-y-3 p-3 bg-purple-50 rounded-lg border border-purple-200">
+                <div className="flex items-center gap-2">
+                  <Mail className="w-4 h-4 text-purple-600" />
+                  <span className="text-sm font-medium">RSVP Responses</span>
+                </div>
+                
+                {/* Going */}
+                {existingEvent.attendees.filter(a => a.status === "going").length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-green-700 flex items-center gap-1">
+                      <Check className="w-3 h-3" /> Yes ({existingEvent.attendees.filter(a => a.status === "going").length})
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {existingEvent.attendees.filter(a => a.status === "going").map(att => (
+                        <div key={att.id} className="flex items-center gap-1 bg-green-100 rounded-full px-2 py-0.5">
+                          <Avatar className="w-4 h-4">
+                            <AvatarImage src={att.user?.profileImageUrl || undefined} />
+                            <AvatarFallback className="text-[8px]">{(att.user?.firstName || "U")[0]}</AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs">{att.user?.firstName || att.user?.username}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Maybe */}
+                {existingEvent.attendees.filter(a => a.status === "maybe").length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-amber-700 flex items-center gap-1">
+                      <span className="w-3 h-3 flex items-center justify-center">?</span> Maybe ({existingEvent.attendees.filter(a => a.status === "maybe").length})
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {existingEvent.attendees.filter(a => a.status === "maybe").map(att => (
+                        <div key={att.id} className="flex items-center gap-1 bg-amber-100 rounded-full px-2 py-0.5">
+                          <Avatar className="w-4 h-4">
+                            <AvatarImage src={att.user?.profileImageUrl || undefined} />
+                            <AvatarFallback className="text-[8px]">{(att.user?.firstName || "U")[0]}</AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs">{att.user?.firstName || att.user?.username}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Declined */}
+                {existingEvent.attendees.filter(a => a.status === "declined").length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-red-700 flex items-center gap-1">
+                      <span className="w-3 h-3 flex items-center justify-center">✕</span> No ({existingEvent.attendees.filter(a => a.status === "declined").length})
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {existingEvent.attendees.filter(a => a.status === "declined").map(att => (
+                        <div key={att.id} className="flex items-center gap-1 bg-red-100 rounded-full px-2 py-0.5">
+                          <Avatar className="w-4 h-4">
+                            <AvatarImage src={att.user?.profileImageUrl || undefined} />
+                            <AvatarFallback className="text-[8px]">{(att.user?.firstName || "U")[0]}</AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs">{att.user?.firstName || att.user?.username}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Pending/Invited */}
+                {existingEvent.attendees.filter(a => a.status === "invited").length > 0 && (
+                  <div className="space-y-1">
+                    <div className="text-xs font-medium text-gray-500 flex items-center gap-1">
+                      <Clock className="w-3 h-3" /> Awaiting Response ({existingEvent.attendees.filter(a => a.status === "invited").length})
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {existingEvent.attendees.filter(a => a.status === "invited").map(att => (
+                        <div key={att.id} className="flex items-center gap-1 bg-gray-100 rounded-full px-2 py-0.5">
+                          <Avatar className="w-4 h-4">
+                            <AvatarImage src={att.user?.profileImageUrl || undefined} />
+                            <AvatarFallback className="text-[8px]">{(att.user?.firstName || "U")[0]}</AvatarFallback>
+                          </Avatar>
+                          <span className="text-xs text-gray-500">{att.user?.firstName || att.user?.username}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Regular Attendees Section - for events without RSVP */}
+            {existingEvent && !(existingEvent as any).requiresRsvp && existingEvent.attendees && existingEvent.attendees.length > 0 && (
               <div className="space-y-2">
                 <div className="text-sm font-medium">Attendees ({existingEvent.attendees.length})</div>
                 <div className="flex flex-wrap gap-2">
