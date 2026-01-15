@@ -2,7 +2,22 @@
 
 ## Overview
 
-Knock is a social calendar application that enables users to coordinate schedules with friends. Users can create calendar entries (available times, unavailable periods, or events), manage friendships, organize friends into groups, and join or invite others to events. The app uses Replit Auth for authentication and provides a weekly calendar grid view with real-time friend status visibility. A knock-knock notification sound plays when new friend requests arrive.
+Knock is a social calendar application that enables users to coordinate schedules with friends. Users can create calendar entries (available times, unavailable periods, or events), manage friendships, organize friends into groups, and join or invite others to events. The app uses Replit Auth for authentication and provides a weekly calendar grid view with real-time friend status visibility.
+
+## Key Features
+
+### Hangout Request System
+- **Available Time Slots**: Users can create "available" time slots (shown in green) to indicate when they're free to hang out
+- **Requesting Hangouts**: Friends can click on available slots to request a meetup with a title and proposed time
+- **Knock-Knock Notifications**: When a hangout request arrives, a knock-knock sound plays via Web Audio API
+- **Accept/Decline Flow**: Users see pending requests in a bell notification popover with accept/decline buttons
+- **Privacy Options**: When accepting, users can toggle "Open to other friends" to allow others to join the hangout
+- **Color Scheme**: Green = available slots, Blue = confirmed events with attendees, Orange = user's calendar entries
+
+### Calendar Display
+- Weekly grid view showing all 24 hours
+- Mobile shows 3 days with swipe navigation (3 days per swipe)
+- Profile pictures and avatars with image cropping support
 
 ## User Preferences
 
@@ -47,7 +62,8 @@ Defined in `shared/schema.ts`:
 - **friendGroups** - Named groups of friends per user
 - **friendGroupMembers** - Group membership assignments
 - **calendarEntries** - Calendar events with type (available/unavailable/event), visibility settings
-- **eventAttendees** - Track who's attending events (going/maybe/invited status)
+- **eventAttendees** - Track who's attending events (going/maybe/invited/requested status)
+- **hangoutRequests** - Track hangout requests for available time slots with status (pending/accepted/declined)
 
 ### Shared Code
 The `shared/` directory contains code used by both frontend and backend:
