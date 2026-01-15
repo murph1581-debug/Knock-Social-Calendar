@@ -1,12 +1,14 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { format, parseISO, isWithinInterval } from "date-fns";
+import { format, parseISO, addMinutes, startOfHour, addHours } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { Label } from "@/components/ui/label";
 import { Calendar, Clock, User } from "lucide-react";
 import type { CalendarEntryResponse } from "@shared/schema";
 import { useHangouts } from "@/hooks/use-hangouts";
@@ -29,6 +31,7 @@ type HangoutRequestDialogProps = {
 export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: HangoutRequestDialogProps) {
   const { createHangoutRequest, isCreating } = useHangouts();
   const { toast } = useToast();
+  const [timeOption, setTimeOption] = useState<"full" | "custom">("full");
 
   const form = useForm<HangoutFormValues>({
     resolver: zodResolver(hangoutFormSchema),
@@ -39,32 +42,55 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
     },
   });
 
-  // Update form when availableSlot changes using useEffect
+  // Update form when availableSlot changes or timeOption changes
   useEffect(() => {
     if (availableSlot && isOpen) {
-      const slotStart = format(parseISO(availableSlot.startTime as unknown as string), "yyyy-MM-dd'T'HH:mm");
-      const slotEnd = format(parseISO(availableSlot.endTime as unknown as string), "yyyy-MM-dd'T'HH:mm");
+      const slotStart = parseISO(availableSlot.startTime as unknown as string);
+      const slotEnd = parseISO(availableSlot.endTime as unknown as string);
+      
       form.reset({
-        title: "",
-        proposedStartTime: slotStart,
-        proposedEndTime: slotEnd,
+        title: form.getValues("title") || "",
+        proposedStartTime: format(slotStart, "yyyy-MM-dd'T'HH:mm"),
+        proposedEndTime: format(slotEnd, "yyyy-MM-dd'T'HH:mm"),
       });
+      setTimeOption("full");
     }
-  }, [availableSlot, isOpen, form]);
+  }, [availableSlot, isOpen]);
+
+  // When switching to custom, keep the full slot times as starting point
+  const handleTimeOptionChange = (value: "full" | "custom") => {
+    setTimeOption(value);
+    if (availableSlot && value === "full") {
+      const slotStart = parseISO(availableSlot.startTime as unknown as string);
+      const slotEnd = parseISO(availableSlot.endTime as unknown as string);
+      form.setValue("proposedStartTime", format(slotStart, "yyyy-MM-dd'T'HH:mm"));
+      form.setValue("proposedEndTime", format(slotEnd, "yyyy-MM-dd'T'HH:mm"));
+    }
+  };
 
   const handleSubmit = (values: HangoutFormValues) => {
     if (!availableSlot) return;
 
-    // Validate that proposed time is within the available slot
     const slotStart = parseISO(availableSlot.startTime as unknown as string);
     const slotEnd = parseISO(availableSlot.endTime as unknown as string);
     const proposedStart = new Date(values.proposedStartTime);
     const proposedEnd = new Date(values.proposedEndTime);
 
+    // Validate that proposed time is within the available slot
     if (proposedStart < slotStart || proposedEnd > slotEnd) {
       toast({
         title: "Invalid time",
         description: "Your proposed time must be within the available slot",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Validate end time is after start time
+    if (proposedEnd <= proposedStart) {
+      toast({
+        title: "Invalid time",
+        description: "End time must be after start time",
         variant: "destructive",
       });
       return;
@@ -98,6 +124,13 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
 
   const slotStart = parseISO(availableSlot.startTime as unknown as string);
   const slotEnd = parseISO(availableSlot.endTime as unknown as string);
+  
+  // For custom time inputs, constrain min/max to the slot
+  const minDateTime = format(slotStart, "yyyy-MM-dd'T'HH:mm");
+  const maxDateTime = format(slotEnd, "yyyy-MM-dd'T'HH:mm");
+  
+  // Get current start time for end time minimum
+  const currentStartTime = form.watch("proposedStartTime");
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -142,42 +175,81 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
               )}
             />
 
-            <div className="grid grid-cols-2 gap-4">
-              <FormField
-                control={form.control}
-                name="proposedStartTime"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Start Time</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="datetime-local" 
-                        {...field} 
-                        data-testid="input-hangout-start"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={form.control}
-                name="proposedEndTime"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>End Time</FormLabel>
-                    <FormControl>
-                      <Input 
-                        type="datetime-local" 
-                        {...field} 
-                        data-testid="input-hangout-end"
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <div className="space-y-3">
+              <Label className="text-sm font-medium">When?</Label>
+              <RadioGroup 
+                value={timeOption} 
+                onValueChange={(v) => handleTimeOptionChange(v as "full" | "custom")}
+                className="space-y-2"
+              >
+                <div className="flex items-center space-x-2 p-3 rounded-lg border hover-elevate cursor-pointer"
+                     onClick={() => handleTimeOptionChange("full")}>
+                  <RadioGroupItem value="full" id="full" data-testid="radio-full-time" />
+                  <Label htmlFor="full" className="flex-1 cursor-pointer">
+                    <div className="font-medium">Full time slot</div>
+                    <div className="text-xs text-muted-foreground">
+                      {format(slotStart, "h:mm a")} - {format(slotEnd, "h:mm a")}
+                    </div>
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2 p-3 rounded-lg border hover-elevate cursor-pointer"
+                     onClick={() => handleTimeOptionChange("custom")}>
+                  <RadioGroupItem value="custom" id="custom" data-testid="radio-custom-time" />
+                  <Label htmlFor="custom" className="flex-1 cursor-pointer">
+                    <div className="font-medium">Custom time</div>
+                    <div className="text-xs text-muted-foreground">
+                      Choose a specific time within this slot
+                    </div>
+                  </Label>
+                </div>
+              </RadioGroup>
             </div>
+
+            {timeOption === "custom" && (
+              <div className="grid grid-cols-2 gap-4 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border">
+                <FormField
+                  control={form.control}
+                  name="proposedStartTime"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">Start Time</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="datetime-local" 
+                          {...field}
+                          min={minDateTime}
+                          max={maxDateTime}
+                          data-testid="input-hangout-start"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="proposedEndTime"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel className="text-xs">End Time</FormLabel>
+                      <FormControl>
+                        <Input 
+                          type="datetime-local" 
+                          {...field}
+                          min={currentStartTime || minDateTime}
+                          max={maxDateTime}
+                          data-testid="input-hangout-end"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <p className="col-span-2 text-xs text-muted-foreground">
+                  Times must be within {format(slotStart, "h:mm a")} - {format(slotEnd, "h:mm a")}
+                </p>
+              </div>
+            )}
 
             <DialogFooter>
               <Button type="button" variant="outline" onClick={onClose} data-testid="button-cancel-hangout">

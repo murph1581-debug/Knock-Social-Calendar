@@ -135,11 +135,18 @@ export async function registerRoutes(
     const userId = req.user.claims.sub;
     const body = api.calendar.create.input.parse(req.body);
     
+    // Validate end time is after start time
+    const startTime = new Date(body.startTime);
+    const endTime = new Date(body.endTime);
+    if (endTime <= startTime) {
+      return res.status(400).json({ message: "End time must be after start time" });
+    }
+    
     const entry = await storage.createCalendarEntry({
       ...body,
       userId,
-      startTime: new Date(body.startTime),
-      endTime: new Date(body.endTime),
+      startTime,
+      endTime,
       recurrenceEndDate: body.recurrenceEndDate ? new Date(body.recurrenceEndDate) : null
     });
     

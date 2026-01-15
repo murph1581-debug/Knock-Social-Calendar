@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { format, addHours, addMonths } from "date-fns";
+import { format, addHours, addMonths, startOfHour } from "date-fns";
 import { UserPlus, Users, Repeat, Check, Mail, Clock } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -97,6 +97,7 @@ export function EventDialog({
 
   const watchedVisibility = form.watch("visibility");
   const watchedType = form.watch("type");
+  const watchedStartTime = form.watch("startTime");
 
   useEffect(() => {
     if (isOpen) {
@@ -119,8 +120,10 @@ export function EventDialog({
             ? format(new Date((existingEvent as any).recurrenceEndDate), "yyyy-MM-dd")
             : null,
         });
-      } else if (selectedDate) {
-        const start = selectedDate;
+      } else {
+        // Smart default: use selectedDate if provided, otherwise use current date and next upcoming hour
+        const now = new Date();
+        const start = selectedDate || addHours(startOfHour(now), 1);
         const end = addHours(start, 1);
         form.reset({
           title: "",
@@ -259,7 +262,12 @@ export function EventDialog({
                   <FormItem>
                     <FormLabel>Start</FormLabel>
                     <FormControl>
-                      <Input type="datetime-local" {...field} disabled={isReadOnly} data-testid="input-start-time" />
+                      <Input 
+                        type="datetime-local" 
+                        {...field} 
+                        disabled={isReadOnly} 
+                        data-testid="input-start-time" 
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -272,7 +280,13 @@ export function EventDialog({
                   <FormItem>
                     <FormLabel>End</FormLabel>
                     <FormControl>
-                      <Input type="datetime-local" {...field} disabled={isReadOnly} data-testid="input-end-time" />
+                      <Input 
+                        type="datetime-local" 
+                        {...field} 
+                        disabled={isReadOnly}
+                        min={watchedStartTime}
+                        data-testid="input-end-time" 
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>

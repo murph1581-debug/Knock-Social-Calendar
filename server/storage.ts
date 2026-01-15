@@ -233,8 +233,30 @@ export class DatabaseStorage implements IStorage {
       });
     }
 
-    const host = await this.getUser(userId);
+    // If viewing own calendar, also include events the user is attending (going or maybe)
+    if (userId === viewerId) {
+      const userAttendances = await db.select({ entryId: eventAttendees.entryId })
+        .from(eventAttendees)
+        .where(and(
+          eq(eventAttendees.userId, viewerId),
+          or(eq(eventAttendees.status, 'going'), eq(eventAttendees.status, 'maybe'))
+        ));
+      
+      const attendedEntryIds = userAttendances.map(a => a.entryId);
+      const ownEntryIds = entries.map(e => e.id);
+      const newEntryIds = attendedEntryIds.filter(id => !ownEntryIds.includes(id));
+      
+      if (newEntryIds.length > 0) {
+        const attendedEntries = await db.select()
+          .from(calendarEntries)
+          .where(inArray(calendarEntries.id, newEntryIds));
+        entries = [...entries, ...attendedEntries];
+      }
+    }
+
+    // Process all entries
     return Promise.all(entries.map(async (entry) => {
+      const host = await this.getUser(entry.userId);
       const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
       const attendeesWithUsers = await Promise.all(attendees.map(async (att) => {
         const user = await this.getUser(att.userId);
@@ -242,7 +264,7 @@ export class DatabaseStorage implements IStorage {
       }));
       
       // Check if viewer is host, attendee, or invited
-      const isHost = userId === viewerId;
+      const isHost = entry.userId === viewerId;
       const viewerAttendance = attendees.find(a => a.userId === viewerId);
       const isAttendee = !!viewerAttendance;
       
