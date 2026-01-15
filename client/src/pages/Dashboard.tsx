@@ -18,7 +18,7 @@ import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, M
 import { addWeeks, subWeeks, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
-import { Sheet, SheetContent, SheetTrigger, SheetClose } from "@/components/ui/sheet";
+import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -285,6 +285,8 @@ export default function Dashboard() {
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 p-0">
+                <SheetTitle className="sr-only">Menu</SheetTitle>
+                <SheetDescription className="sr-only">Navigation menu and friend list</SheetDescription>
                 <FriendList 
                   onSelectFriend={handleSelectFriend}
                   selectedFriendId={selectedFriend?.id}
