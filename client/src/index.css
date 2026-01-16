@@ -95,6 +95,14 @@
   .text-balance {
     text-wrap: balance;
   }
+  
+  .invisible-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .invisible-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Custom Scrollbar */

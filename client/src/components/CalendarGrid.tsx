@@ -335,8 +335,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
     >
-      {/* Header: Days of Week */}
-      <div className={cn("grid border-b backdrop-blur", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)] pr-[15px]")}>
+      {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
+      <div className={cn("grid border-b backdrop-blur overflow-y-scroll invisible-scrollbar", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
         <div className={cn("p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor())}>
           {isMobile ? (
             <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen} modal>
