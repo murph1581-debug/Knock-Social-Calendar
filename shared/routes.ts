@@ -306,6 +306,7 @@ export const api = {
       responses: {
         200: z.object({
           hangoutRequests: z.array(z.any()),
+          acceptedHangouts: z.array(z.any()),
           specificEvents: z.array(z.any()),
           eventChanges: z.array(z.any()),
           availabilityKnocks: z.array(z.any()),
@@ -332,6 +333,13 @@ export const api = {
     markAvailabilityKnockRead: {
       method: 'POST' as const,
       path: '/api/notifications/availability-knock/:id/read',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
+    markHangoutNotified: {
+      method: 'POST' as const,
+      path: '/api/notifications/hangout/:id/notified',
       responses: {
         200: z.object({ success: z.boolean() }),
       },

@@ -453,8 +453,11 @@ export async function registerRoutes(
     // @ts-ignore
     const userId = req.user.claims.sub;
     
-    // Get hangout requests
+    // Get hangout requests (pending requests for the user's available slots)
     const hangoutRequests = await storage.getHangoutRequests(userId);
+    
+    // Get accepted hangout requests (user's requests that were accepted)
+    const acceptedHangouts = await storage.getAcceptedHangoutRequests(userId);
     
     // Get events specifically shared with user (not all_friends)
     const specificEvents = await storage.getSpecificEventNotifications(userId);
@@ -465,7 +468,7 @@ export async function registerRoutes(
     // Get availability knock requests
     const availabilityKnocks = await storage.getAvailabilityKnocks(userId);
     
-    res.json({ hangoutRequests, specificEvents, eventChanges, availabilityKnocks });
+    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks });
   });
 
   // Mark event change notification as read
@@ -488,6 +491,13 @@ export async function registerRoutes(
   app.post(api.notifications.markAvailabilityKnockRead.path, isAuthenticated, async (req, res) => {
     const { id } = req.params;
     await storage.markAvailabilityKnockRead(Number(id));
+    res.json({ success: true });
+  });
+
+  // Mark hangout request as notified (requester saw the acceptance)
+  app.post(api.notifications.markHangoutNotified.path, isAuthenticated, async (req, res) => {
+    const { id } = req.params;
+    await storage.markHangoutRequestNotified(Number(id));
     res.json({ success: true });
   });
 

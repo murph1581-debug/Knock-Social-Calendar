@@ -80,6 +80,7 @@ export const hangoutRequests = pgTable("hangout_requests", {
   proposedEndTime: timestamp("proposed_end_time").notNull(),
   status: text("status", { enum: ["pending", "accepted", "declined"] }).notNull().default("pending"),
   resultingEventId: integer("resulting_event_id").references(() => calendarEntries.id),
+  requesterNotified: boolean("requester_notified").default(false), // Track if requester was notified of acceptance
   createdAt: timestamp("created_at").defaultNow(),
 });
 

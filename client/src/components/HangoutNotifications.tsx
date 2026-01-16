@@ -75,18 +75,19 @@ export function HangoutNotifications() {
         setAcceptDialogOpen(false);
         setSelectedRequest(null);
       },
+      onError: (error: Error) => {
+        toast({
+          title: "Error",
+          description: error.message || "Failed to accept hangout request",
+          variant: "destructive",
+        });
+      },
     });
   };
 
   const handleDecline = (id: number) => {
-    respondToRequest({ id, status: "declined" }, {
-      onSuccess: () => {
-        toast({
-          title: "Request declined",
-          description: "The request has been declined",
-        });
-      },
-    });
+    // Silently decline - no notification to the requester and no toast for the decliner
+    respondToRequest({ id, status: "declined" });
   };
 
   return (

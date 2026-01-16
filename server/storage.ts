@@ -46,6 +46,8 @@ export interface IStorage {
   
   // Hangout Requests
   getHangoutRequests(userId: string): Promise<HangoutRequestResponse[]>;
+  getAcceptedHangoutRequests(userId: string): Promise<HangoutRequestResponse[]>;
+  markHangoutRequestNotified(id: number): Promise<void>;
   createHangoutRequest(data: InsertHangoutRequest): Promise<HangoutRequestResponse>;
   updateHangoutRequestStatus(id: number, status: "accepted" | "declined", resultingEventId?: number): Promise<HangoutRequest | undefined>;
   getHangoutRequest(id: number): Promise<HangoutRequestResponse | undefined>;
@@ -481,6 +483,31 @@ export class DatabaseStorage implements IStorage {
     const requester = await this.getUser(request.requesterId);
     const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, request.availableSlotId)).limit(1);
     return { ...request, requester: requester!, availableSlot: slot[0] };
+  }
+
+  async getAcceptedHangoutRequests(userId: string): Promise<HangoutRequestResponse[]> {
+    // Get accepted hangout requests that this user made (they are the requester)
+    // and they haven't been notified yet
+    const requests = await db.select()
+      .from(hangoutRequests)
+      .where(and(
+        eq(hangoutRequests.requesterId, userId),
+        eq(hangoutRequests.status, "accepted"),
+        eq(hangoutRequests.requesterNotified, false)
+      ))
+      .orderBy(desc(hangoutRequests.createdAt));
+
+    return Promise.all(requests.map(async (req) => {
+      const requester = await this.getUser(req.requesterId);
+      const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, req.availableSlotId)).limit(1);
+      return { ...req, requester: requester!, availableSlot: slot[0] };
+    }));
+  }
+
+  async markHangoutRequestNotified(id: number): Promise<void> {
+    await db.update(hangoutRequests)
+      .set({ requesterNotified: true })
+      .where(eq(hangoutRequests.id, id));
   }
 
   // --- Notifications ---

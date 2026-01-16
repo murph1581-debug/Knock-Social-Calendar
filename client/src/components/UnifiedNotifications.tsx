@@ -18,7 +18,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, specificEvents, eventChanges, availabilityKnocks, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead } = useNotifications();
+  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -65,7 +65,7 @@ export function UnifiedNotifications() {
     return userAttendee?.status !== "invited";
   });
 
-  const totalNotifications = hangoutRequests.length + rsvpEvents.length + eventChanges.length + availabilityKnocks.length;
+  const totalNotifications = hangoutRequests.length + acceptedHangouts.length + rsvpEvents.length + eventChanges.length + availabilityKnocks.length;
 
   useEffect(() => {
     if (totalNotifications > previousCount && previousCount > 0) {
@@ -121,18 +121,23 @@ export function UnifiedNotifications() {
         setAcceptDialogOpen(false);
         setSelectedRequest(null);
       },
+      onError: (error: Error) => {
+        toast({
+          title: "Error",
+          description: error.message || "Failed to accept hangout request",
+          variant: "destructive",
+        });
+      },
     });
   };
 
   const handleDecline = (id: number) => {
-    respondToRequest({ id, status: "declined" }, {
-      onSuccess: () => {
-        toast({
-          title: "Request declined",
-          description: "The request has been declined",
-        });
-      },
-    });
+    // Silently decline - no notification to the requester and no toast for the decliner
+    respondToRequest({ id, status: "declined" });
+  };
+
+  const handleDismissAcceptedHangout = (id: number) => {
+    markHangoutNotified(id);
   };
 
   return (
@@ -162,7 +167,7 @@ export function UnifiedNotifications() {
               <h3 className="font-semibold mb-2">Notifications</h3>
               <TabsList className="w-full">
                 <TabsTrigger value="hangouts" className="flex-1" data-testid="tab-hangouts">
-                  Hangouts {hangoutRequests.length > 0 && `(${hangoutRequests.length})`}
+                  Hangouts {(hangoutRequests.length + acceptedHangouts.length) > 0 && `(${hangoutRequests.length + acceptedHangouts.length})`}
                 </TabsTrigger>
                 <TabsTrigger value="invites" className="flex-1" data-testid="tab-invites">
                   Invites {rsvpEvents.length > 0 && `(${rsvpEvents.length})`}
@@ -175,13 +180,54 @@ export function UnifiedNotifications() {
             
             <TabsContent value="hangouts" className="m-0">
               <ScrollArea className="max-h-80">
-                {hangoutRequests.length === 0 ? (
+                {hangoutRequests.length === 0 && acceptedHangouts.length === 0 ? (
                   <div className="p-6 text-center text-muted-foreground">
                     <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
                     <p className="text-sm">No hangout requests</p>
                   </div>
                 ) : (
                   <div className="divide-y">
+                    {/* Accepted hangouts - show notification that friend accepted */}
+                    {acceptedHangouts.map((request) => {
+                      const proposedStart = parseISO(request.proposedStartTime as unknown as string);
+                      
+                      return (
+                        <div key={`accepted-${request.id}`} className="p-3 bg-green-50 dark:bg-green-900/20" data-testid={`hangout-accepted-${request.id}`}>
+                          <div className="flex items-start gap-3">
+                            <div className="h-10 w-10 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
+                              <Check className="w-5 h-5 text-green-600 dark:text-green-400" />
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm text-green-700 dark:text-green-400">
+                                Hangout accepted!
+                              </p>
+                              <p className="text-sm font-semibold text-primary truncate">
+                                {request.title}
+                              </p>
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                                <Clock className="w-3 h-3" />
+                                {format(proposedStart, "EEE, MMM d")} at {format(proposedStart, "h:mm a")}
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <div className="flex gap-2 mt-3">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="flex-1"
+                              onClick={() => handleDismissAcceptedHangout(request.id)}
+                              data-testid={`button-dismiss-${request.id}`}
+                            >
+                              <Check className="w-4 h-4 mr-1" />
+                              Got it!
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    
+                    {/* Incoming hangout requests */}
                     {hangoutRequests.map((request) => {
                       const proposedStart = parseISO(request.proposedStartTime as unknown as string);
                       

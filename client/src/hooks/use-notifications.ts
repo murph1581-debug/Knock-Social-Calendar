@@ -5,6 +5,7 @@ import { api, buildUrl } from "@shared/routes";
 
 export type NotificationsData = {
   hangoutRequests: HangoutRequestResponse[];
+  acceptedHangouts: HangoutRequestResponse[];
   specificEvents: CalendarEntryResponse[];
   eventChanges: EventChangeNotificationResponse[];
   availabilityKnocks: AvailabilityKnockResponse[];
@@ -39,6 +40,18 @@ export function useNotifications() {
     },
   });
 
+  const markHangoutNotifiedMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "POST",
+        buildUrl(api.notifications.markHangoutNotified.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
   const createAvailabilityKnockMutation = useMutation({
     mutationFn: async (receiverId: string) => {
       const res = await apiRequest("POST", api.availabilityKnocks.create.path, { receiverId });
@@ -51,6 +64,7 @@ export function useNotifications() {
 
   return {
     hangoutRequests: data?.hangoutRequests || [],
+    acceptedHangouts: data?.acceptedHangouts || [],
     specificEvents: data?.specificEvents || [],
     eventChanges: data?.eventChanges || [],
     availabilityKnocks: data?.availabilityKnocks || [],
@@ -58,6 +72,7 @@ export function useNotifications() {
     refetch,
     markEventChangeRead: markEventChangeReadMutation.mutate,
     markAvailabilityKnockRead: markAvailabilityKnockReadMutation.mutate,
+    markHangoutNotified: markHangoutNotifiedMutation.mutate,
     createAvailabilityKnock: createAvailabilityKnockMutation.mutate,
     isCreatingKnock: createAvailabilityKnockMutation.isPending,
   };
