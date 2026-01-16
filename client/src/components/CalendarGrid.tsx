@@ -371,7 +371,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       <div className="flex-1 overflow-y-auto relative custom-scrollbar overflow-x-hidden" ref={scrollContainerRef}>
         <div className={cn("grid relative", isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr] min-h-[1200px]" : "grid-cols-[3rem_repeat(7,1fr)] min-h-[1200px]")}>
           {/* Time Labels Column */}
-          <div className={cn("border-r sticky left-0 z-50 w-10 md:w-12", getTimeColumnBgColor())}>
+          <div className={cn("border-r sticky left-0 z-50", getTimeColumnBgColor())}>
             {hours.map((hour) => (
               <div key={hour} className="h-12 md:h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pl-1 pr-1 md:pl-1 md:pr-2 text-right relative">
                 <span className="-top-2 relative">{format(setHours(new Date(), hour), "ha")}</span>
