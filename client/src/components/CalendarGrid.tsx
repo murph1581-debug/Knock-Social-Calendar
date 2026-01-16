@@ -1,6 +1,6 @@
-import { useMemo, useState, useRef, useEffect } from "react";
+import { useMemo, useState, useRef, useEffect, useCallback } from "react";
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, endOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, useMotionValue, animate } from "framer-motion";
 import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { CalendarEntryResponse, User } from "@shared/schema";
@@ -41,14 +41,22 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
   // Initialize with currentDate centered (currentDate is today on app load)
   const [mobileStartIndex, setMobileStartIndex] = useState(() => getMobileStartIndexForDate(currentDate));
-  const [touchStart, setTouchStart] = useState<number | null>(null);
-  const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const calendarContainerRef = useRef<HTMLDivElement>(null);
   const [isJumpingToToday, setIsJumpingToToday] = useState(false);
   const isInitialMount = useRef(true);
   const [hoveredEventId, setHoveredEventId] = useState<number | null>(null);
 
   const [isMobile, setIsMobile] = useState(false);
+  
+  // Smooth drag scrolling state
+  const dragOffset = useMotionValue(0);
+  const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
+  const touchHistoryRef = useRef<{ x: number; time: number }[]>([]);
+  const axisLockRef = useRef<'horizontal' | 'vertical' | null>(null);
+  const isDraggingRef = useRef(false);
+  const [isDragging, setIsDragging] = useState(false);
+  const dayWidthRef = useRef(0);
   
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -56,6 +64,23 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
+  
+  // Calculate day column width for drag calculations (recompute on resize)
+  useEffect(() => {
+    const updateDayWidth = () => {
+      if (isMobile && calendarContainerRef.current) {
+        const containerWidth = calendarContainerRef.current.offsetWidth;
+        const timeColumnWidth = 40; // 2.5rem = 40px
+        dayWidthRef.current = (containerWidth - timeColumnWidth) / 3;
+      }
+    };
+    
+    updateDayWidth();
+    
+    // Listen for resize events to update width on orientation change
+    window.addEventListener('resize', updateDayWidth);
+    return () => window.removeEventListener('resize', updateDayWidth);
+  }, [isMobile]);
 
   // For mobile, always show exactly 3 days - extend into next/prev week if needed
   const getVisibleDays = () => {
@@ -69,49 +94,135 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   
   const visibleDays = getVisibleDays();
 
-  const minSwipeDistance = 50;
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
+  
+  // Reset touch state helper
+  const resetTouchState = useCallback(() => {
+    touchStartRef.current = null;
+    touchHistoryRef.current = [];
+    axisLockRef.current = null;
+    isDraggingRef.current = false;
+    setIsDragging(false);
+    animate(dragOffset, 0, { type: "spring", stiffness: 400, damping: 35 });
+  }, [dragOffset]);
 
-  const onTouchStart = (e: React.TouchEvent) => {
-    setTouchEnd(null);
-    setTouchStart(e.targetTouches[0].clientX);
-  };
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      touchStartRef.current = null;
+      touchHistoryRef.current = [];
+      axisLockRef.current = null;
+      isDraggingRef.current = false;
+    };
+  }, []);
 
-  const onTouchMove = (e: React.TouchEvent) => {
-    setTouchEnd(e.targetTouches[0].clientX);
-  };
-
-  const onTouchEnd = () => {
-    if (!touchStart || !touchEnd) return;
-    const distance = touchStart - touchEnd;
-    const isLeftSwipe = distance > minSwipeDistance;
-    const isRightSwipe = distance < -minSwipeDistance;
+  // Smooth drag touch handlers
+  const onTouchStart = useCallback((e: React.TouchEvent) => {
+    if (!isMobile) return;
     
-    if (isLeftSwipe) {
-      setSwipeDirection('left');
-      // Move forward 3 days
-      const newIndex = mobileStartIndex + 3;
-      if (newIndex >= 7) {
-        // Move to next week
-        onDateChange?.(addDays(currentDate, 7));
-        setMobileStartIndex(newIndex - 7);
+    const touch = e.touches[0];
+    touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+    touchHistoryRef.current = [{ x: touch.clientX, time: Date.now() }];
+    axisLockRef.current = null;
+    isDraggingRef.current = false;
+    setIsDragging(false);
+    dragOffset.set(0);
+  }, [isMobile, dragOffset]);
+
+  const onTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!isMobile || !touchStartRef.current) return;
+    
+    const touch = e.touches[0];
+    const deltaX = touch.clientX - touchStartRef.current.x;
+    const deltaY = touch.clientY - touchStartRef.current.y;
+    
+    // Determine axis lock if not already set (after 10px of movement)
+    if (!axisLockRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
+      if (Math.abs(deltaX) > Math.abs(deltaY)) {
+        axisLockRef.current = 'horizontal';
+        isDraggingRef.current = true;
+        setIsDragging(true);
       } else {
-        setMobileStartIndex(newIndex);
+        axisLockRef.current = 'vertical';
       }
     }
-    if (isRightSwipe) {
-      setSwipeDirection('right');
-      // Move backward 3 days
-      const newIndex = mobileStartIndex - 3;
-      if (newIndex < 0) {
-        // Move to previous week
-        onDateChange?.(subDays(currentDate, 7));
-        setMobileStartIndex(7 + newIndex);
-      } else {
-        setMobileStartIndex(newIndex);
+    
+    // If locked to horizontal, move the calendar and prevent vertical scroll
+    if (axisLockRef.current === 'horizontal') {
+      e.preventDefault();
+      dragOffset.set(deltaX);
+      
+      // Track touch history for velocity calculation (keep last 3 points for better accuracy)
+      touchHistoryRef.current.push({ x: touch.clientX, time: Date.now() });
+      if (touchHistoryRef.current.length > 3) {
+        touchHistoryRef.current.shift();
       }
     }
-  };
+    // If locked to vertical, allow native scrolling (don't prevent default)
+  }, [isMobile, dragOffset]);
+
+  const onTouchEnd = useCallback(() => {
+    if (!isMobile || !touchStartRef.current) return;
+    
+    const offset = dragOffset.get();
+    const dayWidth = dayWidthRef.current || 100;
+    
+    // Calculate velocity from recent touch history (last 2-3 points)
+    let velocity = 0;
+    const history = touchHistoryRef.current;
+    if (history.length >= 2) {
+      const last = history[history.length - 1];
+      const prev = history[Math.max(0, history.length - 3)];
+      const timeDelta = (last.time - prev.time) / 1000; // seconds
+      if (timeDelta > 0) {
+        velocity = (last.x - prev.x) / timeDelta; // px/second
+      }
+    }
+    
+    // Determine how many days to move based on offset and velocity
+    let daysToMove = 0;
+    
+    if (axisLockRef.current === 'horizontal') {
+      // Deadzone: require at least 25% of a day width to register any movement
+      const deadzone = dayWidth * 0.25;
+      
+      // Velocity threshold for quick swipe (px/second)
+      const quickSwipeVelocity = 800;
+      
+      if (Math.abs(velocity) > quickSwipeVelocity) {
+        // Quick swipe: move 3 days
+        daysToMove = velocity > 0 ? -3 : 3;
+      } else if (Math.abs(offset) > deadzone) {
+        // Slow drag: calculate based on distance with threshold at 50% of day width
+        const daysMoved = Math.round(-offset / dayWidth);
+        daysToMove = Math.max(-3, Math.min(3, daysMoved));
+      }
+      
+      // Apply the navigation
+      if (daysToMove !== 0) {
+        setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
+        
+        const newIndex = mobileStartIndex + daysToMove;
+        if (newIndex >= 7) {
+          onDateChange?.(addDays(currentDate, 7));
+          setMobileStartIndex(newIndex - 7);
+        } else if (newIndex < 0) {
+          onDateChange?.(subDays(currentDate, 7));
+          setMobileStartIndex(7 + newIndex);
+        } else {
+          setMobileStartIndex(newIndex);
+        }
+      }
+    }
+    
+    // Reset state
+    resetTouchState();
+  }, [isMobile, dragOffset, mobileStartIndex, currentDate, onDateChange, resetTouchState]);
+
+  // Handle touch cancel (browser UI, notifications, etc.)
+  const onTouchCancel = useCallback(() => {
+    resetTouchState();
+  }, [resetTouchState]);
 
   // Reset swipe direction after animation
   useEffect(() => {
@@ -346,15 +457,17 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
   return (
     <div 
+      ref={calendarContainerRef}
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
-      style={isMobile ? { touchAction: 'pan-x' } : undefined}
-      onTouchStartCapture={onTouchStart}
-      onTouchMoveCapture={onTouchMove}
-      onTouchEndCapture={onTouchEnd}
+      style={isMobile ? { touchAction: 'pan-y pinch-zoom' } : undefined}
+      onTouchStart={onTouchStart}
+      onTouchMove={onTouchMove}
+      onTouchEnd={onTouchEnd}
+      onTouchCancel={onTouchCancel}
     >
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
-      <div className={cn("grid border-b backdrop-blur overflow-y-auto", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")} style={!isMobile ? { scrollbarGutter: 'stable', maxHeight: 'fit-content' } : undefined}>
-        <div className={cn("p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor())}>
+      <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
+        <div className={cn("shrink-0 p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor(), isMobile ? "w-10" : "w-12")}>
           <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen} modal>
             <PopoverTrigger asChild>
               <button 
@@ -379,36 +492,42 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             </PopoverContent>
           </Popover>
         </div>
-        {visibleDays.map((day) => (
-          <div 
-            key={day.toString()} 
-            className={cn(
-              "p-2 md:p-3 text-center border-r last:border-r-0 transition-colors",
-              isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
-            )}
-          >
-            <div className={cn(
-              "text-xs md:text-sm font-medium uppercase mb-1", 
-              isToday(day) ? (isFriendCalendar ? "text-purple-600" : "text-primary") : "text-muted-foreground"
-            )}>
-              {format(day, "EEE")}
+        <motion.div 
+          className={cn("flex flex-1", isMobile ? "" : "grid grid-cols-7")}
+          style={isMobile ? { x: dragOffset } : undefined}
+        >
+          {visibleDays.map((day) => (
+            <div 
+              key={day.toString()} 
+              className={cn(
+                "p-2 md:p-3 text-center border-r last:border-r-0 transition-colors",
+                isMobile ? "flex-1" : "",
+                isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
+              )}
+            >
+              <div className={cn(
+                "text-xs md:text-sm font-medium uppercase mb-1", 
+                isToday(day) ? (isFriendCalendar ? "text-purple-600" : "text-primary") : "text-muted-foreground"
+              )}>
+                {format(day, "EEE")}
+              </div>
+              <div className={cn(
+                "text-base md:text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full",
+                isToday(day) ? `${getTodayHighlightColor()} text-white shadow-md` : "text-foreground"
+              )}>
+                {format(day, "d")}
+              </div>
             </div>
-            <div className={cn(
-              "text-base md:text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full",
-              isToday(day) ? `${getTodayHighlightColor()} text-white shadow-md` : "text-foreground"
-            )}>
-              {format(day, "d")}
-            </div>
-          </div>
-        ))}
+          ))}
+        </motion.div>
       </div>
 
       
       {/* Grid: Time Slots */}
       <div className="flex-1 overflow-y-auto relative custom-scrollbar overflow-x-hidden" style={{ scrollbarGutter: 'stable' }} ref={scrollContainerRef}>
-        <div className={cn("grid relative", isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr] min-h-[1200px]" : "grid-cols-[3rem_repeat(7,1fr)] min-h-[1200px]")}>
+        <div className={cn("flex relative min-h-[1200px]")}>
           {/* Time Labels Column */}
-          <div className={cn("border-r sticky left-0 z-50", getTimeColumnBgColor())}>
+          <div className={cn("border-r sticky left-0 z-50 shrink-0", getTimeColumnBgColor(), isMobile ? "w-10" : "w-12")}>
             {hours.map((hour) => (
               <div key={hour} className="h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pl-1 pr-1 md:pl-1 md:pr-2 text-right relative">
                 <span className="-top-2 relative">{format(setHours(new Date(), hour), "ha")}</span>
@@ -416,16 +535,15 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             ))}
           </div>
 
-          {/* Days Columns with slide animation */}
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={`days-${visibleDays[0]?.toString()}`}
-              className={cn("contents")}
-              initial={{ x: swipeDirection === 'left' ? 300 : swipeDirection === 'right' ? -300 : 0, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              exit={{ x: swipeDirection === 'left' ? -300 : swipeDirection === 'right' ? 300 : 0, opacity: 0 }}
-              transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            >
+          {/* Days Columns with smooth drag */}
+          <motion.div
+            key={`days-${visibleDays[0]?.toString()}`}
+            className={cn("flex flex-1", !isMobile && "grid grid-cols-7")}
+            style={isMobile ? { x: dragOffset } : undefined}
+            initial={swipeDirection ? { opacity: 0.5 } : false}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.15 }}
+          >
               {visibleDays.map((day) => {
                 // For entries, check if the event overlaps with this day (handles multi-day events)
                 const dayStart = startOfDay(day);
@@ -439,7 +557,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 const overlapPositions = calculateOverlapPositions(dayEntries, day);
 
                 return (
-                  <div key={day.toString()} className="relative border-r last:border-r-0 group">
+                  <div key={day.toString()} className={cn("relative border-r last:border-r-0 group", isMobile && "flex-1")}>
                 {/* Background grid lines */}
                 {hours.map((hour) => (
                   <div 
@@ -510,7 +628,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 );
               })}
             </motion.div>
-          </AnimatePresence>
         </div>
       </div>
     </div>
