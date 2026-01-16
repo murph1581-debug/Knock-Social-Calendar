@@ -143,14 +143,28 @@ export default function Dashboard() {
     if (pendingEventId && entries.length > 0) {
       const foundEvent = entries.find((e: CalendarEntryResponse) => e.id === pendingEventId);
       if (foundEvent) {
-        setSelectedEvent(foundEvent);
-        setSelectedSlot(undefined);
-        setIsDialogOpen(true);
+        // Check if this is an available slot from a friend's calendar (not past)
+        // Use same ownership logic as isOwner: viewing friend's calendar means not owner
+        const isViewingFriendCalendar = selectedFriend && selectedFriend.id !== user?.id;
+        const endTime = parseISO(foundEvent.endTime as unknown as string);
+        const isPast = endTime < new Date();
+        const isFriendAvailableSlot = isViewingFriendCalendar && foundEvent.type === 'available' && !isPast;
+        
+        if (isFriendAvailableSlot) {
+          // Open the HangoutRequestDialog for friend's available slots
+          setSelectedAvailableSlot(foundEvent);
+          setIsHangoutDialogOpen(true);
+        } else {
+          // Open the regular EventDialog for other events
+          setSelectedEvent(foundEvent);
+          setSelectedSlot(undefined);
+          setIsDialogOpen(true);
+        }
         setPendingEventId(null);
         setPendingEventUserId(null);
       }
     }
-  }, [pendingEventId, entries]);
+  }, [pendingEventId, entries, user?.id, selectedFriend]);
 
   // Fallback timeout to clear pending event ID if not found after data loads
   useEffect(() => {

@@ -24,7 +24,7 @@ const eventFormSchema = z.object({
   description: z.string().optional(),
   location: z.string().optional(),
   type: z.enum(["available", "unavailable", "event"]),
-  openToJoin: z.boolean().default(false),
+  openToJoin: z.boolean().default(true),
   startTime: z.string(),
   endTime: z.string(),
   visibility: z.enum(["all_friends", "specific_group", "specific_friends"]).default("all_friends"),
@@ -87,7 +87,7 @@ export function EventDialog({
     resolver: zodResolver(eventFormSchema),
     defaultValues: {
       type: "event",
-      openToJoin: false,
+      openToJoin: true, // Default to true since default visibility is all_friends
       title: "",
       description: "",
       location: "",
@@ -142,7 +142,7 @@ export function EventDialog({
           description: "",
           location: "",
           type: "event",
-          openToJoin: false,
+          openToJoin: true, // Default to true for events visible to all friends
           startTime: format(start, "yyyy-MM-dd'T'HH:mm"),
           endTime: format(end, "yyyy-MM-dd'T'HH:mm"),
           visibility: "all_friends",
@@ -272,7 +272,8 @@ export function EventDialog({
                     } else {
                       form.setValue("type", "event");
                       form.setValue("title", "");
-                      form.setValue("openToJoin", false);
+                      // Keep openToJoin true for events (default is all_friends)
+                      form.setValue("openToJoin", true);
                     }
                   }}
                   data-testid="checkbox-available-time-slot"
@@ -418,7 +419,17 @@ export function EventDialog({
                     name="visibility"
                     render={({ field }) => (
                       <FormItem>
-                        <Select onValueChange={field.onChange} value={field.value} disabled={isReadOnly}>
+                        <Select 
+                          onValueChange={(value) => {
+                            field.onChange(value);
+                            // Auto-enable openToJoin for events visible to all friends
+                            if (value === "all_friends" && watchedType !== "available") {
+                              form.setValue("openToJoin", true);
+                            }
+                          }} 
+                          value={field.value} 
+                          disabled={isReadOnly}
+                        >
                           <FormControl>
                             <SelectTrigger data-testid="select-visibility">
                               <SelectValue placeholder="Select visibility" />
