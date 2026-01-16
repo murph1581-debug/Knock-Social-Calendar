@@ -28,6 +28,9 @@ Knock is a social calendar application that enables users to coordinate schedule
 - Weekly grid view showing all 24 hours
 - Mobile shows 3 days with swipe navigation (3 days per swipe)
 - Profile pictures and avatars with image cropping support
+- Multi-day events display across all days they span (e.g., a 2-day event shows on both days with appropriate time portions)
+- Overlapping events display side-by-side with proper column positioning
+- Desktop scrollbar alignment compensated with padding to keep header aligned with body
 
 ### Username System
 - **Username Creation**: New users are prompted to create a username via ProfileSetupDialog on first login (non-dismissible until username is set)

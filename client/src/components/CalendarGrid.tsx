@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect } from "react";
-import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
+import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, endOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -122,17 +122,30 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   const weekEntries = useMemo(() => {
     return entries.filter(entry => {
       const start = parseISO(entry.startTime as unknown as string);
-      return isWithinInterval(start, { start: weekStart, end: weekEnd });
+      const end = parseISO(entry.endTime as unknown as string);
+      // Include events that overlap with the week (start before week ends AND end after week starts)
+      return start <= weekEnd && end >= weekStart;
     });
   }, [entries, weekStart, weekEnd]);
 
-  const getEventStyle = (entry: CalendarEntryResponse) => {
-    const start = parseISO(entry.startTime as unknown as string);
-    const end = parseISO(entry.endTime as unknown as string);
+  // Get event style for a specific day (handles multi-day events)
+  const getEventStyleForDay = (entry: CalendarEntryResponse, day: Date) => {
+    const eventStart = parseISO(entry.startTime as unknown as string);
+    const eventEnd = parseISO(entry.endTime as unknown as string);
+    const dayStart = startOfDay(day);
+    const dayEnd = endOfDay(day);
     
-    const startHour = getHours(start) + (start.getMinutes() / 60);
-    const endHour = getHours(end) + (end.getMinutes() / 60);
-    const duration = endHour - startHour;
+    // Calculate the portion of the event that falls on this day
+    const displayStart = eventStart < dayStart ? dayStart : eventStart;
+    
+    // If event ends on or after this day's end, cap at 24:00
+    const extendsToEndOfDay = eventEnd >= dayEnd;
+    
+    const startHour = getHours(displayStart) + (displayStart.getMinutes() / 60);
+    const endHour = extendsToEndOfDay 
+      ? 24 // Cap at midnight if event extends past this day
+      : getHours(eventEnd) + (eventEnd.getMinutes() / 60);
+    const duration = Math.max(endHour - startHour, 0.5); // Minimum 30 min display
     
     const topOffset = startHour - START_HOUR;
     
@@ -142,18 +155,28 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
   };
 
-  // Calculate overlap positions for events on a given day
-  const calculateOverlapPositions = (dayEntries: CalendarEntryResponse[]) => {
+  // Calculate overlap positions for events on a given day (handles multi-day events)
+  const calculateOverlapPositions = (dayEntries: CalendarEntryResponse[], day?: Date) => {
     if (dayEntries.length === 0) return new Map<number, { column: number; totalColumns: number }>();
 
-    // Parse times and sort by start time
+    // Parse times and sort by start time, adjusting for multi-day events
+    const dayStart = day ? startOfDay(day) : new Date(0);
+    const dayEnd = day ? endOfDay(day) : new Date(8640000000000000);
+    
     const eventsWithTimes = dayEntries.map(entry => {
-      const start = parseISO(entry.startTime as unknown as string);
-      const end = parseISO(entry.endTime as unknown as string);
+      const eventStart = parseISO(entry.startTime as unknown as string);
+      const eventEnd = parseISO(entry.endTime as unknown as string);
+      
+      // Calculate the portion of the event that falls on this day
+      const displayStart = eventStart < dayStart ? dayStart : eventStart;
+      
+      // If event ends on or after this day's end, cap at 24:00 (1440 minutes)
+      const extendsToEndOfDay = eventEnd >= dayEnd;
+      
       return {
         id: entry.id,
-        startMinutes: getHours(start) * 60 + start.getMinutes(),
-        endMinutes: getHours(end) * 60 + end.getMinutes(),
+        startMinutes: getHours(displayStart) * 60 + displayStart.getMinutes(),
+        endMinutes: extendsToEndOfDay ? 24 * 60 : getHours(eventEnd) * 60 + eventEnd.getMinutes(),
       };
     }).sort((a, b) => a.startMinutes - b.startMinutes);
 
@@ -197,9 +220,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
   const getEventPositionStyle = (
     entry: CalendarEntryResponse, 
-    positions: Map<number, { column: number; totalColumns: number }>
+    positions: Map<number, { column: number; totalColumns: number }>,
+    day: Date
   ) => {
-    const baseStyle = getEventStyle(entry);
+    const baseStyle = getEventStyleForDay(entry, day);
     const position = positions.get(entry.id);
     
     if (!position || position.totalColumns <= 1) {
@@ -390,9 +414,16 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               transition={{ type: "spring", stiffness: 300, damping: 30 }}
             >
               {visibleDays.map((day) => {
-                // For entries, we need to check if they fall on this specific day
-                const dayEntries = entries.filter(e => isSameDay(parseISO(e.startTime as unknown as string), day));
-                const overlapPositions = calculateOverlapPositions(dayEntries);
+                // For entries, check if the event overlaps with this day (handles multi-day events)
+                const dayStart = startOfDay(day);
+                const dayEnd = endOfDay(day);
+                const dayEntries = entries.filter(e => {
+                  const eventStart = parseISO(e.startTime as unknown as string);
+                  const eventEnd = parseISO(e.endTime as unknown as string);
+                  // Event overlaps with day if it starts before day ends AND ends after day starts
+                  return eventStart <= dayEnd && eventEnd >= dayStart;
+                });
+                const overlapPositions = calculateOverlapPositions(dayEntries, day);
 
                 return (
                   <div key={day.toString()} className="relative border-r last:border-r-0 group">
@@ -413,7 +444,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
                 {/* Render Entries */}
                 {dayEntries.map((entry) => {
-                  const positionStyle = getEventPositionStyle(entry, overlapPositions);
+                  const positionStyle = getEventPositionStyle(entry, overlapPositions, day);
                   const hasOverlap = (overlapPositions.get(entry.id)?.totalColumns ?? 0) > 1;
                   
                   return (
