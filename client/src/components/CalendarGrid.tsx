@@ -449,8 +449,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   
                   return (
                   <motion.div
-                    layoutId={`entry-${entry.id}`}
-                    key={entry.id}
+                    layoutId={`entry-${entry.id}-${format(day, 'yyyy-MM-dd')}`}
+                    key={`${entry.id}-${format(day, 'yyyy-MM-dd')}`}
                     className={cn(
                       "absolute rounded-md border p-1 md:p-2 text-[10px] md:text-xs shadow-sm overflow-hidden z-10 transition-all",
                       !hasOverlap && "inset-x-0.5 md:inset-x-1",
