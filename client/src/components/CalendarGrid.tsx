@@ -373,7 +373,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           {/* Time Labels Column */}
           <div className={cn("border-r sticky left-0 z-50", getTimeColumnBgColor())}>
             {hours.map((hour) => (
-              <div key={hour} className="h-12 md:h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pl-1 pr-1 md:pl-1 md:pr-2 text-right relative">
+              <div key={hour} className="h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pl-1 pr-1 md:pl-1 md:pr-2 text-right relative">
                 <span className="-top-2 relative">{format(setHours(new Date(), hour), "ha")}</span>
               </div>
             ))}
@@ -400,7 +400,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 {hours.map((hour) => (
                   <div 
                     key={`${day}-${hour}`}
-                    className="h-12 md:h-[50px] border-b transition-colors cursor-pointer hover-elevate"
+                    className="h-[50px] border-b transition-colors cursor-pointer hover-elevate"
                     data-testid={`slot-${format(day, 'yyyy-MM-dd')}-${hour}`}
                     onClick={() => {
                       if (isOwner) {
@@ -414,7 +414,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 {/* Render Entries */}
                 {dayEntries.map((entry) => {
                   const positionStyle = getEventPositionStyle(entry, overlapPositions);
-                  const hasOverlap = overlapPositions.get(entry.id)?.totalColumns ?? 0 > 1;
+                  const hasOverlap = (overlapPositions.get(entry.id)?.totalColumns ?? 0) > 1;
                   
                   return (
                   <motion.div
