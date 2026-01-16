@@ -142,6 +142,82 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
   };
 
+  // Calculate overlap positions for events on a given day
+  const calculateOverlapPositions = (dayEntries: CalendarEntryResponse[]) => {
+    if (dayEntries.length === 0) return new Map<number, { column: number; totalColumns: number }>();
+
+    // Parse times and sort by start time
+    const eventsWithTimes = dayEntries.map(entry => {
+      const start = parseISO(entry.startTime as unknown as string);
+      const end = parseISO(entry.endTime as unknown as string);
+      return {
+        id: entry.id,
+        startMinutes: getHours(start) * 60 + start.getMinutes(),
+        endMinutes: getHours(end) * 60 + end.getMinutes(),
+      };
+    }).sort((a, b) => a.startMinutes - b.startMinutes);
+
+    // Track which column each event is in and overlap groups
+    const positions = new Map<number, { column: number; totalColumns: number }>();
+    const columns: { endMinutes: number; id: number }[] = [];
+
+    for (const event of eventsWithTimes) {
+      // Find first available column (one that ends before this event starts)
+      let column = 0;
+      while (column < columns.length && columns[column].endMinutes > event.startMinutes) {
+        column++;
+      }
+
+      // Assign to this column
+      if (column < columns.length) {
+        columns[column] = { endMinutes: event.endMinutes, id: event.id };
+      } else {
+        columns.push({ endMinutes: event.endMinutes, id: event.id });
+      }
+
+      positions.set(event.id, { column, totalColumns: 0 });
+    }
+
+    // Second pass: determine max columns for each overlap group
+    for (const event of eventsWithTimes) {
+      const overlappingEvents = eventsWithTimes.filter(other => 
+        other.startMinutes < event.endMinutes && other.endMinutes > event.startMinutes
+      );
+      
+      const maxColumn = Math.max(...overlappingEvents.map(e => positions.get(e.id)!.column)) + 1;
+      
+      for (const overlapping of overlappingEvents) {
+        const pos = positions.get(overlapping.id)!;
+        pos.totalColumns = Math.max(pos.totalColumns, maxColumn);
+      }
+    }
+
+    return positions;
+  };
+
+  const getEventPositionStyle = (
+    entry: CalendarEntryResponse, 
+    positions: Map<number, { column: number; totalColumns: number }>
+  ) => {
+    const baseStyle = getEventStyle(entry);
+    const position = positions.get(entry.id);
+    
+    if (!position || position.totalColumns <= 1) {
+      return baseStyle;
+    }
+
+    const columnWidth = 100 / position.totalColumns;
+    const leftOffset = position.column * columnWidth;
+    const padding = isMobile ? 1 : 2; // px padding between events
+
+    return {
+      ...baseStyle,
+      left: `calc(${leftOffset}% + ${padding}px)`,
+      right: 'auto',
+      width: `calc(${columnWidth}% - ${padding * 2}px)`,
+    };
+  };
+
   const isPastEntry = (entry: CalendarEntryResponse) => {
     const endTime = parseISO(entry.endTime as unknown as string);
     return endTime < new Date();
@@ -316,6 +392,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               {visibleDays.map((day) => {
                 // For entries, we need to check if they fall on this specific day
                 const dayEntries = entries.filter(e => isSameDay(parseISO(e.startTime as unknown as string), day));
+                const overlapPositions = calculateOverlapPositions(dayEntries);
 
                 return (
                   <div key={day.toString()} className="relative border-r last:border-r-0 group">
@@ -335,16 +412,21 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 ))}
 
                 {/* Render Entries */}
-                {dayEntries.map((entry) => (
+                {dayEntries.map((entry) => {
+                  const positionStyle = getEventPositionStyle(entry, overlapPositions);
+                  const hasOverlap = overlapPositions.get(entry.id)?.totalColumns ?? 0 > 1;
+                  
+                  return (
                   <motion.div
                     layoutId={`entry-${entry.id}`}
                     key={entry.id}
                     className={cn(
-                      "absolute inset-x-0.5 md:inset-x-1 rounded-md border p-1 md:p-2 text-[10px] md:text-xs shadow-sm overflow-hidden z-10 transition-all",
+                      "absolute rounded-md border p-1 md:p-2 text-[10px] md:text-xs shadow-sm overflow-hidden z-10 transition-all",
+                      !hasOverlap && "inset-x-0.5 md:inset-x-1",
                       entry.isMasked ? "" : "cursor-pointer",
                       getTypeStyles(entry)
                     )}
-                    style={getEventStyle(entry)}
+                    style={positionStyle}
                     onClick={(e) => {
                       e.stopPropagation();
                       if (!entry.isMasked) {
@@ -374,7 +456,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                       </div>
                     )}
                   </motion.div>
-                ))}
+                  );
+                })}
               </div>
                 );
               })}
