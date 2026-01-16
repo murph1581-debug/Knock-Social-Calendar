@@ -76,6 +76,7 @@ export function EventDialog({
   const { groups } = useGroups();
   const { friends } = useFriends();
   const [showInviteSection, setShowInviteSection] = useState(false);
+  const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
 
   // Check if this is a past event (end time has passed)
   const isPastEvent = existingEvent 
@@ -154,6 +155,7 @@ export function EventDialog({
         });
       }
       setShowInviteSection(false);
+      setEndTimeManuallySet(false);
     }
   }, [isOpen, selectedDate, existingEvent, form]);
 
@@ -335,7 +337,15 @@ export function EventDialog({
                       <FormControl>
                         <Input 
                           type="datetime-local" 
-                          {...field} 
+                          {...field}
+                          onChange={(e) => {
+                            field.onChange(e);
+                            if (!endTimeManuallySet && e.target.value) {
+                              const newStartTime = new Date(e.target.value);
+                              const newEndTime = addHours(newStartTime, 1);
+                              form.setValue("endTime", format(newEndTime, "yyyy-MM-dd'T'HH:mm"));
+                            }
+                          }}
                           disabled={isReadOnly} 
                           data-testid="input-start-time" 
                         />
@@ -353,7 +363,11 @@ export function EventDialog({
                       <FormControl>
                         <Input 
                           type="datetime-local" 
-                          {...field} 
+                          {...field}
+                          onChange={(e) => {
+                            field.onChange(e);
+                            setEndTimeManuallySet(true);
+                          }} 
                           disabled={isReadOnly}
                           min={watchedStartTime}
                           data-testid="input-end-time" 
