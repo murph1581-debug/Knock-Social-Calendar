@@ -390,59 +390,72 @@ export async function registerRoutes(
   });
 
   app.patch(api.hangouts.respond.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
-    const { id } = req.params;
-    const { status, openToOthers } = api.hangouts.respond.input.parse(req.body);
+    try {
+      // @ts-ignore
+      const userId = req.user.claims.sub;
+      const { id } = req.params;
+      const { status, openToOthers } = api.hangouts.respond.input.parse(req.body);
 
-    const request = await storage.getHangoutRequest(Number(id));
-    if (!request) {
-      return res.status(404).json({ message: "Request not found" });
+      const request = await storage.getHangoutRequest(Number(id));
+      if (!request) {
+        return res.status(404).json({ message: "Request not found" });
+      }
+
+      // Verify the user owns the available slot
+      const slot = await storage.getCalendarEntry(request.availableSlotId);
+      if (!slot || slot.userId !== userId) {
+        return res.status(403).json({ message: "Only the slot owner can respond to hangout requests" });
+      }
+
+      let resultingEventId: number | undefined;
+
+      if (status === 'accepted') {
+        // Determine visibility settings based on openToOthers flag
+        const visibility = openToOthers ? 'all_friends' : 'specific_friends';
+        const openToJoin = openToOthers ?? false;
+        
+        // Ensure dates are proper Date objects
+        const startTime = request.proposedStartTime instanceof Date 
+          ? request.proposedStartTime 
+          : new Date(request.proposedStartTime as unknown as string);
+        const endTime = request.proposedEndTime instanceof Date 
+          ? request.proposedEndTime 
+          : new Date(request.proposedEndTime as unknown as string);
+        
+        // Create a new event for both users
+        const newEvent = await storage.createCalendarEntry({
+          userId: userId,
+          startTime,
+          endTime,
+          type: 'event',
+          title: request.title,
+          description: `Hangout with ${request.requester.firstName || request.requester.username || 'Friend'}`,
+          openToJoin,
+          visibility,
+          visibleToFriendIds: openToOthers ? [] : [request.requesterId],
+          recurrenceType: 'none',
+          recurrenceDays: null,
+          recurrenceEndDate: null,
+          visibleToGroupId: null,
+          location: null,
+          parentEntryId: null,
+        });
+        
+        resultingEventId = newEvent.id;
+        
+        // Add the requester as an attendee
+        await storage.joinEvent(newEvent.id, request.requesterId, 'going');
+        
+        // Delete the original available slot to mark it as consumed
+        await storage.deleteCalendarEntry(request.availableSlotId);
+      }
+
+      const updated = await storage.updateHangoutRequestStatus(Number(id), status, resultingEventId);
+      res.json(updated);
+    } catch (error) {
+      console.error("Error responding to hangout request:", error);
+      res.status(500).json({ message: "Failed to respond to hangout request" });
     }
-
-    // Verify the user owns the available slot
-    const slot = await storage.getCalendarEntry(request.availableSlotId);
-    if (!slot || slot.userId !== userId) {
-      return res.status(403).json({ message: "Only the slot owner can respond to hangout requests" });
-    }
-
-    let resultingEventId: number | undefined;
-
-    if (status === 'accepted') {
-      // Determine visibility settings based on openToOthers flag
-      const visibility = openToOthers ? 'all_friends' : 'specific_friends';
-      const openToJoin = openToOthers ?? false;
-      
-      // Create a new event for both users
-      const newEvent = await storage.createCalendarEntry({
-        userId: userId,
-        startTime: request.proposedStartTime,
-        endTime: request.proposedEndTime,
-        type: 'event',
-        title: request.title,
-        description: `Hangout with ${request.requester.firstName || 'Friend'}`,
-        openToJoin,
-        visibility,
-        visibleToFriendIds: openToOthers ? [] : [request.requesterId],
-        recurrenceType: 'none',
-        recurrenceDays: null,
-        recurrenceEndDate: null,
-        visibleToGroupId: null,
-        location: null,
-        parentEntryId: null,
-      });
-      
-      resultingEventId = newEvent.id;
-      
-      // Add the requester as an attendee
-      await storage.joinEvent(newEvent.id, request.requesterId, 'going');
-      
-      // Delete the original available slot to mark it as consumed
-      await storage.deleteCalendarEntry(request.availableSlotId);
-    }
-
-    const updated = await storage.updateHangoutRequestStatus(Number(id), status, resultingEventId);
-    res.json(updated);
   });
 
   app.get(api.hangouts.get.path, isAuthenticated, async (req, res) => {
