@@ -496,8 +496,23 @@ export async function registerRoutes(
 
   // Mark hangout request as notified (requester saw the acceptance)
   app.post(api.notifications.markHangoutNotified.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
     const { id } = req.params;
-    await storage.markHangoutRequestNotified(Number(id));
+    const hangoutId = Number(id);
+    
+    // Get the hangout request to verify ownership
+    const hangoutRequest = await storage.getHangoutRequest(hangoutId);
+    if (!hangoutRequest) {
+      return res.status(404).json({ message: "Hangout request not found" });
+    }
+    
+    // Only the requester can mark their own notification as read
+    if (hangoutRequest.requesterId !== userId) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
+    
+    await storage.markHangoutRequestNotified(hangoutId);
     res.json({ success: true });
   });
 
