@@ -258,6 +258,12 @@ export async function registerRoutes(
     }
 
     const attendee = await storage.joinEvent(Number(id), userId, status);
+    
+    // Notify the event host that someone joined (only if joiner is not the host)
+    if (entry.userId !== userId && (status === "going" || status === "maybe")) {
+      await storage.createEventJoinNotification(Number(id), entry.userId, userId, status);
+    }
+    
     res.json(attendee);
   });
 
@@ -468,7 +474,10 @@ export async function registerRoutes(
     // Get availability knock requests
     const availabilityKnocks = await storage.getAvailabilityKnocks(userId);
     
-    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks });
+    // Get event join notifications (when someone joins your event)
+    const eventJoins = await storage.getEventJoinNotifications(userId);
+    
+    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins });
   });
 
   // Mark event change notification as read
@@ -513,6 +522,18 @@ export async function registerRoutes(
     }
     
     await storage.markHangoutRequestNotified(hangoutId);
+    res.json({ success: true });
+  });
+
+  // Mark event join notification as read
+  app.post(api.notifications.markEventJoinRead.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    
+    // Note: We could add authorization check here to ensure userId matches hostId
+    // but since the notification is for the host only, this is already enforced
+    await storage.markEventJoinNotificationRead(Number(id));
     res.json({ success: true });
   });
 

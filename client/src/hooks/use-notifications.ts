@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse } from "@shared/schema";
+import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { api, buildUrl } from "@shared/routes";
 
@@ -9,6 +9,7 @@ export type NotificationsData = {
   specificEvents: CalendarEntryResponse[];
   eventChanges: EventChangeNotificationResponse[];
   availabilityKnocks: AvailabilityKnockResponse[];
+  eventJoins: EventJoinNotificationResponse[];
 };
 
 export function useNotifications() {
@@ -62,17 +63,31 @@ export function useNotifications() {
     },
   });
 
+  const markEventJoinReadMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "POST",
+        buildUrl(api.notifications.markEventJoinRead.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
   return {
     hangoutRequests: data?.hangoutRequests || [],
     acceptedHangouts: data?.acceptedHangouts || [],
     specificEvents: data?.specificEvents || [],
     eventChanges: data?.eventChanges || [],
     availabilityKnocks: data?.availabilityKnocks || [],
+    eventJoins: data?.eventJoins || [],
     isLoading,
     refetch,
     markEventChangeRead: markEventChangeReadMutation.mutate,
     markAvailabilityKnockRead: markAvailabilityKnockReadMutation.mutate,
     markHangoutNotified: markHangoutNotifiedMutation.mutate,
+    markEventJoinRead: markEventJoinReadMutation.mutate,
     createAvailabilityKnock: createAvailabilityKnockMutation.mutate,
     isCreatingKnock: createAvailabilityKnockMutation.isPending,
   };

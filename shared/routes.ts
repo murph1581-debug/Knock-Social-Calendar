@@ -344,6 +344,13 @@ export const api = {
         200: z.object({ success: z.boolean() }),
       },
     },
+    markEventJoinRead: {
+      method: 'POST' as const,
+      path: '/api/notifications/event-join/:id/read',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
   },
 
   // Availability Knocks

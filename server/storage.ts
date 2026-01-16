@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock,
+  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
-  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse
+  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse
 } from "@shared/schema";
 import { eq, or, and, ne, desc, inArray, gte } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
@@ -68,6 +68,11 @@ export interface IStorage {
   getAvailabilityKnocks(userId: string): Promise<AvailabilityKnockResponse[]>;
   markAvailabilityKnockRead(id: number): Promise<void>;
   getRecentKnockToFriend(requesterId: string, receiverId: string): Promise<AvailabilityKnock | null>;
+  
+  // Event join notifications - notify host when someone joins their event
+  createEventJoinNotification(entryId: number, hostId: string, joinerId: string, joinerStatus: "going" | "maybe"): Promise<EventJoinNotificationResponse>;
+  getEventJoinNotifications(userId: string): Promise<EventJoinNotificationResponse[]>;
+  markEventJoinNotificationRead(id: number): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -283,7 +288,9 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Process all entries
-    return Promise.all(entries.map(async (entry) => {
+    const processedEntries: CalendarEntryResponse[] = [];
+    
+    for (const entry of entries) {
       const host = await this.getUser(entry.userId);
       const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
       const attendeesWithUsers = await Promise.all(attendees.map(async (att) => {
@@ -297,29 +304,19 @@ export class DatabaseStorage implements IStorage {
       const isAttendee = !!viewerAttendance;
       const viewerAttendanceStatus = viewerAttendance?.status as "going" | "maybe" | "invited" | "requested" | null || null;
       
-      // Check if event has confirmed attendees (going or maybe)
-      const hasConfirmedAttendees = attendees.some(a => a.status === 'going' || a.status === 'maybe');
+      // Check if event has any attendees at all (invited, going, maybe, requested)
+      const hasAnyAttendees = attendees.length > 0;
       
-      // Mask event details if: viewer is not host/attendee AND event has confirmed attendees
-      const shouldMask = !isHost && !isAttendee && hasConfirmedAttendees && entry.type === 'event';
-      
-      if (shouldMask) {
-        // Return masked version - show as "Busy" without details
-        return { 
-          ...entry, 
-          title: "Busy",
-          description: null,
-          location: null,
-          host: host!, 
-          attendees: [], // Hide attendee list from non-attendees
-          isAttendee: false,
-          viewerAttendanceStatus: null,
-          isMasked: true
-        };
+      // If event has attendees and viewer is not host/attendee, hide it completely
+      // Events are only visible to specific attendees, not shown as "Busy" to non-invitees
+      if (!isHost && !isAttendee && hasAnyAttendees && entry.type === 'event') {
+        continue; // Skip this event
       }
       
-      return { ...entry, host: host!, attendees: attendeesWithUsers, isAttendee, viewerAttendanceStatus, isMasked: false };
-    }));
+      processedEntries.push({ ...entry, host: host!, attendees: attendeesWithUsers, isAttendee, viewerAttendanceStatus, isMasked: false });
+    }
+    
+    return processedEntries;
   }
 
   async getCalendarEntry(id: number): Promise<CalendarEntryResponse | undefined> {
@@ -774,6 +771,40 @@ export class DatabaseStorage implements IStorage {
       .limit(1);
     
     return recentKnock.length > 0 ? recentKnock[0] : null;
+  }
+
+  async createEventJoinNotification(entryId: number, hostId: string, joinerId: string, joinerStatus: "going" | "maybe"): Promise<EventJoinNotificationResponse> {
+    const [notification] = await db.insert(eventJoinNotifications)
+      .values({ entryId, hostId, joinerId, joinerStatus })
+      .returning();
+    
+    const event = await db.select().from(calendarEntries).where(eq(calendarEntries.id, entryId)).then(r => r[0]);
+    const joiner = await this.getUser(joinerId);
+    return { ...notification, event: event!, joiner: joiner! };
+  }
+
+  async getEventJoinNotifications(userId: string): Promise<EventJoinNotificationResponse[]> {
+    const notifications = await db.select()
+      .from(eventJoinNotifications)
+      .where(
+        and(
+          eq(eventJoinNotifications.hostId, userId),
+          eq(eventJoinNotifications.isRead, false)
+        )
+      )
+      .orderBy(desc(eventJoinNotifications.createdAt));
+    
+    return Promise.all(notifications.map(async (notif) => {
+      const event = await db.select().from(calendarEntries).where(eq(calendarEntries.id, notif.entryId)).then(r => r[0]);
+      const joiner = await this.getUser(notif.joinerId);
+      return { ...notif, event: event!, joiner: joiner! };
+    }));
+  }
+
+  async markEventJoinNotificationRead(id: number): Promise<void> {
+    await db.update(eventJoinNotifications)
+      .set({ isRead: true })
+      .where(eq(eventJoinNotifications.id, id));
   }
 }
 

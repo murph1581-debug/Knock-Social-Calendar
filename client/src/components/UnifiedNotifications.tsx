@@ -18,7 +18,7 @@ import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified } = useNotifications();
+  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -65,7 +65,7 @@ export function UnifiedNotifications() {
     return userAttendee?.status !== "invited";
   });
 
-  const totalNotifications = hangoutRequests.length + acceptedHangouts.length + rsvpEvents.length + eventChanges.length + availabilityKnocks.length;
+  const totalNotifications = hangoutRequests.length + acceptedHangouts.length + rsvpEvents.length + eventChanges.length + availabilityKnocks.length + eventJoins.length;
 
   useEffect(() => {
     if (totalNotifications > previousCount && previousCount > 0) {
@@ -173,7 +173,7 @@ export function UnifiedNotifications() {
                   Invites {rsvpEvents.length > 0 && `(${rsvpEvents.length})`}
                 </TabsTrigger>
                 <TabsTrigger value="updates" className="flex-1" data-testid="tab-updates">
-                  Updates {eventChanges.length > 0 && `(${eventChanges.length})`}
+                  Updates {(eventChanges.length + availabilityKnocks.length + eventJoins.length) > 0 && `(${eventChanges.length + availabilityKnocks.length + eventJoins.length})`}
                 </TabsTrigger>
               </TabsList>
             </div>
@@ -371,13 +371,56 @@ export function UnifiedNotifications() {
 
             <TabsContent value="updates" className="m-0">
               <ScrollArea className="max-h-80">
-                {eventChanges.length === 0 && availabilityKnocks.length === 0 ? (
+                {eventChanges.length === 0 && availabilityKnocks.length === 0 && eventJoins.length === 0 ? (
                   <div className="p-6 text-center text-muted-foreground">
                     <RefreshCw className="w-8 h-8 mx-auto mb-2 opacity-50" />
                     <p className="text-sm">No updates</p>
                   </div>
                 ) : (
                   <div className="divide-y">
+                    {/* Event Join Notifications */}
+                    {eventJoins.map((join) => {
+                      const eventStart = new Date(join.event?.startTime as unknown as string);
+                      return (
+                        <div key={`join-${join.id}`} className="p-3 bg-blue-50 dark:bg-blue-900/20" data-testid={`event-join-${join.id}`}>
+                          <div className="flex items-start gap-3">
+                            <Avatar className="h-10 w-10">
+                              <AvatarImage src={join.joiner?.profileImageUrl || undefined} />
+                              <AvatarFallback>
+                                {(join.joiner?.username || join.joiner?.firstName || join.joiner?.email || "?")[0].toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm text-blue-700 dark:text-blue-400">
+                                {join.joiner?.username || join.joiner?.firstName || "Someone"} joined your event!
+                              </p>
+                              <p className="text-sm font-semibold text-primary truncate">
+                                {join.event?.title}
+                              </p>
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                                <Clock className="w-3 h-3" />
+                                {format(eventStart, "EEE, MMM d")} at {format(eventStart, "h:mm a")}
+                              </div>
+                              <Badge variant="secondary" className="mt-1 text-xs">
+                                {join.joinerStatus === "going" ? "Going" : "Maybe"}
+                              </Badge>
+                            </div>
+                          </div>
+                          
+                          <div className="flex justify-end mt-3">
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() => markEventJoinRead(join.id)}
+                              data-testid={`dismiss-join-${join.id}`}
+                            >
+                              <Check className="w-4 h-4 mr-1" />
+                              Got it
+                            </Button>
+                          </div>
+                        </div>
+                      );
+                    })}
                     {availabilityKnocks.map((knock) => (
                       <div key={`knock-${knock.id}`} className="p-3" data-testid={`availability-knock-${knock.id}`}>
                         <div className="flex items-start gap-3">

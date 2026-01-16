@@ -107,6 +107,17 @@ export const availabilityKnocks = pgTable("availability_knocks", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Event join notifications - when someone joins an event you created
+export const eventJoinNotifications = pgTable("event_join_notifications", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id").notNull().references(() => calendarEntries.id),
+  hostId: varchar("host_id").notNull().references(() => users.id), // The event creator who receives the notification
+  joinerId: varchar("joiner_id").notNull().references(() => users.id), // The person who joined
+  joinerStatus: text("joiner_status", { enum: ["going", "maybe"] }).notNull(),
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // === SCHEMAS ===
 
 export const insertFriendshipSchema = createInsertSchema(friendships).omit({ 
@@ -151,6 +162,12 @@ export const insertAvailabilityKnockSchema = createInsertSchema(availabilityKnoc
   isRead: true
 });
 
+export const insertEventJoinNotificationSchema = createInsertSchema(eventJoinNotifications).omit({
+  id: true,
+  createdAt: true,
+  isRead: true
+});
+
 // === EXPLICIT API CONTRACT TYPES ===
 
 // Insert types
@@ -171,6 +188,8 @@ export type EventChangeNotification = typeof eventChangeNotifications.$inferSele
 export type InsertEventChangeNotification = z.infer<typeof insertEventChangeNotificationSchema>;
 export type AvailabilityKnock = typeof availabilityKnocks.$inferSelect;
 export type InsertAvailabilityKnock = z.infer<typeof insertAvailabilityKnockSchema>;
+export type EventJoinNotification = typeof eventJoinNotifications.$inferSelect;
+export type InsertEventJoinNotification = z.infer<typeof insertEventJoinNotificationSchema>;
 
 // Response types
 export type FriendshipResponse = Friendship & { 
@@ -201,4 +220,9 @@ export type EventChangeNotificationResponse = EventChangeNotification & {
 
 export type AvailabilityKnockResponse = AvailabilityKnock & {
   requester: User;
+};
+
+export type EventJoinNotificationResponse = EventJoinNotification & {
+  event: CalendarEntry;
+  joiner: User;
 };
