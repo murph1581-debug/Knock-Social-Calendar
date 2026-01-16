@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { format, parseISO } from "date-fns";
-import { Bell, Check, X, Calendar, Clock, Users, MapPin, HelpCircle, RefreshCw } from "lucide-react";
+import { Bell, Check, X, Calendar, Clock, Users, MapPin, HelpCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -9,13 +9,80 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useNotifications } from "@/hooks/use-notifications";
 import { useHangouts, type HangoutRequestWithRequester } from "@/hooks/use-hangouts";
 import { useToast } from "@/hooks/use-toast";
 import { useMutation } from "@tanstack/react-query";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/use-auth";
+import { motion, useMotionValue, useTransform, PanInfo } from "framer-motion";
+
+interface SwipeableNotificationProps {
+  children: React.ReactNode;
+  onDismiss: () => void;
+  testId: string;
+}
+
+function SwipeableNotification({ children, onDismiss, testId }: SwipeableNotificationProps) {
+  const x = useMotionValue(0);
+  const opacity = useTransform(x, [0, 100], [1, 0]);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => setIsMobile(window.innerWidth < 768);
+    checkMobile();
+    window.addEventListener('resize', checkMobile);
+    return () => window.removeEventListener('resize', checkMobile);
+  }, []);
+
+  const handleDragEnd = (_: any, info: PanInfo) => {
+    if (info.offset.x > 100) {
+      onDismiss();
+    }
+  };
+
+  return (
+    <div ref={containerRef} className="relative overflow-hidden" data-testid={testId}>
+      <motion.div
+        drag={isMobile ? "x" : false}
+        dragConstraints={{ left: 0, right: 150 }}
+        dragElastic={0.1}
+        onDragEnd={handleDragEnd}
+        style={{ x, opacity }}
+        className="relative"
+      >
+        <div className="flex items-start">
+          <div className="flex-1">
+            {children}
+          </div>
+          {!isMobile && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0 mt-3 mr-2"
+              onClick={onDismiss}
+              data-testid={`button-dismiss-${testId}`}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </motion.div>
+      {isMobile && (
+        <div className="absolute inset-y-0 right-0 w-24 bg-gradient-to-l from-red-500/20 to-transparent pointer-events-none opacity-0 transition-opacity" />
+      )}
+    </div>
+  );
+}
+
+type NotificationType = 
+  | { type: 'hangout_request'; data: HangoutRequestWithRequester }
+  | { type: 'accepted_hangout'; data: HangoutRequestWithRequester }
+  | { type: 'rsvp_invite'; data: any }
+  | { type: 'event_change'; data: any }
+  | { type: 'availability_knock'; data: any }
+  | { type: 'event_join'; data: any };
 
 export function UnifiedNotifications() {
   const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead } = useNotifications();
@@ -27,7 +94,6 @@ export function UnifiedNotifications() {
   const [selectedRequest, setSelectedRequest] = useState<HangoutRequestWithRequester | null>(null);
   const [openToOthers, setOpenToOthers] = useState(false);
 
-  // RSVP response mutation
   const rsvpMutation = useMutation({
     mutationFn: async ({ eventId, status }: { eventId: number; status: "going" | "maybe" | "declined" }) => {
       const res = await apiRequest("POST", `/api/calendar/${eventId}/rsvp`, { status });
@@ -51,21 +117,22 @@ export function UnifiedNotifications() {
     },
   });
 
-  // Filter events that require RSVP where user hasn't responded yet
   const rsvpEvents = specificEvents.filter(event => {
     if (!(event as any).requiresRsvp) return false;
     const userAttendee = event.attendees?.find(a => a.userId === user?.id);
     return userAttendee?.status === "invited";
   });
 
-  // Events that don't require RSVP or user has already responded
-  const otherEvents = specificEvents.filter(event => {
-    if (!(event as any).requiresRsvp) return true;
-    const userAttendee = event.attendees?.find(a => a.userId === user?.id);
-    return userAttendee?.status !== "invited";
-  });
+  const allNotifications: NotificationType[] = [
+    ...hangoutRequests.map(r => ({ type: 'hangout_request' as const, data: r })),
+    ...acceptedHangouts.map(r => ({ type: 'accepted_hangout' as const, data: r })),
+    ...rsvpEvents.map(e => ({ type: 'rsvp_invite' as const, data: e })),
+    ...eventChanges.map(c => ({ type: 'event_change' as const, data: c })),
+    ...availabilityKnocks.map(k => ({ type: 'availability_knock' as const, data: k })),
+    ...eventJoins.map(j => ({ type: 'event_join' as const, data: j })),
+  ];
 
-  const totalNotifications = hangoutRequests.length + acceptedHangouts.length + rsvpEvents.length + eventChanges.length + availabilityKnocks.length + eventJoins.length;
+  const totalNotifications = allNotifications.length;
 
   useEffect(() => {
     if (totalNotifications > previousCount && previousCount > 0) {
@@ -132,12 +199,297 @@ export function UnifiedNotifications() {
   };
 
   const handleDecline = (id: number) => {
-    // Silently decline - no notification to the requester and no toast for the decliner
     respondToRequest({ id, status: "declined" });
   };
 
   const handleDismissAcceptedHangout = (id: number) => {
     markHangoutNotified(id);
+  };
+
+  const renderNotification = (notification: NotificationType, index: number) => {
+    switch (notification.type) {
+      case 'hangout_request': {
+        const request = notification.data;
+        const proposedStart = parseISO(request.proposedStartTime as unknown as string);
+        return (
+          <SwipeableNotification
+            key={`hangout-${request.id}`}
+            testId={`hangout-request-${request.id}`}
+            onDismiss={() => handleDecline(request.id)}
+          >
+            <div className="p-3 border-b">
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={request.requester.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {(request.requester.firstName || request.requester.email || "?")[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm">
+                    {request.requester.firstName || "Someone"} wants to hang out
+                  </p>
+                  <p className="text-sm font-semibold text-primary truncate">
+                    {request.title}
+                  </p>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                    <Clock className="w-3 h-3" />
+                    {format(proposedStart, "EEE, MMM d")} at {format(proposedStart, "h:mm a")}
+                  </div>
+                </div>
+              </div>
+              
+              <div className="flex gap-2 mt-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => handleDecline(request.id)}
+                  disabled={isResponding}
+                  data-testid={`button-decline-${request.id}`}
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  Decline
+                </Button>
+                <Button
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => openAcceptDialog(request)}
+                  disabled={isResponding}
+                  data-testid={`button-accept-${request.id}`}
+                >
+                  <Check className="w-4 h-4 mr-1" />
+                  Accept
+                </Button>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'accepted_hangout': {
+        const request = notification.data;
+        const proposedStart = parseISO(request.proposedStartTime as unknown as string);
+        return (
+          <SwipeableNotification
+            key={`accepted-${request.id}`}
+            testId={`hangout-accepted-${request.id}`}
+            onDismiss={() => handleDismissAcceptedHangout(request.id)}
+          >
+            <div className="p-3 border-b bg-green-50 dark:bg-green-900/20">
+              <div className="flex items-start gap-3">
+                <div className="h-10 w-10 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
+                  <Check className="w-5 h-5 text-green-600 dark:text-green-400" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm text-green-700 dark:text-green-400">
+                    Hangout accepted!
+                  </p>
+                  <p className="text-sm font-semibold text-primary truncate">
+                    {request.title}
+                  </p>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                    <Clock className="w-3 h-3" />
+                    {format(proposedStart, "EEE, MMM d")} at {format(proposedStart, "h:mm a")}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'rsvp_invite': {
+        const event = notification.data;
+        const eventStart = parseISO(event.startTime as unknown as string);
+        return (
+          <SwipeableNotification
+            key={`rsvp-${event.id}`}
+            testId={`event-invite-${event.id}`}
+            onDismiss={() => rsvpMutation.mutate({ eventId: event.id, status: "declined" })}
+          >
+            <div className="p-3 border-b">
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={event.host?.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {(event.host?.firstName || event.host?.email || "?")[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm text-muted-foreground">
+                    {event.host?.firstName || "Someone"} invited you
+                  </p>
+                  <p className="font-semibold truncate">
+                    {event.title}
+                  </p>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                    <Clock className="w-3 h-3" />
+                    {format(eventStart, "EEE, MMM d")} at {format(eventStart, "h:mm a")}
+                  </div>
+                  {event.location && (
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                      <MapPin className="w-3 h-3" />
+                      {event.location}
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              <div className="flex gap-2 mt-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 text-red-600 border-red-200"
+                  onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "declined" })}
+                  disabled={rsvpMutation.isPending}
+                  data-testid={`rsvp-no-${event.id}`}
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  No
+                </Button>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 text-amber-600 border-amber-200"
+                  onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "maybe" })}
+                  disabled={rsvpMutation.isPending}
+                  data-testid={`rsvp-maybe-${event.id}`}
+                >
+                  <HelpCircle className="w-4 h-4 mr-1" />
+                  Maybe
+                </Button>
+                <Button
+                  size="sm"
+                  className="flex-1"
+                  onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "going" })}
+                  disabled={rsvpMutation.isPending}
+                  data-testid={`rsvp-yes-${event.id}`}
+                >
+                  <Check className="w-4 h-4 mr-1" />
+                  Yes
+                </Button>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'event_join': {
+        const join = notification.data;
+        const eventStart = new Date(join.event?.startTime as unknown as string);
+        return (
+          <SwipeableNotification
+            key={`join-${join.id}`}
+            testId={`event-join-${join.id}`}
+            onDismiss={() => markEventJoinRead(join.id)}
+          >
+            <div className="p-3 border-b bg-blue-50 dark:bg-blue-900/20">
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={join.joiner?.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {(join.joiner?.username || join.joiner?.firstName || join.joiner?.email || "?")[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm text-blue-700 dark:text-blue-400">
+                    {join.joiner?.username || join.joiner?.firstName || "Someone"} joined your event!
+                  </p>
+                  <p className="text-sm font-semibold text-primary truncate">
+                    {join.event?.title}
+                  </p>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                    <Clock className="w-3 h-3" />
+                    {format(eventStart, "EEE, MMM d")} at {format(eventStart, "h:mm a")}
+                  </div>
+                  <Badge variant="secondary" className="mt-1 text-xs">
+                    {join.joinerStatus === "going" ? "Going" : "Maybe"}
+                  </Badge>
+                </div>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'availability_knock': {
+        const knock = notification.data;
+        return (
+          <SwipeableNotification
+            key={`knock-${knock.id}`}
+            testId={`availability-knock-${knock.id}`}
+            onDismiss={() => markAvailabilityKnockRead(knock.id)}
+          >
+            <div className="p-3 border-b">
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={knock.requester?.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {(knock.requester?.username || knock.requester?.firstName || knock.requester?.email || "?")[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm">
+                    {knock.requester?.username || knock.requester?.firstName || "Someone"} is requesting that you make some available time
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    They want to hang out with you!
+                  </p>
+                </div>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'event_change': {
+        const change = notification.data;
+        const oldStart = new Date(change.oldStartTime as unknown as string);
+        const newStart = new Date(change.newStartTime as unknown as string);
+        const oldEnd = new Date(change.oldEndTime as unknown as string);
+        const newEnd = new Date(change.newEndTime as unknown as string);
+        return (
+          <SwipeableNotification
+            key={`change-${change.id}`}
+            testId={`event-change-${change.id}`}
+            onDismiss={() => markEventChangeRead(change.id)}
+          >
+            <div className="p-3 border-b">
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={change.host?.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {(change.host?.username || change.host?.firstName || change.host?.email || "?")[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm">
+                    {change.event?.title} - Time Changed
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    by {change.host?.username || change.host?.firstName || "Host"}
+                  </p>
+                  <div className="mt-2 space-y-1 text-xs">
+                    <div className="flex items-center gap-1 text-red-500 line-through">
+                      <Clock className="w-3 h-3" />
+                      {format(oldStart, "EEE, MMM d")} at {format(oldStart, "h:mm a")} - {format(oldEnd, "h:mm a")}
+                    </div>
+                    <div className="flex items-center gap-1 text-green-600 font-medium">
+                      <Clock className="w-3 h-3" />
+                      {format(newStart, "EEE, MMM d")} at {format(newStart, "h:mm a")} - {format(newEnd, "h:mm a")}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      default:
+        return null;
+    }
   };
 
   return (
@@ -162,355 +514,28 @@ export function UnifiedNotifications() {
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-96 p-0 bg-white dark:bg-gray-900 border shadow-lg" align="end">
-          <Tabs defaultValue="hangouts" className="w-full">
-            <div className="p-3 border-b">
-              <h3 className="font-semibold mb-2">Notifications</h3>
-              <TabsList className="w-full">
-                <TabsTrigger value="hangouts" className="flex-1" data-testid="tab-hangouts">
-                  Hangouts {(hangoutRequests.length + acceptedHangouts.length) > 0 && `(${hangoutRequests.length + acceptedHangouts.length})`}
-                </TabsTrigger>
-                <TabsTrigger value="invites" className="flex-1" data-testid="tab-invites">
-                  Invites {rsvpEvents.length > 0 && `(${rsvpEvents.length})`}
-                </TabsTrigger>
-                <TabsTrigger value="updates" className="flex-1" data-testid="tab-updates">
-                  Updates {(eventChanges.length + availabilityKnocks.length + eventJoins.length) > 0 && `(${eventChanges.length + availabilityKnocks.length + eventJoins.length})`}
-                </TabsTrigger>
-              </TabsList>
-            </div>
-            
-            <TabsContent value="hangouts" className="m-0">
-              <ScrollArea className="max-h-80">
-                {hangoutRequests.length === 0 && acceptedHangouts.length === 0 ? (
-                  <div className="p-6 text-center text-muted-foreground">
-                    <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">No hangout requests</p>
-                  </div>
-                ) : (
-                  <div className="divide-y">
-                    {/* Accepted hangouts - show notification that friend accepted */}
-                    {acceptedHangouts.map((request) => {
-                      const proposedStart = parseISO(request.proposedStartTime as unknown as string);
-                      
-                      return (
-                        <div key={`accepted-${request.id}`} className="p-3 bg-green-50 dark:bg-green-900/20" data-testid={`hangout-accepted-${request.id}`}>
-                          <div className="flex items-start gap-3">
-                            <div className="h-10 w-10 rounded-full bg-green-100 dark:bg-green-800 flex items-center justify-center">
-                              <Check className="w-5 h-5 text-green-600 dark:text-green-400" />
-                            </div>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm text-green-700 dark:text-green-400">
-                                Hangout accepted!
-                              </p>
-                              <p className="text-sm font-semibold text-primary truncate">
-                                {request.title}
-                              </p>
-                              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                                <Clock className="w-3 h-3" />
-                                {format(proposedStart, "EEE, MMM d")} at {format(proposedStart, "h:mm a")}
-                              </div>
-                            </div>
-                          </div>
-                          
-                          <div className="flex gap-2 mt-3">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="flex-1"
-                              onClick={() => handleDismissAcceptedHangout(request.id)}
-                              data-testid={`button-dismiss-${request.id}`}
-                            >
-                              <Check className="w-4 h-4 mr-1" />
-                              Got it!
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    
-                    {/* Incoming hangout requests */}
-                    {hangoutRequests.map((request) => {
-                      const proposedStart = parseISO(request.proposedStartTime as unknown as string);
-                      
-                      return (
-                        <div key={request.id} className="p-3" data-testid={`hangout-request-${request.id}`}>
-                          <div className="flex items-start gap-3">
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={request.requester.profileImageUrl || undefined} />
-                              <AvatarFallback>
-                                {(request.requester.firstName || request.requester.email || "?")[0].toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm">
-                                {request.requester.firstName || "Someone"} wants to hang out
-                              </p>
-                              <p className="text-sm font-semibold text-primary truncate">
-                                {request.title}
-                              </p>
-                              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                                <Clock className="w-3 h-3" />
-                                {format(proposedStart, "EEE, MMM d")} at {format(proposedStart, "h:mm a")}
-                              </div>
-                            </div>
-                          </div>
-                          
-                          <div className="flex gap-2 mt-3">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="flex-1"
-                              onClick={() => handleDecline(request.id)}
-                              disabled={isResponding}
-                              data-testid={`button-decline-${request.id}`}
-                            >
-                              <X className="w-4 h-4 mr-1" />
-                              Decline
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="flex-1"
-                              onClick={() => openAcceptDialog(request)}
-                              disabled={isResponding}
-                              data-testid={`button-accept-${request.id}`}
-                            >
-                              <Check className="w-4 h-4 mr-1" />
-                              Accept
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </ScrollArea>
-            </TabsContent>
-
-            <TabsContent value="invites" className="m-0">
-              <ScrollArea className="max-h-80">
-                {rsvpEvents.length === 0 ? (
-                  <div className="p-6 text-center text-muted-foreground">
-                    <Users className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">No event invites</p>
-                  </div>
-                ) : (
-                  <div className="divide-y">
-                    {rsvpEvents.map((event) => {
-                      const eventStart = parseISO(event.startTime as unknown as string);
-                      
-                      return (
-                        <div key={event.id} className="p-3" data-testid={`event-invite-${event.id}`}>
-                          <div className="flex items-start gap-3">
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={event.host?.profileImageUrl || undefined} />
-                              <AvatarFallback>
-                                {(event.host?.firstName || event.host?.email || "?")[0].toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                              <p className="text-sm text-muted-foreground">
-                                {event.host?.firstName || "Someone"} invited you
-                              </p>
-                              <p className="font-semibold truncate">
-                                {event.title}
-                              </p>
-                              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                                <Clock className="w-3 h-3" />
-                                {format(eventStart, "EEE, MMM d")} at {format(eventStart, "h:mm a")}
-                              </div>
-                              {event.location && (
-                                <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                                  <MapPin className="w-3 h-3" />
-                                  {event.location}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                          
-                          {/* RSVP Response Buttons */}
-                          <div className="flex gap-2 mt-3">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 text-red-600 border-red-200 hover:bg-red-50"
-                              onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "declined" })}
-                              disabled={rsvpMutation.isPending}
-                              data-testid={`rsvp-no-${event.id}`}
-                            >
-                              <X className="w-4 h-4 mr-1" />
-                              No
-                            </Button>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="flex-1 text-amber-600 border-amber-200 hover:bg-amber-50"
-                              onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "maybe" })}
-                              disabled={rsvpMutation.isPending}
-                              data-testid={`rsvp-maybe-${event.id}`}
-                            >
-                              <HelpCircle className="w-4 h-4 mr-1" />
-                              Maybe
-                            </Button>
-                            <Button
-                              size="sm"
-                              className="flex-1"
-                              onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "going" })}
-                              disabled={rsvpMutation.isPending}
-                              data-testid={`rsvp-yes-${event.id}`}
-                            >
-                              <Check className="w-4 h-4 mr-1" />
-                              Yes
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </ScrollArea>
-            </TabsContent>
-
-            <TabsContent value="updates" className="m-0">
-              <ScrollArea className="max-h-80">
-                {eventChanges.length === 0 && availabilityKnocks.length === 0 && eventJoins.length === 0 ? (
-                  <div className="p-6 text-center text-muted-foreground">
-                    <RefreshCw className="w-8 h-8 mx-auto mb-2 opacity-50" />
-                    <p className="text-sm">No updates</p>
-                  </div>
-                ) : (
-                  <div className="divide-y">
-                    {/* Event Join Notifications */}
-                    {eventJoins.map((join) => {
-                      const eventStart = new Date(join.event?.startTime as unknown as string);
-                      return (
-                        <div key={`join-${join.id}`} className="p-3 bg-blue-50 dark:bg-blue-900/20" data-testid={`event-join-${join.id}`}>
-                          <div className="flex items-start gap-3">
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={join.joiner?.profileImageUrl || undefined} />
-                              <AvatarFallback>
-                                {(join.joiner?.username || join.joiner?.firstName || join.joiner?.email || "?")[0].toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm text-blue-700 dark:text-blue-400">
-                                {join.joiner?.username || join.joiner?.firstName || "Someone"} joined your event!
-                              </p>
-                              <p className="text-sm font-semibold text-primary truncate">
-                                {join.event?.title}
-                              </p>
-                              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                                <Clock className="w-3 h-3" />
-                                {format(eventStart, "EEE, MMM d")} at {format(eventStart, "h:mm a")}
-                              </div>
-                              <Badge variant="secondary" className="mt-1 text-xs">
-                                {join.joinerStatus === "going" ? "Going" : "Maybe"}
-                              </Badge>
-                            </div>
-                          </div>
-                          
-                          <div className="flex justify-end mt-3">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => markEventJoinRead(join.id)}
-                              data-testid={`dismiss-join-${join.id}`}
-                            >
-                              <Check className="w-4 h-4 mr-1" />
-                              Got it
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                    {availabilityKnocks.map((knock) => (
-                      <div key={`knock-${knock.id}`} className="p-3" data-testid={`availability-knock-${knock.id}`}>
-                        <div className="flex items-start gap-3">
-                          <Avatar className="h-10 w-10">
-                            <AvatarImage src={knock.requester?.profileImageUrl || undefined} />
-                            <AvatarFallback>
-                              {(knock.requester?.username || knock.requester?.firstName || knock.requester?.email || "?")[0].toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
-                          <div className="flex-1 min-w-0">
-                            <p className="font-medium text-sm">
-                              {knock.requester?.username || knock.requester?.firstName || "Someone"} is requesting that you make some available time on your calendar
-                            </p>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              They want to hang out with you!
-                            </p>
-                          </div>
-                        </div>
-                        
-                        <div className="flex justify-end mt-3">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={() => markAvailabilityKnockRead(knock.id)}
-                            data-testid={`dismiss-knock-${knock.id}`}
-                          >
-                            <Check className="w-4 h-4 mr-1" />
-                            Got it
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
-                    {eventChanges.map((change) => {
-                      const oldStart = new Date(change.oldStartTime as unknown as string);
-                      const newStart = new Date(change.newStartTime as unknown as string);
-                      const oldEnd = new Date(change.oldEndTime as unknown as string);
-                      const newEnd = new Date(change.newEndTime as unknown as string);
-                      
-                      return (
-                        <div key={change.id} className="p-3" data-testid={`event-change-${change.id}`}>
-                          <div className="flex items-start gap-3">
-                            <Avatar className="h-10 w-10">
-                              <AvatarImage src={change.host?.profileImageUrl || undefined} />
-                              <AvatarFallback>
-                                {(change.host?.username || change.host?.firstName || change.host?.email || "?")[0].toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                              <p className="font-medium text-sm">
-                                {change.event?.title} - Time Changed
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                by {change.host?.username || change.host?.firstName || "Host"}
-                              </p>
-                              <div className="mt-2 space-y-1 text-xs">
-                                <div className="flex items-center gap-1 text-red-500 line-through">
-                                  <Clock className="w-3 h-3" />
-                                  {format(oldStart, "EEE, MMM d")} at {format(oldStart, "h:mm a")} - {format(oldEnd, "h:mm a")}
-                                </div>
-                                <div className="flex items-center gap-1 text-green-600 font-medium">
-                                  <Clock className="w-3 h-3" />
-                                  {format(newStart, "EEE, MMM d")} at {format(newStart, "h:mm a")} - {format(newEnd, "h:mm a")}
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                          
-                          <div className="flex justify-end mt-3">
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              onClick={() => markEventChangeRead(change.id)}
-                              data-testid={`dismiss-change-${change.id}`}
-                            >
-                              <Check className="w-4 h-4 mr-1" />
-                              Got it
-                            </Button>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </ScrollArea>
-            </TabsContent>
-          </Tabs>
+          <div className="p-3 border-b">
+            <h3 className="font-semibold">Notifications</h3>
+            <p className="text-xs text-muted-foreground mt-1">
+              {totalNotifications === 0 ? "No notifications" : `${totalNotifications} notification${totalNotifications === 1 ? '' : 's'}`}
+            </p>
+          </div>
+          
+          <ScrollArea className="max-h-96">
+            {totalNotifications === 0 ? (
+              <div className="p-6 text-center text-muted-foreground">
+                <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                <p className="text-sm">You're all caught up!</p>
+              </div>
+            ) : (
+              <div>
+                {allNotifications.map((notification, index) => renderNotification(notification, index))}
+              </div>
+            )}
+          </ScrollArea>
         </PopoverContent>
       </Popover>
 
-      {/* Accept Hangout Dialog */}
       <Dialog open={acceptDialogOpen} onOpenChange={setAcceptDialogOpen}>
         <DialogContent>
           <DialogHeader>
