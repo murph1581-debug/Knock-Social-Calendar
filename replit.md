@@ -12,6 +12,9 @@ Knock is a social calendar application that enables users to coordinate schedule
 - **Knock-Knock Notifications**: When a hangout request arrives, a knock-knock sound plays via Web Audio API
 - **Accept/Decline Flow**: Users see pending requests in a bell notification popover with accept/decline buttons
 - **Privacy Options**: When accepting, users can toggle "Open to other friends" to allow others to join the hangout
+- **Acceptance Notifications**: When a friend accepts a hangout request, the requester receives a notification with green highlight and "Got it!" dismiss button
+- **Silent Decline**: Declining a hangout request is silent - no toast shown to decliner, no notification sent to requester
+- **Error Handling**: If accepting a hangout fails, an error toast is displayed with the failure reason
 - **Color Scheme**: Green = available slots, Blue = confirmed events with attendees, Orange = user's calendar entries
 
 ### RSVP System
@@ -78,7 +81,7 @@ Defined in `shared/schema.ts`:
 - **friendGroupMembers** - Group membership assignments
 - **calendarEntries** - Calendar events with type (available/unavailable/event), visibility settings
 - **eventAttendees** - Track who's attending events (going/maybe/invited/requested status)
-- **hangoutRequests** - Track hangout requests for available time slots with status (pending/accepted/declined)
+- **hangoutRequests** - Track hangout requests for available time slots with status (pending/accepted/declined) and requesterNotified flag for acceptance notifications
 
 ### Shared Code
 The `shared/` directory contains code used by both frontend and backend:
