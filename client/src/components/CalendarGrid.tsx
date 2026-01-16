@@ -312,7 +312,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       onTouchEnd={onTouchEnd}
     >
       {/* Header: Days of Week */}
-      <div className={cn("grid border-b backdrop-blur", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")}>
+      <div className={cn("grid border-b backdrop-blur", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)] pr-[15px]")}>
         <div className={cn("p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor())}>
           {isMobile ? (
             <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen} modal>
@@ -368,7 +368,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
       
       {/* Grid: Time Slots */}
-      <div className="flex-1 overflow-y-auto relative custom-scrollbar overflow-x-hidden" ref={scrollContainerRef}>
+      <div className="flex-1 overflow-y-auto relative custom-scrollbar overflow-x-hidden" style={{ scrollbarGutter: 'stable' }} ref={scrollContainerRef}>
         <div className={cn("grid relative", isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr] min-h-[1200px]" : "grid-cols-[3rem_repeat(7,1fr)] min-h-[1200px]")}>
           {/* Time Labels Column */}
           <div className={cn("border-r sticky left-0 z-50", getTimeColumnBgColor())}>
