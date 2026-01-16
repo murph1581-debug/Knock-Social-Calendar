@@ -353,35 +353,31 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       onTouchEndCapture={onTouchEnd}
     >
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
-      <div className={cn("grid border-b backdrop-blur overflow-y-scroll invisible-scrollbar", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
+      <div className={cn("grid border-b backdrop-blur overflow-y-auto", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")} style={!isMobile ? { scrollbarGutter: 'stable', maxHeight: 'fit-content' } : undefined}>
         <div className={cn("p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor())}>
-          {isMobile ? (
-            <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen} modal>
-              <PopoverTrigger asChild>
-                <button 
-                  className={cn(
-                    "w-6 h-6 rounded-full flex items-center justify-center hover-elevate",
-                    isFriendCalendar ? "bg-purple-500 text-white" : "bg-orange-500 text-white"
-                  )}
-                  data-testid="button-jump-to-today-trigger"
-                >
-                  <Sun className="w-3 h-3" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-2 bg-card border shadow-lg" align="start">
-                <Button 
-                  size="sm" 
-                  onClick={handleJumpToToday}
-                  className={isFriendCalendar ? "bg-purple-600" : ""}
-                  data-testid="button-jump-to-today"
-                >
-                  Jump to Today
-                </Button>
-              </PopoverContent>
-            </Popover>
-          ) : (
-            `GMT${format(new Date(), "x")}`
-          )}
+          <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen} modal>
+            <PopoverTrigger asChild>
+              <button 
+                className={cn(
+                  "w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center hover-elevate",
+                  isFriendCalendar ? "bg-purple-500 text-white" : "bg-orange-500 text-white"
+                )}
+                data-testid="button-jump-to-today-trigger"
+              >
+                <Sun className="w-3 h-3 md:w-4 md:h-4" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent className="w-auto p-2 bg-card border shadow-lg" align="start">
+              <Button 
+                size="sm" 
+                onClick={handleJumpToToday}
+                className={isFriendCalendar ? "bg-purple-600" : ""}
+                data-testid="button-jump-to-today"
+              >
+                Jump to Today
+              </Button>
+            </PopoverContent>
+          </Popover>
         </div>
         {visibleDays.map((day) => (
           <div 
