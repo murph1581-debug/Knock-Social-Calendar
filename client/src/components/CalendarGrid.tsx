@@ -30,11 +30,23 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   const allDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
   const hours = Array.from({ length: HOURS_COUNT }, (_, i) => i + START_HOUR);
 
-  const [mobileStartIndex, setMobileStartIndex] = useState(0);
+  // Calculate mobile start index to center a given date
+  const getMobileStartIndexForDate = (date: Date) => {
+    const dayOfWeek = date.getDay();
+    // Convert to Monday-based index (Mon=0, Tue=1, etc.)
+    const mondayBasedIndex = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+    // We want the date to be the center (position 1), so startIndex = mondayBasedIndex - 1
+    return Math.max(0, Math.min(mondayBasedIndex - 1, 4));
+  };
+
+  // Initialize with currentDate centered (currentDate is today on app load)
+  const [mobileStartIndex, setMobileStartIndex] = useState(() => getMobileStartIndexForDate(currentDate));
   const [touchStart, setTouchStart] = useState<number | null>(null);
   const [touchEnd, setTouchEnd] = useState<number | null>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const [isJumpingToToday, setIsJumpingToToday] = useState(false);
+  const isInitialMount = useRef(true);
+  const [hoveredEventId, setHoveredEventId] = useState<number | null>(null);
 
   const [isMobile, setIsMobile] = useState(false);
   
@@ -110,8 +122,12 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   }, [swipeDirection, mobileStartIndex]);
 
   // Reset mobileStartIndex when currentDate changes externally (e.g., month picker or week buttons)
-  // Skip reset when isJumpingToToday is true to preserve centered position
+  // Skip reset on initial mount (to preserve centered position) and when isJumpingToToday is true
   useEffect(() => {
+    if (isInitialMount.current) {
+      isInitialMount.current = false;
+      return;
+    }
     if (!isJumpingToToday) {
       setMobileStartIndex(0);
     }
@@ -331,9 +347,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   return (
     <div 
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
+      style={isMobile ? { touchAction: 'pan-x' } : undefined}
+      onTouchStartCapture={onTouchStart}
+      onTouchMoveCapture={onTouchMove}
+      onTouchEndCapture={onTouchEnd}
     >
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("grid border-b backdrop-blur overflow-y-scroll invisible-scrollbar", getHeaderBgColor(), isMobile ? "grid-cols-[2.5rem_1fr_1fr_1fr]" : "grid-cols-[3rem_repeat(7,1fr)]")} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
@@ -446,6 +463,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 {dayEntries.map((entry) => {
                   const positionStyle = getEventPositionStyle(entry, overlapPositions, day);
                   const hasOverlap = (overlapPositions.get(entry.id)?.totalColumns ?? 0) > 1;
+                  const isHovered = hoveredEventId === entry.id;
                   
                   return (
                   <motion.div
@@ -455,7 +473,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                       "absolute rounded-md border p-1 md:p-2 text-[10px] md:text-xs shadow-sm overflow-hidden z-10 transition-all",
                       !hasOverlap && "inset-x-0.5 md:inset-x-1",
                       entry.isMasked ? "" : "cursor-pointer",
-                      getTypeStyles(entry)
+                      getTypeStyles(entry),
+                      isHovered && !entry.isMasked && "ring-2 ring-primary/50 brightness-110 z-20",
                     )}
                     style={positionStyle}
                     onClick={(e) => {
@@ -464,9 +483,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                         onEventClick(entry);
                       }
                     }}
-                    whileHover={entry.isMasked ? {} : { scale: 1.02, zIndex: 20 }}
-                    initial={{ opacity: 0, scale: 0.9 }}
-                    animate={{ opacity: 1, scale: 1 }}
+                    onMouseEnter={() => !isMobile && setHoveredEventId(entry.id)}
+                    onMouseLeave={() => !isMobile && setHoveredEventId(null)}
+                    whileHover={entry.isMasked || isMobile ? {} : {}}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
                   >
                     <div className="font-semibold truncate flex items-center gap-1">
                       {entry.type === 'available' && <Clock className="w-2.5 md:w-3 h-2.5 md:h-3" />}
