@@ -645,9 +645,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               key={`days-${visibleDays[0]?.toString()}`}
               className={cn("flex", isMobile ? "w-[300%]" : "grid grid-cols-7")}
               style={isMobile ? { x: combinedOffset } : undefined}
-              initial={swipeDirection ? { opacity: 0.5 } : false}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.15 }}
             >
               {visibleDays.map((day) => {
                 // For entries, check if the event overlaps with this day (handles multi-day events)
@@ -705,8 +702,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     onMouseEnter={() => !isMobile && setHoveredEventId(entry.id)}
                     onMouseLeave={() => !isMobile && setHoveredEventId(null)}
                     whileHover={entry.isMasked || isMobile ? {} : {}}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
                   >
                     <div className="font-semibold truncate flex items-center gap-1">
                       {entry.type === 'available' && <Clock className="w-2.5 md:w-3 h-2.5 md:h-3" />}
