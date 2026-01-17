@@ -1,0 +1,99 @@
+Absolutely — here’s a fully updated prompt you can give Replit’s AI to generate your Knock login/landing page, now incorporating:
+
+• Availability sharing
+• Social calendars
+• “Happening today” view
+• Private events + RSVPs
+• Selective visibility
+• Knock-on-the-door interaction
+• Orange/purple theme logic
+• PWA formatting and onboarding
+
+
+---
+
+🧠 Prompt for Replit AI (copy/paste‑ready)
+
+“Create a clean, mobile‑first login and landing page for my PWA called Knock.
+This page should act as both the login screen and the landing page.
+Include the following elements:
+
+---
+
+1. Branding + Headline
+
+• App name: Knock
+• A short onboarding message that explains the app:
+‘Share your availability with the friends or groups you choose, see what people are doing today, browse social calendars, host private events with RSVPs, and knock on someone’s door when they’re free.’
+‘Your calendar glows orange. Friends’ calendars glow purple. Tap to toggle between them.’
+
+
+---
+
+2. PWA‑friendly layout
+
+• Full‑screen mobile layout
+• Centered content
+• Large, tappable buttons
+• Responsive design
+• Works well when added to the home screen
+• Avoids browser chrome issues
+• Uses safe‑area insets for iOS
+
+
+---
+
+3. Login + Signup
+
+• Two buttons: Log In and Sign Up
+• Buttons should be large, rounded, and easy to tap
+• Use a simple email/password or OAuth placeholder
+
+
+---
+
+4. Add‑to‑Home‑Screen Prompt
+
+• A small note or icon that says:
+‘Add Knock to your home screen for the best experience.’
+
+
+---
+
+5. Visual Style
+
+• Clean, modern, minimal
+• Soft colors
+• Rounded cards
+• Friendly typography
+• Orange theme when viewing your own calendar
+• Purple theme when viewing a friend’s calendar
+• Enough spacing for touch targets
+
+
+---
+
+6. PWA Requirements
+
+• Include the correct meta tags for PWA behavior
+• Link to the manifest.json
+• Ensure the page works offline with the service worker
+• Make the page load fast and feel app‑like
+
+
+---
+
+7. Optional
+
+• A simple illustration or icon (e.g., a door or knock symbol)
+• A short feature list
+• A footer with tiny text like ‘Made with Knock’
+
+
+---
+
+Make sure the final result looks like a polished mobile app home screen, not a website.”
+
+---
+
+If you want, I can also generate a styled copy button for this updated version, or help you preview what the layout might look like visually. Just say the word.
