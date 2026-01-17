@@ -41,6 +41,12 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
   // Initialize with currentDate centered (currentDate is today on app load)
   const [mobileStartIndex, setMobileStartIndex] = useState(() => getMobileStartIndexForDate(currentDate));
+  // Refs to always have current values in animation callbacks (avoid stale closures)
+  const mobileStartIndexRef = useRef(mobileStartIndex);
+  const currentDateRef = useRef(currentDate);
+  mobileStartIndexRef.current = mobileStartIndex;
+  currentDateRef.current = currentDate;
+  
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const calendarContainerRef = useRef<HTMLDivElement>(null);
   const [isJumpingToToday, setIsJumpingToToday] = useState(false);
@@ -235,16 +241,20 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             stiffness: 300, 
             damping: 30,
             onComplete: () => {
+              // Use refs to get current values (avoid stale closure)
+              const currentIndex = mobileStartIndexRef.current;
+              const currentDateValue = currentDateRef.current;
+              
               // Batch all state updates together - React will batch these
               // The navigationVersion increment triggers a layout effect to reset offset
               setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
               
-              const newIndex = mobileStartIndex + daysToMove;
+              const newIndex = currentIndex + daysToMove;
               if (newIndex >= 7) {
-                onDateChange?.(addDays(currentDate, 7));
+                onDateChange?.(addDays(currentDateValue, 7));
                 setMobileStartIndex(newIndex - 7);
               } else if (newIndex < 0) {
-                onDateChange?.(subDays(currentDate, 7));
+                onDateChange?.(subDays(currentDateValue, 7));
                 setMobileStartIndex(7 + newIndex);
               } else {
                 setMobileStartIndex(newIndex);
@@ -289,7 +299,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       container.removeEventListener('touchend', handleTouchEnd);
       container.removeEventListener('touchcancel', handleTouchCancel);
     };
-  }, [isMobile, dragOffset, mobileStartIndex, currentDate, onDateChange, setNavigationVersion]);
+  }, [isMobile, dragOffset, onDateChange]);
 
   // Reset swipe direction after animation
   useEffect(() => {
