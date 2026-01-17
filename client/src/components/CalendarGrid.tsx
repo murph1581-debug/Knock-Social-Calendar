@@ -191,9 +191,17 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       if (axisLockRef.current === 'horizontal') {
         e.preventDefault();
         e.stopPropagation();
-        dragOffset.set(deltaX);
         
-        // Track touch history for velocity calculation
+        // Apply a visual deadzone - don't show movement until drag exceeds threshold
+        // This prevents small accidental drags from causing visible event shifting
+        const visualDeadzone = 20;
+        let visualOffset = 0;
+        if (Math.abs(deltaX) > visualDeadzone) {
+          visualOffset = deltaX > 0 ? deltaX - visualDeadzone : deltaX + visualDeadzone;
+        }
+        dragOffset.set(visualOffset);
+        
+        // Track touch history for velocity calculation (use actual deltaX, not adjusted)
         touchHistoryRef.current.push({ x: touch.clientX, time: Date.now() });
         if (touchHistoryRef.current.length > 3) {
           touchHistoryRef.current.shift();
