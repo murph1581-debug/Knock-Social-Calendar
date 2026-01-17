@@ -248,9 +248,14 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         }
         
         if (daysToMove !== 0) {
-          // INSTANT transition - no animation to avoid flash/glitch
+          // Reset drag offset
           dragOffset.jump(0);
-          combinedOffset.jump(baseOffsetRef.current);
+          
+          // Start with content slightly offset (coming from the direction of swipe)
+          // and animate it gently rolling into place
+          const rollDistance = dayWidth * 0.3; // Small offset for subtle roll effect
+          const startOffset = baseOffsetRef.current + (daysToMove > 0 ? rollDistance : -rollDistance);
+          combinedOffset.jump(startOffset);
           
           const currentIndex = mobileStartIndexRef.current;
           const currentDateValue = currentDateRef.current;
@@ -274,9 +279,20 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           }
           
           setNavigationVersion(v => v + 1);
+          
+          // Gentle roll animation to center
+          animate(combinedOffset, baseOffsetRef.current, {
+            type: "tween",
+            duration: 0.3,
+            ease: [0.25, 0.1, 0.25, 1],
+          });
         } else {
-          // Snap back to original position - instant
-          dragOffset.jump(0);
+          // Snap back to original position - gentle roll
+          animate(dragOffset, 0, {
+            type: "tween",
+            duration: 0.2,
+            ease: [0.25, 0.1, 0.25, 1],
+          });
         }
       }
       
