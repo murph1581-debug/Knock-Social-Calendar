@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
 import { useMemo } from "react";
@@ -35,6 +35,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
       return res.json();
     },
     enabled,
+    placeholderData: keepPreviousData, // Keep showing old data while fetching new date range
   });
 
   // Expand recurring entries
