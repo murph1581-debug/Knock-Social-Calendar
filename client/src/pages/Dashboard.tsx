@@ -16,7 +16,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft } from "lucide-react";
 import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
@@ -561,17 +561,17 @@ export default function Dashboard() {
           </div>
 
           {/* Right section - Mobile: spread out evenly, Desktop: user section on right */}
-          <div className="flex-1 lg:flex-none flex items-center justify-between lg:justify-end gap-2 lg:gap-3 pr-2 lg:pr-0">
+          <div className="flex-1 lg:flex-none flex items-center justify-end gap-1 lg:gap-3 pr-1 lg:pr-0 min-w-0">
             {/* Mobile: My Knock button when viewing friend's calendar */}
             {selectedFriend && (
               <Button 
                 variant="outline" 
-                size="sm" 
+                size="icon" 
                 onClick={() => setSelectedFriend(undefined)} 
-                className="lg:hidden h-8 px-3 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" 
+                className="lg:hidden h-8 w-8 bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" 
                 data-testid="button-back-to-me-mobile"
               >
-                My Knock
+                <ArrowLeft className="w-4 h-4" />
               </Button>
             )}
 
@@ -581,8 +581,8 @@ export default function Dashboard() {
                 <PopoverTrigger asChild>
                   <Button 
                     variant="outline" 
-                    size="sm" 
-                    className="lg:hidden h-8 px-2 text-xs font-medium bg-purple-50 border-purple-200 text-purple-600 hover:bg-purple-100 shrink-0"
+                    size="icon" 
+                    className="lg:hidden h-8 w-8 bg-purple-50 border-purple-200 text-purple-600 hover:bg-purple-100 shrink-0"
                     data-testid="button-request-availability-mobile"
                   >
                     <Hand className="w-4 h-4" />
