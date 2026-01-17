@@ -256,29 +256,30 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             duration: 0.25,
             ease: [0.25, 0.1, 0.25, 1],
             onComplete: () => {
-              // Reset offsets instantly
+              const currentIndex = mobileStartIndexRef.current;
+              const currentDateValue = currentDateRef.current;
+              const newIndex = currentIndex + daysToMove;
+              
+              // Reset offsets BEFORE any state changes
               dragOffset.jump(0);
               combinedOffset.jump(baseOffsetRef.current);
               
-              const currentIndex = mobileStartIndexRef.current;
-              const currentDateValue = currentDateRef.current;
-              
+              // Update all state synchronously
               setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
               
-              const newIndex = currentIndex + daysToMove;
               if (newIndex >= 7) {
                 isSwipeNavigatingRef.current = true;
-                onDateChange?.(addDays(currentDateValue, 7));
-                setMobileStartIndex(newIndex - 7);
                 mobileStartIndexRef.current = newIndex - 7;
+                setMobileStartIndex(newIndex - 7);
+                onDateChange?.(addDays(currentDateValue, 7));
               } else if (newIndex < 0) {
                 isSwipeNavigatingRef.current = true;
-                onDateChange?.(subDays(currentDateValue, 7));
-                setMobileStartIndex(7 + newIndex);
                 mobileStartIndexRef.current = 7 + newIndex;
+                setMobileStartIndex(7 + newIndex);
+                onDateChange?.(subDays(currentDateValue, 7));
               } else {
-                setMobileStartIndex(newIndex);
                 mobileStartIndexRef.current = newIndex;
+                setMobileStartIndex(newIndex);
               }
               
               setNavigationVersion(v => v + 1);
