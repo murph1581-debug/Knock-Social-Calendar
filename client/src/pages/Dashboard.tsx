@@ -483,8 +483,11 @@ export default function Dashboard() {
 
           <div className="flex items-center gap-2 lg:gap-6">
             {/* Date Navigation with Month Picker */}
-            <div className="flex items-center bg-gray-100 rounded-lg p-1">
-              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
+            <div className={cn(
+              "flex items-center bg-gray-100 rounded-lg p-1 border-2",
+              selectedFriend ? "border-purple-400" : "border-orange-400"
+            )}>
+              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="hidden lg:flex h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
                 <ChevronLeft className="w-4 h-4" />
               </Button>
               <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
@@ -538,7 +541,7 @@ export default function Dashboard() {
                   </div>
                 </PopoverContent>
               </Popover>
-              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(addWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-next-week">
+              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(addWeeks(currentDate, 1))} className="hidden lg:flex h-8 w-8 hover:bg-white shadow-none" data-testid="button-next-week">
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
