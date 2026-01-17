@@ -248,45 +248,51 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         }
         
         if (daysToMove !== 0) {
-          // INSTANT transition - no animation, just swap immediately
-          // This eliminates all bounce/flash issues
-          dragOffset.jump(0);
-          combinedOffset.jump(baseOffsetRef.current);
-          
-          // Use refs to get current values (avoid stale closure)
+          // First, update state immediately so new content is ready
           const currentIndex = mobileStartIndexRef.current;
           const currentDateValue = currentDateRef.current;
           
-          // Batch all state updates together - React will batch these
           setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
           
           const newIndex = currentIndex + daysToMove;
           if (newIndex >= 7) {
-            // Set flag to prevent useEffect from resetting mobileStartIndex
             isSwipeNavigatingRef.current = true;
             onDateChange?.(addDays(currentDateValue, 7));
             setMobileStartIndex(newIndex - 7);
-            // Update ref immediately so next swipe has correct value
             mobileStartIndexRef.current = newIndex - 7;
           } else if (newIndex < 0) {
-            // Set flag to prevent useEffect from resetting mobileStartIndex
             isSwipeNavigatingRef.current = true;
             onDateChange?.(subDays(currentDateValue, 7));
             setMobileStartIndex(7 + newIndex);
-            // Update ref immediately so next swipe has correct value
             mobileStartIndexRef.current = 7 + newIndex;
           } else {
             setMobileStartIndex(newIndex);
-            // Update ref immediately so next swipe has correct value
             mobileStartIndexRef.current = newIndex;
           }
           
-          // Trigger re-render
+          // Reset drag offset immediately
+          dragOffset.jump(0);
+          
+          // Calculate where combined offset should start (offset by the days moved)
+          // and animate it gently rolling to the base position
+          const startOffset = baseOffsetRef.current - (daysToMove * dayWidth);
+          combinedOffset.jump(startOffset);
+          
+          // Gentle roll animation to center position
+          animate(combinedOffset, baseOffsetRef.current, {
+            type: "tween",
+            duration: 0.35,
+            ease: [0.25, 0.1, 0.25, 1], // Smooth ease-out curve
+          });
+          
           setNavigationVersion(v => v + 1);
         } else {
-          // Snap back to original position - instant
-          dragOffset.jump(0);
-          combinedOffset.jump(baseOffsetRef.current);
+          // Snap back to original position - gentle roll back
+          animate(dragOffset, 0, { 
+            type: "tween", 
+            duration: 0.3, 
+            ease: [0.25, 0.1, 0.25, 1]
+          });
         }
       }
       
