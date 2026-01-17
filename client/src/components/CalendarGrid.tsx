@@ -50,6 +50,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const calendarContainerRef = useRef<HTMLDivElement>(null);
   const [isJumpingToToday, setIsJumpingToToday] = useState(false);
+  const isSwipeNavigatingRef = useRef(false); // Flag to prevent useEffect from resetting mobileStartIndex during swipe
   const isInitialMount = useRef(true);
   const [hoveredEventId, setHoveredEventId] = useState<number | null>(null);
 
@@ -251,13 +252,23 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               
               const newIndex = currentIndex + daysToMove;
               if (newIndex >= 7) {
+                // Set flag to prevent useEffect from resetting mobileStartIndex
+                isSwipeNavigatingRef.current = true;
                 onDateChange?.(addDays(currentDateValue, 7));
                 setMobileStartIndex(newIndex - 7);
+                // Update ref immediately so next swipe has correct value
+                mobileStartIndexRef.current = newIndex - 7;
               } else if (newIndex < 0) {
+                // Set flag to prevent useEffect from resetting mobileStartIndex
+                isSwipeNavigatingRef.current = true;
                 onDateChange?.(subDays(currentDateValue, 7));
                 setMobileStartIndex(7 + newIndex);
+                // Update ref immediately so next swipe has correct value
+                mobileStartIndexRef.current = 7 + newIndex;
               } else {
                 setMobileStartIndex(newIndex);
+                // Update ref immediately so next swipe has correct value
+                mobileStartIndexRef.current = newIndex;
               }
               
               // Trigger the layout effect to reset offset synchronously with the render
@@ -310,10 +321,15 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   }, [swipeDirection, mobileStartIndex]);
 
   // Reset mobileStartIndex when currentDate changes externally (e.g., month picker or week buttons)
-  // Skip reset on initial mount (to preserve centered position) and when isJumpingToToday is true
+  // Skip reset on initial mount, when isJumpingToToday is true, or during swipe navigation
   useEffect(() => {
     if (isInitialMount.current) {
       isInitialMount.current = false;
+      return;
+    }
+    // Skip reset during swipe navigation (we set mobileStartIndex ourselves)
+    if (isSwipeNavigatingRef.current) {
+      isSwipeNavigatingRef.current = false;
       return;
     }
     if (!isJumpingToToday) {
