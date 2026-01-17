@@ -118,9 +118,15 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   // Combined transform: base offset (to hide extra days) + drag offset
   const combinedOffset = useMotionValue(0);
   
+  // Flag to skip subscription updates during navigation roll animation
+  const skipCombinedUpdateRef = useRef(false);
+  
   // Update combined offset whenever drag changes
   useEffect(() => {
     const updateCombined = () => {
+      // Skip if we're in the middle of a navigation roll animation
+      if (skipCombinedUpdateRef.current) return;
+      
       const newValue = baseOffsetRef.current + dragOffset.get();
       // Use jump for instant updates when at base position (no animation)
       if (dragOffset.get() === 0) {
@@ -248,6 +254,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         }
         
         if (daysToMove !== 0) {
+          // Prevent subscription from overwriting our animation
+          skipCombinedUpdateRef.current = true;
+          
           // Reset drag offset
           dragOffset.jump(0);
           
@@ -285,6 +294,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             type: "tween",
             duration: 0.5,
             ease: [0.25, 0.1, 0.25, 1],
+            onComplete: () => {
+              skipCombinedUpdateRef.current = false;
+            }
           });
         } else {
           // Snap back to original position - gentle roll
