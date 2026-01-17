@@ -97,10 +97,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   }, [isMobile]);
 
   // For mobile, pre-render 3-4 weeks of days for smooth scrolling without glitches
+  // Uses mobileStartIndex state which triggers re-render when edge refresh happens
   const getVisibleDays = () => {
     if (!isMobile) return allDays;
     
-    // Pre-render 21 days before and 21 days after the current view (6 weeks total + current = 7 weeks)
+    // Pre-render 21 days before and 27 days after the current view (7 weeks total)
     // This allows smooth swiping without re-rendering
     const baseDay = addDays(weekStart, mobileStartIndex);
     const days: Date[] = [];
@@ -164,10 +165,15 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   
   // Reset offset synchronously when navigation happens (prevents flash)
   useLayoutEffect(() => {
-    if (navigationVersion > 0) {
-      dragOffset.set(0);
+    if (navigationVersion > 0 && isMobile && dayWidthRef.current > 0) {
+      // Reset everything for the newly rendered days
+      const dayWidth = dayWidthRef.current;
+      baseOffsetRef.current = -21 * dayWidth;
+      dragOffset.jump(0);
+      combinedOffset.jump(-21 * dayWidth);
+      mobileStartIndexRef.current = 0;
     }
-  }, [navigationVersion, dragOffset]);
+  }, [navigationVersion, dragOffset, combinedOffset, isMobile]);
 
   // Native touch handlers for proper axis locking (passive: false required)
   useEffect(() => {
@@ -290,15 +296,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 // Need to refresh - center the pre-rendered range on current position
                 isSwipeNavigatingRef.current = true;
                 
-                // Reset to center the view on the current visible date
-                mobileStartIndexRef.current = 0;
+                // Update state to trigger re-render with new days
+                // The useLayoutEffect will reset the offset after render
                 setMobileStartIndex(0);
                 onDateChange?.(visibleCenterDate); // This triggers data refresh
-                
-                // Reset base offset for the refreshed content
-                baseOffsetRef.current = -21 * dayWidth;
-                combinedOffset.jump(-21 * dayWidth);
-                
                 setNavigationVersion(v => v + 1);
               } else {
                 // Just update the month header display without re-rendering
