@@ -81,8 +81,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         const containerWidth = calendarContainerRef.current.offsetWidth;
         const timeColumnWidth = 40; // 2.5rem = 40px
         dayWidthRef.current = (containerWidth - timeColumnWidth) / 3;
-        // Update base offset (to hide the 3 extra days on the left)
-        baseOffsetRef.current = -3 * dayWidthRef.current;
+        // Update base offset (to hide the 21 extra days on the left)
+        baseOffsetRef.current = -21 * dayWidthRef.current;
       }
     };
     
@@ -93,24 +93,25 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     return () => window.removeEventListener('resize', updateDayWidth);
   }, [isMobile]);
 
-  // For mobile, render extra days on each side for continuous scrolling effect
+  // For mobile, pre-render 3-4 weeks of days for smooth scrolling without glitches
   const getVisibleDays = () => {
     if (!isMobile) return allDays;
     
-    // Calculate the base start day for the visible window
+    // Pre-render 21 days before and 21 days after the current view (6 weeks total + current = 7 weeks)
+    // This allows smooth swiping without re-rendering
     const baseDay = addDays(weekStart, mobileStartIndex);
-    // Render 3 extra days on each side for smooth continuous scrolling
-    return [
-      subDays(baseDay, 3),
-      subDays(baseDay, 2),
-      subDays(baseDay, 1),
-      baseDay, 
-      addDays(baseDay, 1), 
-      addDays(baseDay, 2),
-      addDays(baseDay, 3),
-      addDays(baseDay, 4),
-      addDays(baseDay, 5),
-    ];
+    const days: Date[] = [];
+    
+    // 21 days before (3 weeks)
+    for (let i = 21; i >= 1; i--) {
+      days.push(subDays(baseDay, i));
+    }
+    // Current day and 27 days after (4 weeks total from current position)
+    for (let i = 0; i <= 27; i++) {
+      days.push(addDays(baseDay, i));
+    }
+    
+    return days; // 49 days total (7 weeks)
   };
   
   const visibleDays = getVisibleDays();
@@ -247,40 +248,50 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         }
         
         if (daysToMove !== 0) {
-          // Animate from current position to snap position, THEN update state
-          const targetOffset = -daysToMove * dayWidth;
+          // Calculate the new base offset (just slide, no re-rendering!)
+          const newBaseOffset = baseOffsetRef.current + (-daysToMove * dayWidth);
           
-          animate(dragOffset, targetOffset, {
+          // Animate the dragOffset to snap position, then update base offset
+          const targetDragOffset = -daysToMove * dayWidth;
+          
+          animate(dragOffset, targetDragOffset, {
             type: "tween",
-            duration: 1.5, // Very slow for testing
-            ease: "easeOut",
+            duration: 0.25, // Fast snap
+            ease: [0.25, 0.1, 0.25, 1],
             onComplete: () => {
-              // Reset everything instantly after animation
+              // Update base offset to new position and reset drag
+              baseOffsetRef.current = newBaseOffset;
               dragOffset.jump(0);
-              combinedOffset.jump(baseOffsetRef.current);
+              combinedOffset.jump(newBaseOffset);
               
+              // Update mobileStartIndex to track which day is in view
               const currentIndex = mobileStartIndexRef.current;
-              const currentDateValue = currentDateRef.current;
               const newIndex = currentIndex + daysToMove;
+              mobileStartIndexRef.current = newIndex;
               
-              setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
-              
-              if (newIndex >= 7) {
+              // Check if we're getting close to the edge of pre-rendered days
+              // We have 21 days before and 27 days after
+              // If within 7 days of edge, refresh the pre-rendered range
+              if (newIndex < -14 || newIndex > 20) {
+                // Need to refresh - center the pre-rendered range on current position
                 isSwipeNavigatingRef.current = true;
-                mobileStartIndexRef.current = newIndex - 7;
-                setMobileStartIndex(newIndex - 7);
-                onDateChange?.(addDays(currentDateValue, 7));
-              } else if (newIndex < 0) {
-                isSwipeNavigatingRef.current = true;
-                mobileStartIndexRef.current = 7 + newIndex;
-                setMobileStartIndex(7 + newIndex);
-                onDateChange?.(subDays(currentDateValue, 7));
-              } else {
-                mobileStartIndexRef.current = newIndex;
-                setMobileStartIndex(newIndex);
+                const currentDateValue = currentDateRef.current;
+                
+                // Calculate how many weeks we've moved
+                const weeksToMove = Math.floor(newIndex / 7);
+                const newDate = addDays(currentDateValue, weeksToMove * 7);
+                const newIndexInWeek = newIndex - (weeksToMove * 7);
+                
+                mobileStartIndexRef.current = newIndexInWeek;
+                setMobileStartIndex(newIndexInWeek);
+                onDateChange?.(newDate);
+                
+                // Reset base offset for the refreshed content
+                baseOffsetRef.current = -21 * dayWidth;
+                combinedOffset.jump(-21 * dayWidth);
+                
+                setNavigationVersion(v => v + 1);
               }
-              
-              setNavigationVersion(v => v + 1);
             }
           });
         } else {
@@ -607,7 +618,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         {/* Wrapper for days - takes remaining space and clips overflow */}
         <div className="flex-1 overflow-hidden">
           <motion.div 
-            className={cn("flex", isMobile ? "w-[300%]" : "grid grid-cols-7")}
+            className={cn("flex", isMobile ? "w-[1633%]" : "grid grid-cols-7")}
             style={isMobile ? { x: combinedOffset } : undefined}
           >
             {visibleDays.map((day, index) => (
@@ -615,7 +626,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 key={day.toString()} 
                 className={cn(
                   "p-2 md:p-3 text-center border-r last:border-r-0 shrink-0",
-                  isMobile ? "w-[11.11%]" : "", // 9 days at 11.11% each = 100% of the 300% wide container, showing 3 days at once
+                  isMobile ? "w-[2.04%]" : "", // 49 days at 2.04% each = 100% of the 1633% wide container, showing 3 days at once
                   isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
                 )}
               >
@@ -654,7 +665,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           <div className="flex-1 overflow-hidden">
             {/* Days Columns with smooth drag */}
             <motion.div
-              className={cn("flex", isMobile ? "w-[300%]" : "grid grid-cols-7")}
+              className={cn("flex", isMobile ? "w-[1633%]" : "grid grid-cols-7")}
               style={isMobile ? { x: combinedOffset } : undefined}
             >
               {visibleDays.map((day) => {
@@ -670,7 +681,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 const overlapPositions = calculateOverlapPositions(dayEntries, day);
 
                 return (
-                  <div key={day.toString()} className={cn("relative border-r last:border-r-0 group shrink-0", isMobile ? "w-[11.11%]" : "")}>
+                  <div key={day.toString()} className={cn("relative border-r last:border-r-0 group shrink-0", isMobile ? "w-[2.04%]" : "")}>
                 {/* Background grid lines */}
                 {hours.map((hour) => (
                   <div 
