@@ -121,7 +121,13 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   // Update combined offset whenever drag changes
   useEffect(() => {
     const updateCombined = () => {
-      combinedOffset.set(baseOffsetRef.current + dragOffset.get());
+      const newValue = baseOffsetRef.current + dragOffset.get();
+      // Use jump for instant updates when at base position (no animation)
+      if (dragOffset.get() === 0) {
+        combinedOffset.jump(newValue);
+      } else {
+        combinedOffset.set(newValue);
+      }
     };
     updateCombined();
     const unsubscribe = dragOffset.on("change", updateCombined);
@@ -250,9 +256,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             duration: 0.2,
             ease: "easeOut",
             onComplete: () => {
-              // CRITICAL: Reset offset FIRST, synchronously, before any state updates
+              // CRITICAL: Reset both offsets FIRST, synchronously, before any state updates
               // This prevents the visual bounce when new content renders
               dragOffset.jump(0);
+              combinedOffset.jump(baseOffsetRef.current);
               
               // Use refs to get current values (avoid stale closure)
               const currentIndex = mobileStartIndexRef.current;
