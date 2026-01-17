@@ -43,9 +43,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   // Initialize with currentDate centered (currentDate is today on app load)
   const [mobileStartIndex, setMobileStartIndex] = useState(() => getMobileStartIndexForDate(currentDate));
   // Refs to always have current values in animation callbacks (avoid stale closures)
+  // Note: mobileStartIndexRef is updated ONLY by swipes and edge refresh, NOT on every render
+  // This prevents random re-renders from resetting our swipe position
   const mobileStartIndexRef = useRef(mobileStartIndex);
   const currentDateRef = useRef(currentDate);
-  mobileStartIndexRef.current = mobileStartIndex;
+  // Only update currentDateRef (it's read-only from props), NOT mobileStartIndexRef
   currentDateRef.current = currentDate;
   
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -369,6 +371,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       return;
     }
     if (!isJumpingToToday) {
+      mobileStartIndexRef.current = 0; // Sync ref with state
       setMobileStartIndex(0);
     }
     // Only trigger on currentDate changes, not on isJumpingToToday changes
