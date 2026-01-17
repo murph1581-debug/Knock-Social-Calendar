@@ -52,6 +52,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const calendarContainerRef = useRef<HTMLDivElement>(null);
+  const daysWrapperRef = useRef<HTMLDivElement>(null);
   const [isJumpingToToday, setIsJumpingToToday] = useState(false);
   const isSwipeNavigatingRef = useRef(false); // Flag to prevent useEffect from resetting mobileStartIndex during swipe
   const isInitialMount = useRef(true);
@@ -81,21 +82,25 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   // Calculate day column width for drag calculations (recompute on resize)
   useEffect(() => {
     const updateDayWidth = () => {
-      if (isMobile && calendarContainerRef.current) {
-        const containerWidth = calendarContainerRef.current.offsetWidth;
-        const timeColumnWidth = 40; // 2.5rem = 40px
-        dayWidthRef.current = (containerWidth - timeColumnWidth) / 3;
+      if (isMobile && daysWrapperRef.current) {
+        // Measure the actual wrapper width (the flex-1 container that holds the days)
+        const wrapperWidth = daysWrapperRef.current.offsetWidth;
+        dayWidthRef.current = wrapperWidth / 3;
         // Update base offset (to hide the 21 extra days on the left)
         baseOffsetRef.current = -21 * dayWidthRef.current;
         setIsPositionInitialized(true);
       }
     };
     
-    updateDayWidth();
+    // Small delay to ensure DOM is ready
+    const timer = setTimeout(updateDayWidth, 50);
     
     // Listen for resize events to update width on orientation change
     window.addEventListener('resize', updateDayWidth);
-    return () => window.removeEventListener('resize', updateDayWidth);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('resize', updateDayWidth);
+    };
   }, [isMobile]);
 
   // For mobile, pre-render 3-4 weeks of days for smooth scrolling without glitches
@@ -639,7 +644,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           </Popover>
         </div>
         {/* Wrapper for days - takes remaining space and clips overflow */}
-        <div className="flex-1 overflow-hidden">
+        <div ref={daysWrapperRef} className="flex-1 overflow-hidden">
           <motion.div 
             className={cn("flex", isMobile ? "" : "grid grid-cols-7")}
             style={isMobile ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
