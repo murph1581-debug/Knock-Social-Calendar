@@ -118,17 +118,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   // Combined transform: base offset (to hide extra days) + drag offset
   const combinedOffset = useMotionValue(0);
   
-  // Flag to skip subscription updates during navigation roll animation
-  const skipCombinedUpdateRef = useRef(false);
-  
   // Update combined offset whenever drag changes
   useEffect(() => {
     const updateCombined = () => {
-      // Skip if we're in the middle of a navigation roll animation
-      if (skipCombinedUpdateRef.current) return;
-      
       const newValue = baseOffsetRef.current + dragOffset.get();
-      // Use jump for instant updates when at base position (no animation)
       if (dragOffset.get() === 0) {
         combinedOffset.jump(newValue);
       } else {
@@ -254,18 +247,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         }
         
         if (daysToMove !== 0) {
-          // Prevent subscription from overwriting our animation
-          skipCombinedUpdateRef.current = true;
-          
-          // Capture current visual position before resetting
-          const currentVisualOffset = combinedOffset.get();
-          
-          // Reset drag offset
+          // Instant transition - reset everything immediately
           dragOffset.jump(0);
-          
-          // Keep content at its current visual position (no jump)
-          // Then we'll animate from here to the final position
-          combinedOffset.jump(currentVisualOffset);
+          combinedOffset.jump(baseOffsetRef.current);
           
           const currentIndex = mobileStartIndexRef.current;
           const currentDateValue = currentDateRef.current;
@@ -289,16 +273,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           }
           
           setNavigationVersion(v => v + 1);
-          
-          // Gentle roll animation to center
-          animate(combinedOffset, baseOffsetRef.current, {
-            type: "tween",
-            duration: 0.5,
-            ease: [0.25, 0.1, 0.25, 1],
-            onComplete: () => {
-              skipCombinedUpdateRef.current = false;
-            }
-          });
         } else {
           // Snap back to original position - gentle roll
           animate(dragOffset, 0, {
