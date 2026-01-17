@@ -642,7 +642,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           <div className="flex-1 overflow-hidden">
             {/* Days Columns with smooth drag */}
             <motion.div
-              key={`days-${visibleDays[0]?.toString()}`}
               className={cn("flex", isMobile ? "w-[300%]" : "grid grid-cols-7")}
               style={isMobile ? { x: combinedOffset } : undefined}
             >
