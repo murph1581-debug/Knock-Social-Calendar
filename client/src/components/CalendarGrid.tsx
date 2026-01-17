@@ -51,12 +51,14 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   
   // Smooth drag scrolling state
   const dragOffset = useMotionValue(0);
+  const baseOffsetRef = useRef(0);
   const touchStartRef = useRef<{ x: number; y: number; time: number } | null>(null);
   const touchHistoryRef = useRef<{ x: number; time: number }[]>([]);
   const axisLockRef = useRef<'horizontal' | 'vertical' | null>(null);
   const isDraggingRef = useRef(false);
   const [isDragging, setIsDragging] = useState(false);
   const dayWidthRef = useRef(0);
+  
   
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -72,6 +74,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         const containerWidth = calendarContainerRef.current.offsetWidth;
         const timeColumnWidth = 40; // 2.5rem = 40px
         dayWidthRef.current = (containerWidth - timeColumnWidth) / 3;
+        // Update base offset (to hide the 3 extra days on the left)
+        baseOffsetRef.current = -3 * dayWidthRef.current;
       }
     };
     
@@ -82,17 +86,40 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     return () => window.removeEventListener('resize', updateDayWidth);
   }, [isMobile]);
 
-  // For mobile, always show exactly 3 days - extend into next/prev week if needed
+  // For mobile, render extra days on each side for continuous scrolling effect
   const getVisibleDays = () => {
     if (!isMobile) return allDays;
     
     // Calculate the base start day for the visible window
     const baseDay = addDays(weekStart, mobileStartIndex);
-    // Always return exactly 3 consecutive days
-    return [baseDay, addDays(baseDay, 1), addDays(baseDay, 2)];
+    // Render 3 extra days on each side for smooth continuous scrolling
+    return [
+      subDays(baseDay, 3),
+      subDays(baseDay, 2),
+      subDays(baseDay, 1),
+      baseDay, 
+      addDays(baseDay, 1), 
+      addDays(baseDay, 2),
+      addDays(baseDay, 3),
+      addDays(baseDay, 4),
+      addDays(baseDay, 5),
+    ];
   };
   
   const visibleDays = getVisibleDays();
+  
+  // Combined transform: base offset (to hide extra days) + drag offset
+  const combinedOffset = useMotionValue(0);
+  
+  // Update combined offset whenever drag changes
+  useEffect(() => {
+    const updateCombined = () => {
+      combinedOffset.set(baseOffsetRef.current + dragOffset.get());
+    };
+    updateCombined();
+    const unsubscribe = dragOffset.on("change", updateCombined);
+    return () => unsubscribe();
+  }, [dragOffset, combinedOffset]);
 
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
   
@@ -492,34 +519,37 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             </PopoverContent>
           </Popover>
         </div>
-        <motion.div 
-          className={cn("flex flex-1", isMobile ? "" : "grid grid-cols-7")}
-          style={isMobile ? { x: dragOffset } : undefined}
-        >
-          {visibleDays.map((day) => (
-            <div 
-              key={day.toString()} 
-              className={cn(
-                "p-2 md:p-3 text-center border-r last:border-r-0 transition-colors",
-                isMobile ? "flex-1" : "",
-                isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
-              )}
-            >
-              <div className={cn(
-                "text-xs md:text-sm font-medium uppercase mb-1", 
-                isToday(day) ? (isFriendCalendar ? "text-purple-600" : "text-primary") : "text-muted-foreground"
-              )}>
-                {format(day, "EEE")}
+        {/* Wrapper for days - takes remaining space and clips overflow */}
+        <div className="flex-1 overflow-hidden">
+          <motion.div 
+            className={cn("flex", isMobile ? "w-[300%]" : "grid grid-cols-7")}
+            style={isMobile ? { x: combinedOffset } : undefined}
+          >
+            {visibleDays.map((day, index) => (
+              <div 
+                key={day.toString()} 
+                className={cn(
+                  "p-2 md:p-3 text-center border-r last:border-r-0 transition-colors shrink-0",
+                  isMobile ? "w-[11.11%]" : "", // 9 days at 11.11% each = 100% of the 300% wide container, showing 3 days at once
+                  isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
+                )}
+              >
+                <div className={cn(
+                  "text-xs md:text-sm font-medium uppercase mb-1", 
+                  isToday(day) ? (isFriendCalendar ? "text-purple-600" : "text-primary") : "text-muted-foreground"
+                )}>
+                  {format(day, "EEE")}
+                </div>
+                <div className={cn(
+                  "text-base md:text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full",
+                  isToday(day) ? `${getTodayHighlightColor()} text-white shadow-md` : "text-foreground"
+                )}>
+                  {format(day, "d")}
+                </div>
               </div>
-              <div className={cn(
-                "text-base md:text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full",
-                isToday(day) ? `${getTodayHighlightColor()} text-white shadow-md` : "text-foreground"
-              )}>
-                {format(day, "d")}
-              </div>
-            </div>
-          ))}
-        </motion.div>
+            ))}
+          </motion.div>
+        </div>
       </div>
 
       
@@ -535,15 +565,17 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             ))}
           </div>
 
-          {/* Days Columns with smooth drag */}
-          <motion.div
-            key={`days-${visibleDays[0]?.toString()}`}
-            className={cn("flex flex-1", !isMobile && "grid grid-cols-7")}
-            style={isMobile ? { x: dragOffset } : undefined}
-            initial={swipeDirection ? { opacity: 0.5 } : false}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.15 }}
-          >
+          {/* Wrapper for days columns - takes remaining space */}
+          <div className="flex-1 overflow-hidden">
+            {/* Days Columns with smooth drag */}
+            <motion.div
+              key={`days-${visibleDays[0]?.toString()}`}
+              className={cn("flex", isMobile ? "w-[300%]" : "grid grid-cols-7")}
+              style={isMobile ? { x: combinedOffset } : undefined}
+              initial={swipeDirection ? { opacity: 0.5 } : false}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.15 }}
+            >
               {visibleDays.map((day) => {
                 // For entries, check if the event overlaps with this day (handles multi-day events)
                 const dayStart = startOfDay(day);
@@ -557,7 +589,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 const overlapPositions = calculateOverlapPositions(dayEntries, day);
 
                 return (
-                  <div key={day.toString()} className={cn("relative border-r last:border-r-0 group", isMobile && "flex-1")}>
+                  <div key={day.toString()} className={cn("relative border-r last:border-r-0 group shrink-0", isMobile ? "w-[11.11%]" : "")}>
                 {/* Background grid lines */}
                 {hours.map((hour) => (
                   <div 
@@ -628,6 +660,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 );
               })}
             </motion.div>
+          </div>
         </div>
       </div>
     </div>
