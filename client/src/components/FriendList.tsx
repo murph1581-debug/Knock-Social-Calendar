@@ -78,7 +78,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
 
       <ScrollArea className="flex-1">
         <div className="p-4 space-y-6">
-          {/* My Calendar Button */}
+          {/* My Knockboard Button */}
           <Button 
             variant={isViewingOwnCalendar ? "default" : "outline"}
             className="w-full gap-2 justify-start"
@@ -86,7 +86,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             data-testid="button-my-calendar"
           >
             <Calendar className="w-4 h-4" />
-            My Calendar
+            My Knockboard
           </Button>
 
           {/* Today's Events Button */}

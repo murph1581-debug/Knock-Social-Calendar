@@ -430,7 +430,7 @@ export default function Dashboard() {
             {selectedFriend && (
               <>
                 <Button variant="outline" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 px-4 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" data-testid="button-back-to-me">
-                  My Cal
+                  My Knock
                 </Button>
                 <Popover>
                   <PopoverTrigger asChild>
