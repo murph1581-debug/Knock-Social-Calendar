@@ -641,17 +641,17 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         {/* Wrapper for days - takes remaining space and clips overflow */}
         <div className="flex-1 overflow-hidden">
           <motion.div 
-            className={cn("flex", isMobile ? "w-[1633%]" : "grid grid-cols-7")}
-            style={isMobile ? { x: combinedOffset } : undefined}
+            className={cn("flex", isMobile ? "" : "grid grid-cols-7")}
+            style={isMobile ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
           >
             {visibleDays.map((day, index) => (
               <div 
                 key={day.toString()} 
                 className={cn(
                   "p-2 md:p-3 text-center border-r last:border-r-0 shrink-0",
-                  isMobile ? "w-[2.04%]" : "", // 49 days at 2.04% each = 100% of the 1633% wide container, showing 3 days at once
                   isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
                 )}
+                style={isMobile ? { flexBasis: `${100 / 49}%` } : undefined}
               >
                 <div className={cn(
                   "text-xs md:text-sm font-medium uppercase mb-1", 
@@ -688,8 +688,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           <div className="flex-1 overflow-hidden">
             {/* Days Columns with smooth drag */}
             <motion.div
-              className={cn("flex", isMobile ? "w-[1633%]" : "grid grid-cols-7")}
-              style={isMobile ? { x: combinedOffset } : undefined}
+              className={cn("flex", isMobile ? "" : "grid grid-cols-7")}
+              style={isMobile ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
             >
               {visibleDays.map((day) => {
                 // For entries, check if the event overlaps with this day (handles multi-day events)
@@ -704,7 +704,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 const overlapPositions = calculateOverlapPositions(dayEntries, day);
 
                 return (
-                  <div key={day.toString()} className={cn("relative border-r last:border-r-0 group shrink-0", isMobile ? "w-[2.04%]" : "")}>
+                  <div 
+                    key={day.toString()} 
+                    className={cn("relative border-r last:border-r-0 group shrink-0")}
+                    style={isMobile ? { flexBasis: `${100 / 49}%` } : undefined}
+                  >
                 {/* Background grid lines */}
                 {hours.map((hour) => (
                   <div 
