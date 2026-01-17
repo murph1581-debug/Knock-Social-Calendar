@@ -86,7 +86,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             data-testid="button-my-calendar"
           >
             <Calendar className="w-4 h-4" />
-            My Knockboard
+            Knocklist
           </Button>
 
           {/* Today's Events Button */}
