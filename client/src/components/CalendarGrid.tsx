@@ -248,54 +248,45 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         }
         
         if (daysToMove !== 0) {
-          // Animate to snap position, then update state
-          const targetOffset = -daysToMove * dayWidth;
+          // INSTANT transition - no animation, just swap immediately
+          // This eliminates all bounce/flash issues
+          dragOffset.jump(0);
+          combinedOffset.jump(baseOffsetRef.current);
           
-          animate(dragOffset, targetOffset, { 
-            type: "tween",
-            duration: 0.2,
-            ease: "easeOut",
-            onComplete: () => {
-              // CRITICAL: Reset both offsets FIRST, synchronously, before any state updates
-              // This prevents the visual bounce when new content renders
-              dragOffset.jump(0);
-              combinedOffset.jump(baseOffsetRef.current);
-              
-              // Use refs to get current values (avoid stale closure)
-              const currentIndex = mobileStartIndexRef.current;
-              const currentDateValue = currentDateRef.current;
-              
-              // Batch all state updates together - React will batch these
-              setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
-              
-              const newIndex = currentIndex + daysToMove;
-              if (newIndex >= 7) {
-                // Set flag to prevent useEffect from resetting mobileStartIndex
-                isSwipeNavigatingRef.current = true;
-                onDateChange?.(addDays(currentDateValue, 7));
-                setMobileStartIndex(newIndex - 7);
-                // Update ref immediately so next swipe has correct value
-                mobileStartIndexRef.current = newIndex - 7;
-              } else if (newIndex < 0) {
-                // Set flag to prevent useEffect from resetting mobileStartIndex
-                isSwipeNavigatingRef.current = true;
-                onDateChange?.(subDays(currentDateValue, 7));
-                setMobileStartIndex(7 + newIndex);
-                // Update ref immediately so next swipe has correct value
-                mobileStartIndexRef.current = 7 + newIndex;
-              } else {
-                setMobileStartIndex(newIndex);
-                // Update ref immediately so next swipe has correct value
-                mobileStartIndexRef.current = newIndex;
-              }
-              
-              // Trigger re-render
-              setNavigationVersion(v => v + 1);
-            }
-          });
+          // Use refs to get current values (avoid stale closure)
+          const currentIndex = mobileStartIndexRef.current;
+          const currentDateValue = currentDateRef.current;
+          
+          // Batch all state updates together - React will batch these
+          setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
+          
+          const newIndex = currentIndex + daysToMove;
+          if (newIndex >= 7) {
+            // Set flag to prevent useEffect from resetting mobileStartIndex
+            isSwipeNavigatingRef.current = true;
+            onDateChange?.(addDays(currentDateValue, 7));
+            setMobileStartIndex(newIndex - 7);
+            // Update ref immediately so next swipe has correct value
+            mobileStartIndexRef.current = newIndex - 7;
+          } else if (newIndex < 0) {
+            // Set flag to prevent useEffect from resetting mobileStartIndex
+            isSwipeNavigatingRef.current = true;
+            onDateChange?.(subDays(currentDateValue, 7));
+            setMobileStartIndex(7 + newIndex);
+            // Update ref immediately so next swipe has correct value
+            mobileStartIndexRef.current = 7 + newIndex;
+          } else {
+            setMobileStartIndex(newIndex);
+            // Update ref immediately so next swipe has correct value
+            mobileStartIndexRef.current = newIndex;
+          }
+          
+          // Trigger re-render
+          setNavigationVersion(v => v + 1);
         } else {
-          // Snap back to original position - use tween to avoid bounce
-          animate(dragOffset, 0, { type: "tween", duration: 0.15, ease: "easeOut" });
+          // Snap back to original position - instant
+          dragOffset.jump(0);
+          combinedOffset.jump(baseOffsetRef.current);
         }
       }
       
