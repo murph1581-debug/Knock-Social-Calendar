@@ -174,9 +174,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       }
     }
     
-    // If locked to horizontal, move the calendar and prevent vertical scroll
+    // If locked to horizontal, prevent ALL default behavior (no vertical scroll allowed)
+    // and only track horizontal movement for the calendar
     if (axisLockRef.current === 'horizontal') {
       e.preventDefault();
+      // Only update horizontal offset, ignore vertical movement
       dragOffset.set(deltaX);
       
       // Track touch history for velocity calculation (keep last 3 points for better accuracy)
