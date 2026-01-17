@@ -246,9 +246,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           const targetOffset = -daysToMove * dayWidth;
           
           animate(dragOffset, targetOffset, { 
-            type: "spring", 
-            stiffness: 300, 
-            damping: 30,
+            type: "tween",
+            duration: 0.2,
+            ease: "easeOut",
             onComplete: () => {
               // CRITICAL: Reset offset FIRST, synchronously, before any state updates
               // This prevents the visual bounce when new content renders
@@ -287,8 +287,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             }
           });
         } else {
-          // Snap back to original position
-          animate(dragOffset, 0, { type: "spring", stiffness: 300, damping: 30 });
+          // Snap back to original position - use tween to avoid bounce
+          animate(dragOffset, 0, { type: "tween", duration: 0.15, ease: "easeOut" });
         }
       }
       
@@ -306,7 +306,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       axisLockRef.current = null;
       isDraggingRef.current = false;
       setIsDragging(false);
-      animate(dragOffset, 0, { type: "spring", stiffness: 400, damping: 35 });
+      animate(dragOffset, 0, { type: "tween", duration: 0.15, ease: "easeOut" });
     };
 
     // Add event listeners with passive: false for touchmove to allow preventDefault
