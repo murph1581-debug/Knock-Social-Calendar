@@ -391,13 +391,14 @@ export default function Dashboard() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col h-full min-w-0 bg-gray-50/30">
         {/* Header */}
-        <header className="h-16 border-b bg-white flex items-center justify-between px-4 lg:px-6 shadow-sm z-10">
-          <div className="flex items-center gap-4">
+        <header className="h-16 border-b bg-white flex items-center px-2 lg:px-6 shadow-sm z-10">
+          {/* Left section - hamburger and back buttons */}
+          <div className="flex items-center gap-2 lg:gap-4 shrink-0">
             {/* Mobile Menu */}
             <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" className="lg:hidden h-12 w-16 p-1" data-testid="button-mobile-menu">
-                  <Menu className={`w-14 h-12 stroke-[3] ${selectedFriend ? 'text-purple-500' : 'text-orange-500'}`} />
+                <Button variant="ghost" className="lg:hidden h-12 w-24 p-1" data-testid="button-mobile-menu">
+                  <Menu className={`w-20 h-12 stroke-[3] ${selectedFriend ? 'text-purple-500' : 'text-orange-500'}`} />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 p-0">
@@ -481,19 +482,19 @@ export default function Dashboard() {
             )}
           </div>
 
-          <div className="flex items-center gap-2 lg:gap-6">
-            {/* Date Navigation with Month Picker */}
+          {/* Center section - Month picker (desktop only) */}
+          <div className="hidden lg:flex flex-1 justify-center">
             <div className={cn(
               "flex items-center bg-gray-100 rounded-lg p-1 border-2",
               selectedFriend ? "border-purple-400" : "border-orange-400"
             )}>
-              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="hidden lg:flex h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
+              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
                 <ChevronLeft className="w-4 h-4" />
               </Button>
               <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
                 <PopoverTrigger asChild>
                   <button 
-                    className="px-2 lg:px-4 text-xs lg:text-sm font-bold w-24 lg:w-36 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
+                    className="px-4 text-sm font-bold w-36 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
                     data-testid="button-month-picker"
                   >
                     {format(currentDate, "MMM yyyy")}
@@ -541,16 +542,77 @@ export default function Dashboard() {
                   </div>
                 </PopoverContent>
               </Popover>
-              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(addWeeks(currentDate, 1))} className="hidden lg:flex h-8 w-8 hover:bg-white shadow-none" data-testid="button-next-week">
+              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(addWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-next-week">
                 <ChevronRight className="w-4 h-4" />
               </Button>
+            </div>
+          </div>
+
+          {/* Right section - Mobile: centered icons, Desktop: user section */}
+          <div className="flex-1 lg:flex-none flex items-center justify-center lg:justify-end gap-2 lg:gap-3">
+            {/* Mobile month picker */}
+            <div className={cn(
+              "lg:hidden flex items-center bg-gray-100 rounded-lg p-1 border-2",
+              selectedFriend ? "border-purple-400" : "border-orange-400"
+            )}>
+              <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
+                <PopoverTrigger asChild>
+                  <button 
+                    className="px-2 text-xs font-bold w-24 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
+                    data-testid="button-month-picker-mobile"
+                  >
+                    {format(currentDate, "MMM yyyy")}
+                    <ChevronDown className="w-3 h-3 stroke-[2.5]" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-64 p-3 bg-white dark:bg-gray-900 border shadow-lg" align="center">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => setCurrentDate(setYear(currentDate, getYear(currentDate) - 1))}
+                        className="h-7 w-7"
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </Button>
+                      <span className="font-semibold">{getYear(currentDate)}</span>
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => setCurrentDate(setYear(currentDate, getYear(currentDate) + 1))}
+                        className="h-7 w-7"
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((month, idx) => (
+                        <Button
+                          key={month}
+                          variant={getMonth(currentDate) === idx ? "default" : "ghost"}
+                          size="sm"
+                          className="h-8"
+                          onClick={() => {
+                            setCurrentDate(setMonth(currentDate, idx));
+                            setIsMonthPickerOpen(false);
+                          }}
+                          data-testid={`button-month-mobile-${month.toLowerCase()}`}
+                        >
+                          {month}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
 
             {/* Unified Notifications */}
             <UnifiedNotifications />
 
             {/* User Section */}
-            <div className="flex items-center gap-2 lg:gap-3 lg:pl-6 lg:border-l">
+            <div className="flex items-center gap-1 lg:gap-3 lg:pl-6 lg:border-l">
               <Avatar 
                 className="h-8 w-8 border border-gray-200 cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all" 
                 onClick={() => setIsProfileDialogOpen(true)}
@@ -562,7 +624,7 @@ export default function Dashboard() {
               <span className="hidden lg:inline text-sm font-medium">{displayName}</span>
               <DropdownMenu modal>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="text-muted-foreground" data-testid="button-user-menu">
+                  <Button variant="ghost" size="icon" className="text-muted-foreground h-8 w-8" data-testid="button-user-menu">
                     <ChevronDown className="w-5 h-5 stroke-[2.5]" />
                   </Button>
                 </DropdownMenuTrigger>
