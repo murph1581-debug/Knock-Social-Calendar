@@ -225,26 +225,47 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         daysToMove = Math.max(-3, Math.min(3, daysMoved));
       }
       
-      // Apply the navigation
-      if (daysToMove !== 0) {
-        setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
-        
-        const newIndex = mobileStartIndex + daysToMove;
-        if (newIndex >= 7) {
-          onDateChange?.(addDays(currentDate, 7));
-          setMobileStartIndex(newIndex - 7);
-        } else if (newIndex < 0) {
-          onDateChange?.(subDays(currentDate, 7));
-          setMobileStartIndex(7 + newIndex);
-        } else {
-          setMobileStartIndex(newIndex);
+      // Calculate the target offset to animate to (snap position)
+      // daysToMove is positive when going forward (dragged left), negative when going backward
+      const targetOffset = -daysToMove * dayWidth;
+      
+      // Animate smoothly to the snap position first, THEN update the dates
+      animate(dragOffset, targetOffset, { 
+        type: "spring", 
+        stiffness: 300, 
+        damping: 30,
+        onComplete: () => {
+          // After animation completes, update the actual dates and reset offset
+          if (daysToMove !== 0) {
+            setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
+            
+            const newIndex = mobileStartIndex + daysToMove;
+            if (newIndex >= 7) {
+              onDateChange?.(addDays(currentDate, 7));
+              setMobileStartIndex(newIndex - 7);
+            } else if (newIndex < 0) {
+              onDateChange?.(subDays(currentDate, 7));
+              setMobileStartIndex(7 + newIndex);
+            } else {
+              setMobileStartIndex(newIndex);
+            }
+          }
+          // Reset offset to 0 (the new days are now in position)
+          dragOffset.set(0);
         }
-      }
+      });
+    } else {
+      // No horizontal movement, just reset
+      animate(dragOffset, 0, { type: "spring", stiffness: 400, damping: 35 });
     }
     
-    // Reset state
-    resetTouchState();
-  }, [isMobile, dragOffset, mobileStartIndex, currentDate, onDateChange, resetTouchState]);
+    // Reset touch tracking state (but not dragOffset - that's handled by animation)
+    touchStartRef.current = null;
+    touchHistoryRef.current = [];
+    axisLockRef.current = null;
+    isDraggingRef.current = false;
+    setIsDragging(false);
+  }, [isMobile, dragOffset, mobileStartIndex, currentDate, onDateChange]);
 
   // Handle touch cancel (browser UI, notifications, etc.)
   const onTouchCancel = useCallback(() => {
