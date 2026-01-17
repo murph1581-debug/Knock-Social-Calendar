@@ -283,7 +283,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           // Gentle roll animation to center
           animate(combinedOffset, baseOffsetRef.current, {
             type: "tween",
-            duration: 0.3,
+            duration: 0.5,
             ease: [0.25, 0.1, 0.25, 1],
           });
         } else {
