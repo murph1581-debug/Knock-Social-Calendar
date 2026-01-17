@@ -548,8 +548,8 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Right section - Mobile: centered icons, Desktop: user section */}
-          <div className="flex-1 lg:flex-none flex items-center justify-center lg:justify-end gap-2 lg:gap-3">
+          {/* Right section - Mobile: spread out evenly, Desktop: user section on right */}
+          <div className="flex-1 lg:flex-none flex items-center justify-between lg:justify-end gap-2 lg:gap-3">
             {/* Mobile month picker */}
             <div className={cn(
               "lg:hidden flex items-center bg-gray-100 rounded-lg p-1 border-2",
