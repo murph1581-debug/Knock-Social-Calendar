@@ -690,13 +690,12 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   const isHovered = hoveredEventId === entry.id;
                   
                   return (
-                  <motion.div
-                    layoutId={`entry-${entry.id}-${format(day, 'yyyy-MM-dd')}`}
+                  <div
                     key={`${entry.id}-${format(day, 'yyyy-MM-dd')}`}
                     className={cn(
-                      "absolute rounded-md border p-1 md:p-2 text-[10px] md:text-xs shadow-sm overflow-hidden z-10 transition-all",
+                      "absolute rounded-md border p-1 md:p-2 text-[10px] md:text-xs shadow-sm overflow-hidden z-10",
                       !hasOverlap && "inset-x-0.5 md:inset-x-1",
-                      entry.isMasked ? "" : "cursor-pointer",
+                      entry.isMasked ? "" : "cursor-pointer hover-elevate",
                       getTypeStyles(entry),
                       isHovered && !entry.isMasked && "ring-2 ring-primary/50 brightness-110 z-20",
                     )}
@@ -709,7 +708,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     }}
                     onMouseEnter={() => !isMobile && setHoveredEventId(entry.id)}
                     onMouseLeave={() => !isMobile && setHoveredEventId(null)}
-                    whileHover={entry.isMasked || isMobile ? {} : {}}
                   >
                     <div className="font-semibold truncate flex items-center gap-1">
                       {entry.type === 'available' && <Clock className="w-2.5 md:w-3 h-2.5 md:h-3" />}
@@ -729,7 +727,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                          </div>
                       </div>
                     )}
-                  </motion.div>
+                  </div>
                   );
                 })}
               </div>
