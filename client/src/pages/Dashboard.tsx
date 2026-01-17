@@ -37,6 +37,7 @@ export default function Dashboard() {
   const { createAvailabilityKnock, isCreatingKnock } = useNotifications();
   
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [displayDate, setDisplayDate] = useState(new Date()); // Separate state for month header display
   const [selectedFriend, setSelectedFriend] = useState<User | undefined>(undefined);
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
@@ -497,7 +498,7 @@ export default function Dashboard() {
               "flex items-center bg-gray-100 rounded-lg p-1 border-2",
               selectedFriend ? "border-purple-400" : "border-orange-400"
             )}>
-              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(subWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
+              <Button variant="ghost" size="icon" onClick={() => { const d = subWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
                 <ChevronLeft className="w-4 h-4" />
               </Button>
               <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
@@ -506,7 +507,7 @@ export default function Dashboard() {
                     className="px-4 text-sm font-bold w-36 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
                     data-testid="button-month-picker"
                   >
-                    {format(currentDate, "MMM yyyy")}
+                    {format(displayDate, "MMM yyyy")}
                     <ChevronDown className="w-3 h-3 stroke-[2.5]" />
                   </button>
                 </PopoverTrigger>
@@ -516,16 +517,16 @@ export default function Dashboard() {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => setCurrentDate(setYear(currentDate, getYear(currentDate) - 1))}
+                        onClick={() => { const d = setYear(currentDate, getYear(currentDate) - 1); setCurrentDate(d); setDisplayDate(d); }}
                         className="h-7 w-7"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </Button>
-                      <span className="font-semibold">{getYear(currentDate)}</span>
+                      <span className="font-semibold">{getYear(displayDate)}</span>
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => setCurrentDate(setYear(currentDate, getYear(currentDate) + 1))}
+                        onClick={() => { const d = setYear(currentDate, getYear(currentDate) + 1); setCurrentDate(d); setDisplayDate(d); }}
                         className="h-7 w-7"
                       >
                         <ChevronRight className="w-4 h-4" />
@@ -535,11 +536,13 @@ export default function Dashboard() {
                       {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((month, idx) => (
                         <Button
                           key={month}
-                          variant={getMonth(currentDate) === idx ? "default" : "ghost"}
+                          variant={getMonth(displayDate) === idx ? "default" : "ghost"}
                           size="sm"
                           className="h-8"
                           onClick={() => {
-                            setCurrentDate(setMonth(currentDate, idx));
+                            const d = setMonth(currentDate, idx);
+                            setCurrentDate(d);
+                            setDisplayDate(d);
                             setIsMonthPickerOpen(false);
                           }}
                           data-testid={`button-month-${month.toLowerCase()}`}
@@ -551,7 +554,7 @@ export default function Dashboard() {
                   </div>
                 </PopoverContent>
               </Popover>
-              <Button variant="ghost" size="icon" onClick={() => setCurrentDate(addWeeks(currentDate, 1))} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-next-week">
+              <Button variant="ghost" size="icon" onClick={() => { const d = addWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-next-week">
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
@@ -640,7 +643,7 @@ export default function Dashboard() {
                     className="px-2 text-xs font-bold w-24 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
                     data-testid="button-month-picker-mobile"
                   >
-                    {format(currentDate, "MMM yyyy")}
+                    {format(displayDate, "MMM yyyy")}
                     <ChevronDown className="w-3 h-3 stroke-[2.5]" />
                   </button>
                 </PopoverTrigger>
@@ -650,16 +653,16 @@ export default function Dashboard() {
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => setCurrentDate(setYear(currentDate, getYear(currentDate) - 1))}
+                        onClick={() => { const d = setYear(currentDate, getYear(currentDate) - 1); setCurrentDate(d); setDisplayDate(d); }}
                         className="h-7 w-7"
                       >
                         <ChevronLeft className="w-4 h-4" />
                       </Button>
-                      <span className="font-semibold">{getYear(currentDate)}</span>
+                      <span className="font-semibold">{getYear(displayDate)}</span>
                       <Button 
                         variant="ghost" 
                         size="icon" 
-                        onClick={() => setCurrentDate(setYear(currentDate, getYear(currentDate) + 1))}
+                        onClick={() => { const d = setYear(currentDate, getYear(currentDate) + 1); setCurrentDate(d); setDisplayDate(d); }}
                         className="h-7 w-7"
                       >
                         <ChevronRight className="w-4 h-4" />
@@ -669,11 +672,13 @@ export default function Dashboard() {
                       {["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"].map((month, idx) => (
                         <Button
                           key={month}
-                          variant={getMonth(currentDate) === idx ? "default" : "ghost"}
+                          variant={getMonth(displayDate) === idx ? "default" : "ghost"}
                           size="sm"
                           className="h-8"
                           onClick={() => {
-                            setCurrentDate(setMonth(currentDate, idx));
+                            const d = setMonth(currentDate, idx);
+                            setCurrentDate(d);
+                            setDisplayDate(d);
                             setIsMonthPickerOpen(false);
                           }}
                           data-testid={`button-month-mobile-${month.toLowerCase()}`}
@@ -732,7 +737,11 @@ export default function Dashboard() {
               entries={entries}
               onSlotClick={handleSlotClick}
               onEventClick={handleEventClick}
-              onDateChange={setCurrentDate}
+              onDateChange={(date) => {
+                setCurrentDate(date);
+                setDisplayDate(date);
+              }}
+              onVisibleDateChange={setDisplayDate}
               isOwner={isOwner}
               isFriendCalendar={!!selectedFriend}
             />

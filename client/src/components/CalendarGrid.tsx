@@ -15,12 +15,13 @@ type CalendarGridProps = {
   onSlotClick: (date: Date) => void;
   onEventClick: (entry: CalendarEntryResponse) => void;
   onDateChange?: (date: Date) => void;
+  onVisibleDateChange?: (date: Date) => void; // For updating month header display only
   viewingUser?: User;
   isOwner: boolean;
   isFriendCalendar?: boolean;
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, viewingUser, isOwner, isFriendCalendar = false }: CalendarGridProps) {
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, viewingUser, isOwner, isFriendCalendar = false }: CalendarGridProps) {
   const START_HOUR = 0;
   const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
@@ -269,28 +270,30 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               const newIndex = currentIndex + daysToMove;
               mobileStartIndexRef.current = newIndex;
               
+              // Calculate visible center date for month header
+              const currentDateValue = currentDateRef.current;
+              const visibleCenterDate = addDays(currentDateValue, newIndex + 1); // +1 for center of 3-day view
+              
               // Check if we're getting close to the edge of pre-rendered days
-              // We have 21 days before and 27 days after
+              // We have 21 days before and 27 days after (index 0 = start of current week)
               // If within 7 days of edge, refresh the pre-rendered range
               if (newIndex < -14 || newIndex > 20) {
                 // Need to refresh - center the pre-rendered range on current position
                 isSwipeNavigatingRef.current = true;
-                const currentDateValue = currentDateRef.current;
                 
-                // Calculate how many weeks we've moved
-                const weeksToMove = Math.floor(newIndex / 7);
-                const newDate = addDays(currentDateValue, weeksToMove * 7);
-                const newIndexInWeek = newIndex - (weeksToMove * 7);
-                
-                mobileStartIndexRef.current = newIndexInWeek;
-                setMobileStartIndex(newIndexInWeek);
-                onDateChange?.(newDate);
+                // Reset to center the view on the current visible date
+                mobileStartIndexRef.current = 0;
+                setMobileStartIndex(0);
+                onDateChange?.(visibleCenterDate); // This triggers data refresh
                 
                 // Reset base offset for the refreshed content
                 baseOffsetRef.current = -21 * dayWidth;
                 combinedOffset.jump(-21 * dayWidth);
                 
                 setNavigationVersion(v => v + 1);
+              } else {
+                // Just update the month header display without re-rendering
+                onVisibleDateChange?.(visibleCenterDate);
               }
             }
           });
@@ -563,9 +566,16 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     
     // Set flag to prevent useEffect from resetting mobileStartIndex
     setIsJumpingToToday(true);
+    mobileStartIndexRef.current = targetStartIndex;
     setMobileStartIndex(targetStartIndex);
     onDateChange?.(today);
     setIsJumpToTodayOpen(false);
+    
+    // Reset base offset for pre-rendered content (day 0 of view = index 21 in pre-rendered array)
+    const dayWidth = dayWidthRef.current || 100;
+    baseOffsetRef.current = -21 * dayWidth;
+    dragOffset.jump(0);
+    combinedOffset.jump(baseOffsetRef.current);
     
     // Reset flag after a tick
     setTimeout(() => setIsJumpingToToday(false), 100);
