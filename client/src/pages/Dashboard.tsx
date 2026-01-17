@@ -401,13 +401,13 @@ export default function Dashboard() {
       <div className="flex-1 flex flex-col h-full min-w-0 bg-gray-50/30">
         {/* Header */}
         <header className="h-16 border-b bg-white flex items-center px-2 lg:px-6 shadow-sm z-10">
-          {/* Left section - hamburger and back buttons */}
-          <div className="flex items-center gap-2 lg:gap-4 shrink-0">
+          {/* Left section - hamburger only */}
+          <div className="flex items-center shrink-0">
             {/* Mobile Menu */}
             <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
               <SheetTrigger asChild>
-                <Button variant="ghost" className="lg:hidden h-12 w-24 p-1" data-testid="button-mobile-menu">
-                  <Menu className={`w-20 h-12 stroke-[3] ${selectedFriend ? 'text-purple-500' : 'text-orange-500'}`} />
+                <Button variant="ghost" className="lg:hidden h-12 w-20 p-1" data-testid="button-mobile-menu">
+                  <Menu className={`w-16 h-10 stroke-[3] ${selectedFriend ? 'text-purple-500' : 'text-orange-500'}`} />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 p-0">
@@ -426,9 +426,9 @@ export default function Dashboard() {
               </SheetContent>
             </Sheet>
             
-            {/* Back button when viewing friend's calendar */}
+            {/* Desktop: Back button when viewing friend's calendar */}
             {selectedFriend && (
-              <>
+              <div className="hidden lg:flex items-center gap-2">
                 <Button variant="outline" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 px-4 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" data-testid="button-back-to-me">
                   My Knock
                 </Button>
@@ -487,7 +487,7 @@ export default function Dashboard() {
                     </div>
                   </PopoverContent>
                 </Popover>
-              </>
+              </div>
             )}
           </div>
 
@@ -558,7 +558,77 @@ export default function Dashboard() {
           </div>
 
           {/* Right section - Mobile: spread out evenly, Desktop: user section on right */}
-          <div className="flex-1 lg:flex-none flex items-center justify-between lg:justify-end gap-2 lg:gap-3">
+          <div className="flex-1 lg:flex-none flex items-center justify-between lg:justify-end gap-2 lg:gap-3 pr-2 lg:pr-0">
+            {/* Mobile: My Knock button when viewing friend's calendar */}
+            {selectedFriend && (
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={() => setSelectedFriend(undefined)} 
+                className="lg:hidden h-8 px-3 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" 
+                data-testid="button-back-to-me-mobile"
+              >
+                My Knock
+              </Button>
+            )}
+
+            {/* Mobile: Knock button when viewing friend's calendar */}
+            {selectedFriend && (
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    className="lg:hidden h-8 px-2 text-xs font-medium bg-purple-50 border-purple-200 text-purple-600 hover:bg-purple-100 shrink-0"
+                    data-testid="button-request-availability-mobile"
+                  >
+                    <Hand className="w-4 h-4" />
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-72 p-4 bg-background border shadow-lg" align="center">
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium">
+                      Let {selectedFriend.username || selectedFriend.firstName || "your friend"} know that you would like them to create some available time.
+                    </p>
+                    <Button 
+                      className="w-full bg-purple-600 hover:bg-purple-700"
+                      onClick={() => {
+                        createAvailabilityKnock(selectedFriend.id, {
+                          onSuccess: () => {
+                            toast({
+                              title: "Request sent!",
+                              description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
+                            });
+                          },
+                          onError: (error: Error) => {
+                            let errorMessage = "Failed to send request";
+                            try {
+                              const errorText = error.message.split(": ").slice(1).join(": ");
+                              const parsed = JSON.parse(errorText);
+                              if (parsed.message) {
+                                errorMessage = parsed.message;
+                              }
+                            } catch {
+                              // Use default message if parsing fails
+                            }
+                            toast({
+                              title: "Error",
+                              description: errorMessage,
+                              variant: "destructive",
+                            });
+                          },
+                        });
+                      }}
+                      disabled={isCreatingKnock}
+                      data-testid="button-send-availability-request-mobile"
+                    >
+                      {isCreatingKnock ? "Sending..." : "Send Request"}
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
+            )}
+
             {/* Mobile month picker */}
             <div className={cn(
               "lg:hidden flex items-center bg-gray-100 rounded-lg p-1 border-2",
