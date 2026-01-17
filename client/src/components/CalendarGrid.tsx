@@ -122,16 +122,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   }, [dragOffset, combinedOffset]);
 
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
-  
-  // Reset touch state helper
-  const resetTouchState = useCallback(() => {
-    touchStartRef.current = null;
-    touchHistoryRef.current = [];
-    axisLockRef.current = null;
-    isDraggingRef.current = false;
-    setIsDragging(false);
-    animate(dragOffset, 0, { type: "spring", stiffness: 400, damping: 35 });
-  }, [dragOffset]);
 
   // Cleanup on unmount
   useEffect(() => {
@@ -143,136 +133,160 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
   }, []);
 
-  // Smooth drag touch handlers
-  const onTouchStart = useCallback((e: React.TouchEvent) => {
+  // Track if we need to reset offset on next touch (after state update)
+  const pendingOffsetResetRef = useRef(false);
+  
+  // Ref for the touch container to add native event listeners
+  const touchContainerRef = useRef<HTMLDivElement>(null);
+
+  // Native touch handlers for proper axis locking (passive: false required)
+  useEffect(() => {
     if (!isMobile) return;
     
-    const touch = e.touches[0];
-    touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
-    touchHistoryRef.current = [{ x: touch.clientX, time: Date.now() }];
-    axisLockRef.current = null;
-    isDraggingRef.current = false;
-    setIsDragging(false);
-    dragOffset.set(0);
-  }, [isMobile, dragOffset]);
+    const container = touchContainerRef.current;
+    if (!container) return;
 
-  const onTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!isMobile || !touchStartRef.current) return;
-    
-    const touch = e.touches[0];
-    const deltaX = touch.clientX - touchStartRef.current.x;
-    const deltaY = touch.clientY - touchStartRef.current.y;
-    
-    // Determine axis lock if not already set (after 10px of movement)
-    if (!axisLockRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
-      if (Math.abs(deltaX) > Math.abs(deltaY)) {
-        axisLockRef.current = 'horizontal';
-        isDraggingRef.current = true;
-        setIsDragging(true);
-      } else {
-        axisLockRef.current = 'vertical';
-      }
-    }
-    
-    // If locked to horizontal, prevent ALL default behavior (no vertical scroll allowed)
-    // and only track horizontal movement for the calendar
-    if (axisLockRef.current === 'horizontal') {
-      e.preventDefault();
-      // Only update horizontal offset, ignore vertical movement
-      dragOffset.set(deltaX);
+    const handleTouchStart = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      touchStartRef.current = { x: touch.clientX, y: touch.clientY, time: Date.now() };
+      touchHistoryRef.current = [{ x: touch.clientX, time: Date.now() }];
+      axisLockRef.current = null;
+      isDraggingRef.current = false;
+      setIsDragging(false);
       
-      // Track touch history for velocity calculation (keep last 3 points for better accuracy)
-      touchHistoryRef.current.push({ x: touch.clientX, time: Date.now() });
-      if (touchHistoryRef.current.length > 3) {
-        touchHistoryRef.current.shift();
+      // Reset offset if pending from previous navigation
+      if (pendingOffsetResetRef.current) {
+        dragOffset.set(0);
+        pendingOffsetResetRef.current = false;
       }
-    }
-    // If locked to vertical, allow native scrolling (don't prevent default)
-  }, [isMobile, dragOffset]);
+    };
 
-  const onTouchEnd = useCallback(() => {
-    if (!isMobile || !touchStartRef.current) return;
-    
-    const offset = dragOffset.get();
-    const dayWidth = dayWidthRef.current || 100;
-    
-    // Calculate velocity from recent touch history (last 2-3 points)
-    let velocity = 0;
-    const history = touchHistoryRef.current;
-    if (history.length >= 2) {
-      const last = history[history.length - 1];
-      const prev = history[Math.max(0, history.length - 3)];
-      const timeDelta = (last.time - prev.time) / 1000; // seconds
-      if (timeDelta > 0) {
-        velocity = (last.x - prev.x) / timeDelta; // px/second
-      }
-    }
-    
-    // Determine how many days to move based on offset and velocity
-    let daysToMove = 0;
-    
-    if (axisLockRef.current === 'horizontal') {
-      // Deadzone: require at least 25% of a day width to register any movement
-      const deadzone = dayWidth * 0.25;
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!touchStartRef.current) return;
       
-      // Velocity threshold for quick swipe (px/second)
-      const quickSwipeVelocity = 800;
+      const touch = e.touches[0];
+      const deltaX = touch.clientX - touchStartRef.current.x;
+      const deltaY = touch.clientY - touchStartRef.current.y;
       
-      if (Math.abs(velocity) > quickSwipeVelocity) {
-        // Quick swipe: move 3 days
-        daysToMove = velocity > 0 ? -3 : 3;
-      } else if (Math.abs(offset) > deadzone) {
-        // Slow drag: calculate based on distance with threshold at 50% of day width
-        const daysMoved = Math.round(-offset / dayWidth);
-        daysToMove = Math.max(-3, Math.min(3, daysMoved));
-      }
-      
-      // Calculate the target offset to animate to (snap position)
-      // daysToMove is positive when going forward (dragged left), negative when going backward
-      const targetOffset = -daysToMove * dayWidth;
-      
-      // Animate smoothly to the snap position first, THEN update the dates
-      animate(dragOffset, targetOffset, { 
-        type: "spring", 
-        stiffness: 300, 
-        damping: 30,
-        onComplete: () => {
-          // After animation completes, update the actual dates and reset offset
-          if (daysToMove !== 0) {
-            setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
-            
-            const newIndex = mobileStartIndex + daysToMove;
-            if (newIndex >= 7) {
-              onDateChange?.(addDays(currentDate, 7));
-              setMobileStartIndex(newIndex - 7);
-            } else if (newIndex < 0) {
-              onDateChange?.(subDays(currentDate, 7));
-              setMobileStartIndex(7 + newIndex);
-            } else {
-              setMobileStartIndex(newIndex);
-            }
-          }
-          // Reset offset to 0 (the new days are now in position)
-          dragOffset.set(0);
+      // Determine axis lock if not already set (after 10px of movement)
+      if (!axisLockRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
+        if (Math.abs(deltaX) > Math.abs(deltaY)) {
+          axisLockRef.current = 'horizontal';
+          isDraggingRef.current = true;
+          setIsDragging(true);
+        } else {
+          axisLockRef.current = 'vertical';
         }
-      });
-    } else {
-      // No horizontal movement, just reset
-      animate(dragOffset, 0, { type: "spring", stiffness: 400, damping: 35 });
-    }
-    
-    // Reset touch tracking state (but not dragOffset - that's handled by animation)
-    touchStartRef.current = null;
-    touchHistoryRef.current = [];
-    axisLockRef.current = null;
-    isDraggingRef.current = false;
-    setIsDragging(false);
-  }, [isMobile, dragOffset, mobileStartIndex, currentDate, onDateChange]);
+      }
+      
+      // If locked to horizontal, prevent ALL default behavior and move calendar
+      if (axisLockRef.current === 'horizontal') {
+        e.preventDefault();
+        e.stopPropagation();
+        dragOffset.set(deltaX);
+        
+        // Track touch history for velocity calculation
+        touchHistoryRef.current.push({ x: touch.clientX, time: Date.now() });
+        if (touchHistoryRef.current.length > 3) {
+          touchHistoryRef.current.shift();
+        }
+      }
+      // If locked to vertical, allow native scrolling
+    };
 
-  // Handle touch cancel (browser UI, notifications, etc.)
-  const onTouchCancel = useCallback(() => {
-    resetTouchState();
-  }, [resetTouchState]);
+    const handleTouchEnd = () => {
+      if (!touchStartRef.current) return;
+      
+      const offset = dragOffset.get();
+      const dayWidth = dayWidthRef.current || 100;
+      
+      // Calculate velocity from recent touch history
+      let velocity = 0;
+      const history = touchHistoryRef.current;
+      if (history.length >= 2) {
+        const last = history[history.length - 1];
+        const prev = history[Math.max(0, history.length - 3)];
+        const timeDelta = (last.time - prev.time) / 1000;
+        if (timeDelta > 0) {
+          velocity = (last.x - prev.x) / timeDelta;
+        }
+      }
+      
+      let daysToMove = 0;
+      
+      if (axisLockRef.current === 'horizontal') {
+        const deadzone = dayWidth * 0.25;
+        const quickSwipeVelocity = 800;
+        
+        if (Math.abs(velocity) > quickSwipeVelocity) {
+          daysToMove = velocity > 0 ? -3 : 3;
+        } else if (Math.abs(offset) > deadzone) {
+          const daysMoved = Math.round(-offset / dayWidth);
+          daysToMove = Math.max(-3, Math.min(3, daysMoved));
+        }
+        
+        if (daysToMove !== 0) {
+          // Animate to snap position, then update state
+          const targetOffset = -daysToMove * dayWidth;
+          
+          animate(dragOffset, targetOffset, { 
+            type: "spring", 
+            stiffness: 300, 
+            damping: 30,
+            onComplete: () => {
+              // Mark that we need to reset offset on next touch
+              pendingOffsetResetRef.current = true;
+              
+              setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
+              
+              const newIndex = mobileStartIndex + daysToMove;
+              if (newIndex >= 7) {
+                onDateChange?.(addDays(currentDate, 7));
+                setMobileStartIndex(newIndex - 7);
+              } else if (newIndex < 0) {
+                onDateChange?.(subDays(currentDate, 7));
+                setMobileStartIndex(7 + newIndex);
+              } else {
+                setMobileStartIndex(newIndex);
+              }
+            }
+          });
+        } else {
+          // Snap back to original position
+          animate(dragOffset, 0, { type: "spring", stiffness: 300, damping: 30 });
+        }
+      }
+      
+      // Reset touch tracking
+      touchStartRef.current = null;
+      touchHistoryRef.current = [];
+      axisLockRef.current = null;
+      isDraggingRef.current = false;
+      setIsDragging(false);
+    };
+
+    const handleTouchCancel = () => {
+      touchStartRef.current = null;
+      touchHistoryRef.current = [];
+      axisLockRef.current = null;
+      isDraggingRef.current = false;
+      setIsDragging(false);
+      animate(dragOffset, 0, { type: "spring", stiffness: 400, damping: 35 });
+    };
+
+    // Add event listeners with passive: false for touchmove to allow preventDefault
+    container.addEventListener('touchstart', handleTouchStart, { passive: true });
+    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchend', handleTouchEnd, { passive: true });
+    container.addEventListener('touchcancel', handleTouchCancel, { passive: true });
+
+    return () => {
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+      container.removeEventListener('touchcancel', handleTouchCancel);
+    };
+  }, [isMobile, dragOffset, mobileStartIndex, currentDate, onDateChange]);
 
   // Reset swipe direction after animation
   useEffect(() => {
@@ -505,15 +519,17 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     setTimeout(() => setIsJumpingToToday(false), 100);
   };
 
+  // Combine refs for the container (need both for resize and touch)
+  const setContainerRefs = useCallback((node: HTMLDivElement | null) => {
+    calendarContainerRef.current = node;
+    (touchContainerRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+  }, []);
+
   return (
     <div 
-      ref={calendarContainerRef}
+      ref={setContainerRefs}
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
       style={isMobile ? { touchAction: 'pan-y pinch-zoom' } : undefined}
-      onTouchStart={onTouchStart}
-      onTouchMove={onTouchMove}
-      onTouchEnd={onTouchEnd}
-      onTouchCancel={onTouchCancel}
     >
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
