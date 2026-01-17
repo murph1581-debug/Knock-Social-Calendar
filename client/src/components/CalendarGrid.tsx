@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useEffect, useCallback } from "react";
+import { useMemo, useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, endOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
 import { motion, useMotionValue, animate } from "framer-motion";
 import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight, Sun } from "lucide-react";
@@ -133,11 +133,18 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
   }, []);
 
-  // Track if we need to reset offset on next touch (after state update)
-  const pendingOffsetResetRef = useRef(false);
+  // Track navigation version to trigger offset reset
+  const [navigationVersion, setNavigationVersion] = useState(0);
   
   // Ref for the touch container to add native event listeners
   const touchContainerRef = useRef<HTMLDivElement>(null);
+  
+  // Reset offset synchronously when navigation happens (prevents flash)
+  useLayoutEffect(() => {
+    if (navigationVersion > 0) {
+      dragOffset.set(0);
+    }
+  }, [navigationVersion, dragOffset]);
 
   // Native touch handlers for proper axis locking (passive: false required)
   useEffect(() => {
@@ -153,12 +160,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       axisLockRef.current = null;
       isDraggingRef.current = false;
       setIsDragging(false);
-      
-      // Reset offset if pending from previous navigation
-      if (pendingOffsetResetRef.current) {
-        dragOffset.set(0);
-        pendingOffsetResetRef.current = false;
-      }
     };
 
     const handleTouchMove = (e: TouchEvent) => {
@@ -234,9 +235,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             stiffness: 300, 
             damping: 30,
             onComplete: () => {
-              // Mark that we need to reset offset on next touch
-              pendingOffsetResetRef.current = true;
-              
+              // Batch all state updates together - React will batch these
+              // The navigationVersion increment triggers a layout effect to reset offset
               setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
               
               const newIndex = mobileStartIndex + daysToMove;
@@ -249,6 +249,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               } else {
                 setMobileStartIndex(newIndex);
               }
+              
+              // Trigger the layout effect to reset offset synchronously with the render
+              setNavigationVersion(v => v + 1);
             }
           });
         } else {
@@ -286,7 +289,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       container.removeEventListener('touchend', handleTouchEnd);
       container.removeEventListener('touchcancel', handleTouchCancel);
     };
-  }, [isMobile, dragOffset, mobileStartIndex, currentDate, onDateChange]);
+  }, [isMobile, dragOffset, mobileStartIndex, currentDate, onDateChange, setNavigationVersion]);
 
   // Reset swipe direction after animation
   useEffect(() => {
@@ -521,8 +524,13 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
   // Combine refs for the container (need both for resize and touch)
   const setContainerRefs = useCallback((node: HTMLDivElement | null) => {
-    calendarContainerRef.current = node;
-    (touchContainerRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+    // Use Object.assign to update ref.current without TypeScript errors
+    if (calendarContainerRef) {
+      Object.assign(calendarContainerRef, { current: node });
+    }
+    if (touchContainerRef) {
+      Object.assign(touchContainerRef, { current: node });
+    }
   }, []);
 
   return (
