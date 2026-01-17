@@ -251,10 +251,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           // Reset drag offset
           dragOffset.jump(0);
           
-          // Start with content slightly offset (coming from the direction of swipe)
+          // Start with content slightly offset (continuing the direction of swipe)
           // and animate it gently rolling into place
           const rollDistance = dayWidth * 0.3; // Small offset for subtle roll effect
-          const startOffset = baseOffsetRef.current + (daysToMove > 0 ? rollDistance : -rollDistance);
+          const startOffset = baseOffsetRef.current + (daysToMove > 0 ? -rollDistance : rollDistance);
           combinedOffset.jump(startOffset);
           
           const currentIndex = mobileStartIndexRef.current;
