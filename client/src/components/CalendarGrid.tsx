@@ -248,50 +248,35 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         }
         
         if (daysToMove !== 0) {
-          // Animate the drag to its final position FIRST, then update state
-          const targetOffset = -daysToMove * dayWidth;
+          // INSTANT transition - no animation to avoid flash/glitch
+          dragOffset.jump(0);
+          combinedOffset.jump(baseOffsetRef.current);
           
-          animate(dragOffset, targetOffset, {
-            type: "tween",
-            duration: 0.25,
-            ease: [0.25, 0.1, 0.25, 1],
-            onComplete: () => {
-              const currentIndex = mobileStartIndexRef.current;
-              const currentDateValue = currentDateRef.current;
-              const newIndex = currentIndex + daysToMove;
-              
-              // Reset offsets BEFORE any state changes
-              dragOffset.jump(0);
-              combinedOffset.jump(baseOffsetRef.current);
-              
-              // Update all state synchronously
-              setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
-              
-              if (newIndex >= 7) {
-                isSwipeNavigatingRef.current = true;
-                mobileStartIndexRef.current = newIndex - 7;
-                setMobileStartIndex(newIndex - 7);
-                onDateChange?.(addDays(currentDateValue, 7));
-              } else if (newIndex < 0) {
-                isSwipeNavigatingRef.current = true;
-                mobileStartIndexRef.current = 7 + newIndex;
-                setMobileStartIndex(7 + newIndex);
-                onDateChange?.(subDays(currentDateValue, 7));
-              } else {
-                mobileStartIndexRef.current = newIndex;
-                setMobileStartIndex(newIndex);
-              }
-              
-              setNavigationVersion(v => v + 1);
-            }
-          });
+          const currentIndex = mobileStartIndexRef.current;
+          const currentDateValue = currentDateRef.current;
+          const newIndex = currentIndex + daysToMove;
+          
+          setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
+          
+          if (newIndex >= 7) {
+            isSwipeNavigatingRef.current = true;
+            mobileStartIndexRef.current = newIndex - 7;
+            setMobileStartIndex(newIndex - 7);
+            onDateChange?.(addDays(currentDateValue, 7));
+          } else if (newIndex < 0) {
+            isSwipeNavigatingRef.current = true;
+            mobileStartIndexRef.current = 7 + newIndex;
+            setMobileStartIndex(7 + newIndex);
+            onDateChange?.(subDays(currentDateValue, 7));
+          } else {
+            mobileStartIndexRef.current = newIndex;
+            setMobileStartIndex(newIndex);
+          }
+          
+          setNavigationVersion(v => v + 1);
         } else {
-          // Snap back to original position - gentle roll back
-          animate(dragOffset, 0, { 
-            type: "tween", 
-            duration: 0.25, 
-            ease: [0.25, 0.1, 0.25, 1]
-          });
+          // Snap back to original position - instant
+          dragOffset.jump(0);
         }
       }
       
