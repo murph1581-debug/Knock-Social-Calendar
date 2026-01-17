@@ -60,6 +60,7 @@ export default function Dashboard() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [pendingEventId, setPendingEventId] = useState<number | null>(null);
   const [pendingEventUserId, setPendingEventUserId] = useState<string | null>(null);
+  const [isFriendProfileOpen, setIsFriendProfileOpen] = useState(false);
 
   const prevPendingCount = useRef<number>(0);
   
@@ -374,6 +375,14 @@ export default function Dashboard() {
   const friendDisplayName = selectedFriend 
     ? selectedFriend.username || `${selectedFriend.firstName || selectedFriend.email?.split('@')[0] || 'Friend'}${selectedFriend.lastName ? ` ${selectedFriend.lastName}` : ''}`
     : '';
+  
+  // Get the friendship date for the selected friend
+  const selectedFriendship = selectedFriend 
+    ? friends.find(f => f.friend.id === selectedFriend.id)
+    : undefined;
+  const friendsSinceDate = selectedFriendship?.createdAt 
+    ? format(new Date(selectedFriendship.createdAt), "MMMM d, yyyy")
+    : undefined;
 
   return (
     <div className="flex h-screen bg-background overflow-hidden">
@@ -615,13 +624,13 @@ export default function Dashboard() {
             <div className="flex items-center gap-1 lg:gap-3 lg:pl-6 lg:border-l">
               <Avatar 
                 className="h-8 w-8 border border-gray-200 cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all" 
-                onClick={() => setIsProfileDialogOpen(true)}
+                onClick={() => selectedFriend ? setIsFriendProfileOpen(true) : setIsProfileDialogOpen(true)}
                 data-testid="button-edit-profile"
               >
-                <AvatarImage src={user.profileImageUrl || undefined} />
-                <AvatarFallback>{displayName[0].toUpperCase()}</AvatarFallback>
+                <AvatarImage src={selectedFriend ? selectedFriend.profileImageUrl || undefined : user.profileImageUrl || undefined} />
+                <AvatarFallback>{(selectedFriend ? friendDisplayName : displayName)[0].toUpperCase()}</AvatarFallback>
               </Avatar>
-              <span className="hidden lg:inline text-sm font-medium">{displayName}</span>
+              <span className="hidden lg:inline text-sm font-medium">{selectedFriend ? friendDisplayName : displayName}</span>
               <DropdownMenu modal>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="text-muted-foreground h-8 w-8" data-testid="button-user-menu">
@@ -664,23 +673,34 @@ export default function Dashboard() {
         </div>
 
         {/* Fixed Bottom Bar - Calendar Owner Name */}
-        <div 
-          className={cn(
-            "fixed bottom-0 left-0 right-0 lg:left-80 h-10 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20",
-            selectedFriend 
-              ? "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300" 
-              : "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
-          )}
-          data-testid="bar-calendar-owner"
-        >
-          <div className="flex items-center gap-2">
-            <Avatar className="h-6 w-6 border border-white/50">
-              <AvatarImage src={selectedFriend ? selectedFriend.profileImageUrl || undefined : user.profileImageUrl || undefined} />
-              <AvatarFallback className="text-xs">{(selectedFriend ? friendDisplayName : displayName)[0].toUpperCase()}</AvatarFallback>
-            </Avatar>
-            <span>{selectedFriend ? friendDisplayName : displayName}'s Calendar</span>
+        {selectedFriend ? (
+          <button 
+            onClick={() => setIsFriendProfileOpen(true)}
+            className={cn(
+              "fixed bottom-0 left-0 right-0 lg:left-80 h-10 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-purple-200 transition-colors",
+              "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
+            )}
+            data-testid="bar-calendar-owner"
+          >
+            <div className="flex items-center gap-2">
+              <Avatar className="h-6 w-6 border border-white/50">
+                <AvatarImage src={selectedFriend.profileImageUrl || undefined} />
+                <AvatarFallback className="text-xs">{friendDisplayName[0].toUpperCase()}</AvatarFallback>
+              </Avatar>
+              <span>{friendDisplayName}'s Knockboard</span>
+            </div>
+          </button>
+        ) : (
+          <div 
+            className={cn(
+              "fixed bottom-0 left-0 right-0 lg:left-80 h-10 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20",
+              "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
+            )}
+            data-testid="bar-calendar-owner"
+          >
+            <span>{displayName}'s Knockboard</span>
           </div>
-        </div>
+        )}
 
         {/* Floating Add Button */}
         {isOwner && (
@@ -827,6 +847,48 @@ export default function Dashboard() {
         isOpen={isProfileSetupOpen}
         onClose={() => setIsProfileSetupOpen(false)}
       />
+
+      {/* Friend Profile View Dialog - view only */}
+      <Dialog open={isFriendProfileOpen} onOpenChange={setIsFriendProfileOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Friend Profile</DialogTitle>
+            <DialogDescription>View your friend's profile information.</DialogDescription>
+          </DialogHeader>
+          {selectedFriend && (
+            <div className="space-y-4 py-4">
+              <div className="flex flex-col items-center gap-4">
+                <Avatar className="h-24 w-24 border-2 border-purple-200">
+                  <AvatarImage src={selectedFriend.profileImageUrl || undefined} />
+                  <AvatarFallback className="text-3xl bg-purple-100 text-purple-700">
+                    {friendDisplayName[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="text-center">
+                  <h3 className="text-xl font-semibold">{selectedFriend.username || 'No username'}</h3>
+                  {(selectedFriend.firstName || selectedFriend.lastName) && (
+                    <p className="text-muted-foreground">
+                      {selectedFriend.firstName} {selectedFriend.lastName}
+                    </p>
+                  )}
+                </div>
+              </div>
+              {friendsSinceDate && (
+                <div className="text-center py-3 bg-purple-50 rounded-lg border border-purple-100">
+                  <p className="text-sm text-purple-700 font-medium">
+                    Knock friends since {friendsSinceDate}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsFriendProfileOpen(false)} data-testid="button-close-friend-profile">
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
