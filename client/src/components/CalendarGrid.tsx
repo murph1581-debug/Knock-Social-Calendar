@@ -56,6 +56,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   const [hoveredEventId, setHoveredEventId] = useState<number | null>(null);
 
   const [isMobile, setIsMobile] = useState(false);
+  const [isPositionInitialized, setIsPositionInitialized] = useState(false);
   
   // Smooth drag scrolling state
   const dragOffset = useMotionValue(0);
@@ -84,6 +85,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         dayWidthRef.current = (containerWidth - timeColumnWidth) / 3;
         // Update base offset (to hide the 21 extra days on the left)
         baseOffsetRef.current = -21 * dayWidthRef.current;
+        setIsPositionInitialized(true);
       }
     };
     
@@ -134,6 +136,13 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     const unsubscribe = dragOffset.on("change", updateCombined);
     return () => unsubscribe();
   }, [dragOffset, combinedOffset]);
+  
+  // Initialize position when dayWidth is calculated
+  useEffect(() => {
+    if (isPositionInitialized && isMobile) {
+      combinedOffset.jump(baseOffsetRef.current);
+    }
+  }, [isPositionInitialized, isMobile, combinedOffset]);
 
   const [swipeDirection, setSwipeDirection] = useState<'left' | 'right' | null>(null);
 
@@ -276,8 +285,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               
               // Check if we're getting close to the edge of pre-rendered days
               // We have 21 days before and 27 days after (index 0 = start of current week)
-              // If within 7 days of edge, refresh the pre-rendered range
-              if (newIndex < -14 || newIndex > 20) {
+              // Refresh when within 10 days of edge to avoid blank areas
+              if (newIndex < -11 || newIndex > 17) {
                 // Need to refresh - center the pre-rendered range on current position
                 isSwipeNavigatingRef.current = true;
                 
