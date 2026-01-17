@@ -614,7 +614,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               <div 
                 key={day.toString()} 
                 className={cn(
-                  "p-2 md:p-3 text-center border-r last:border-r-0 transition-colors shrink-0",
+                  "p-2 md:p-3 text-center border-r last:border-r-0 shrink-0",
                   isMobile ? "w-[11.11%]" : "", // 9 days at 11.11% each = 100% of the 300% wide container, showing 3 days at once
                   isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
                 )}
@@ -675,7 +675,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 {hours.map((hour) => (
                   <div 
                     key={`${day}-${hour}`}
-                    className="h-[50px] border-b transition-colors cursor-pointer hover-elevate"
+                    className="h-[50px] border-b cursor-pointer hover-elevate"
                     data-testid={`slot-${format(day, 'yyyy-MM-dd')}-${hour}`}
                     onClick={() => {
                       if (isOwner) {
