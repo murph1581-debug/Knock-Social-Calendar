@@ -248,49 +248,47 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         }
         
         if (daysToMove !== 0) {
-          // First, update state immediately so new content is ready
-          const currentIndex = mobileStartIndexRef.current;
-          const currentDateValue = currentDateRef.current;
+          // Animate the drag to its final position FIRST, then update state
+          const targetOffset = -daysToMove * dayWidth;
           
-          setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
-          
-          const newIndex = currentIndex + daysToMove;
-          if (newIndex >= 7) {
-            isSwipeNavigatingRef.current = true;
-            onDateChange?.(addDays(currentDateValue, 7));
-            setMobileStartIndex(newIndex - 7);
-            mobileStartIndexRef.current = newIndex - 7;
-          } else if (newIndex < 0) {
-            isSwipeNavigatingRef.current = true;
-            onDateChange?.(subDays(currentDateValue, 7));
-            setMobileStartIndex(7 + newIndex);
-            mobileStartIndexRef.current = 7 + newIndex;
-          } else {
-            setMobileStartIndex(newIndex);
-            mobileStartIndexRef.current = newIndex;
-          }
-          
-          // Reset drag offset immediately
-          dragOffset.jump(0);
-          
-          // Calculate where combined offset should start (offset by the days moved)
-          // and animate it gently rolling to the base position
-          const startOffset = baseOffsetRef.current - (daysToMove * dayWidth);
-          combinedOffset.jump(startOffset);
-          
-          // Gentle roll animation to center position
-          animate(combinedOffset, baseOffsetRef.current, {
+          animate(dragOffset, targetOffset, {
             type: "tween",
-            duration: 0.35,
-            ease: [0.25, 0.1, 0.25, 1], // Smooth ease-out curve
+            duration: 0.25,
+            ease: [0.25, 0.1, 0.25, 1],
+            onComplete: () => {
+              // Reset offsets instantly
+              dragOffset.jump(0);
+              combinedOffset.jump(baseOffsetRef.current);
+              
+              const currentIndex = mobileStartIndexRef.current;
+              const currentDateValue = currentDateRef.current;
+              
+              setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
+              
+              const newIndex = currentIndex + daysToMove;
+              if (newIndex >= 7) {
+                isSwipeNavigatingRef.current = true;
+                onDateChange?.(addDays(currentDateValue, 7));
+                setMobileStartIndex(newIndex - 7);
+                mobileStartIndexRef.current = newIndex - 7;
+              } else if (newIndex < 0) {
+                isSwipeNavigatingRef.current = true;
+                onDateChange?.(subDays(currentDateValue, 7));
+                setMobileStartIndex(7 + newIndex);
+                mobileStartIndexRef.current = 7 + newIndex;
+              } else {
+                setMobileStartIndex(newIndex);
+                mobileStartIndexRef.current = newIndex;
+              }
+              
+              setNavigationVersion(v => v + 1);
+            }
           });
-          
-          setNavigationVersion(v => v + 1);
         } else {
           // Snap back to original position - gentle roll back
           animate(dragOffset, 0, { 
             type: "tween", 
-            duration: 0.3, 
+            duration: 0.25, 
             ease: [0.25, 0.1, 0.25, 1]
           });
         }
