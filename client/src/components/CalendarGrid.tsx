@@ -250,12 +250,15 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             stiffness: 300, 
             damping: 30,
             onComplete: () => {
+              // CRITICAL: Reset offset FIRST, synchronously, before any state updates
+              // This prevents the visual bounce when new content renders
+              dragOffset.jump(0);
+              
               // Use refs to get current values (avoid stale closure)
               const currentIndex = mobileStartIndexRef.current;
               const currentDateValue = currentDateRef.current;
               
               // Batch all state updates together - React will batch these
-              // The navigationVersion increment triggers a layout effect to reset offset
               setSwipeDirection(daysToMove > 0 ? 'left' : 'right');
               
               const newIndex = currentIndex + daysToMove;
@@ -279,7 +282,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 mobileStartIndexRef.current = newIndex;
               }
               
-              // Trigger the layout effect to reset offset synchronously with the render
+              // Trigger re-render
               setNavigationVersion(v => v + 1);
             }
           });
