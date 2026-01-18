@@ -570,5 +570,76 @@ export async function registerRoutes(
     res.status(201).json(knock);
   });
 
+  // --- Local Events (Ticketmaster) ---
+  app.get(api.localEvents.search.path, isAuthenticated, async (req, res) => {
+    try {
+      const apiKey = process.env.TICKETMASTER_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ message: "Ticketmaster API not configured" });
+      }
+
+      const { lat, lng, city, startDate, endDate } = req.query as Record<string, string>;
+      
+      // Build query parameters
+      const params = new URLSearchParams({
+        apikey: apiKey,
+        size: '20',
+        sort: 'date,asc',
+      });
+      
+      // Use coordinates if provided, otherwise use city
+      if (lat && lng) {
+        params.append('latlong', `${lat},${lng}`);
+        params.append('radius', '50');
+        params.append('unit', 'miles');
+      } else if (city) {
+        params.append('city', city);
+      }
+      
+      // Date filtering
+      if (startDate) {
+        params.append('startDateTime', startDate);
+      }
+      if (endDate) {
+        params.append('endDateTime', endDate);
+      }
+      
+      const response = await fetch(
+        `https://app.ticketmaster.com/discovery/v2/events.json?${params.toString()}`
+      );
+      
+      if (!response.ok) {
+        console.error('Ticketmaster API error:', response.status, await response.text());
+        return res.status(500).json({ message: "Failed to fetch local events" });
+      }
+      
+      const data = await response.json();
+      
+      // Transform Ticketmaster response to a simpler format
+      const events = data._embedded?.events?.map((event: any) => ({
+        id: event.id,
+        name: event.name,
+        url: event.url,
+        imageUrl: event.images?.find((img: any) => img.ratio === '16_9' && img.width > 500)?.url || event.images?.[0]?.url,
+        startDate: event.dates?.start?.localDate,
+        startTime: event.dates?.start?.localTime,
+        venue: event._embedded?.venues?.[0]?.name,
+        city: event._embedded?.venues?.[0]?.city?.name,
+        state: event._embedded?.venues?.[0]?.state?.stateCode,
+        category: event.classifications?.[0]?.segment?.name,
+        priceRange: event.priceRanges?.[0] ? {
+          min: event.priceRanges[0].min,
+          max: event.priceRanges[0].max,
+          currency: event.priceRanges[0].currency,
+        } : null,
+      })) || [];
+      
+      res.json({ events, total: data.page?.totalElements || 0 });
+    } catch (error) {
+      console.error('Error fetching local events:', error);
+      res.status(500).json({ message: "Failed to fetch local events" });
+    }
+  });
+
   return httpServer;
 }

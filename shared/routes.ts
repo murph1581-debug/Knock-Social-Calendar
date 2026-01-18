@@ -367,6 +367,25 @@ export const api = {
       },
     },
   },
+
+  // Local Events (Ticketmaster)
+  localEvents: {
+    search: {
+      method: 'GET' as const,
+      path: '/api/local-events',
+      input: z.object({
+        lat: z.string().optional(),
+        lng: z.string().optional(),
+        city: z.string().optional(),
+        startDate: z.string().optional(),
+        endDate: z.string().optional(),
+      }),
+      responses: {
+        200: z.any(),
+        500: errorSchemas.internal,
+      },
+    },
+  },
 };
 
 // ============================================

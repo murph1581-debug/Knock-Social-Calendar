@@ -114,3 +114,65 @@ export function useTodayEvents() {
     refetch,
   };
 }
+
+export type LocalEvent = {
+  id: string;
+  name: string;
+  url: string;
+  imageUrl?: string;
+  startDate: string;
+  startTime?: string;
+  venue?: string;
+  city?: string;
+  state?: string;
+  category?: string;
+  priceRange?: {
+    min: number;
+    max: number;
+    currency: string;
+  } | null;
+};
+
+export type LocalEventsResponse = {
+  events: LocalEvent[];
+  total: number;
+};
+
+export function useLocalEvents(options: {
+  lat?: number;
+  lng?: number;
+  city?: string;
+  startDate?: string;
+  endDate?: string;
+  enabled?: boolean;
+}) {
+  const { lat, lng, city, startDate, endDate, enabled = true } = options;
+  
+  const queryParams = new URLSearchParams();
+  if (lat) queryParams.append('lat', lat.toString());
+  if (lng) queryParams.append('lng', lng.toString());
+  if (city) queryParams.append('city', city);
+  if (startDate) queryParams.append('startDate', startDate);
+  if (endDate) queryParams.append('endDate', endDate);
+  
+  const { data, isLoading, error, refetch } = useQuery<LocalEventsResponse>({
+    queryKey: ["/api/local-events", lat, lng, city, startDate, endDate],
+    queryFn: async () => {
+      const res = await fetch(`/api/local-events?${queryParams.toString()}`, {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch local events");
+      return res.json();
+    },
+    enabled: enabled && !!(lat && lng) || !!city,
+    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+  });
+
+  return {
+    localEvents: data?.events || [],
+    total: data?.total || 0,
+    isLoading,
+    error,
+    refetch,
+  };
+}

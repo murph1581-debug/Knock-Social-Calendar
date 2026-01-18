@@ -1,11 +1,15 @@
-import { format } from "date-fns";
-import { Calendar, Clock, MapPin, Users, Star, Hand } from "lucide-react";
+import { useState, useEffect } from "react";
+import { format, addDays, parseISO } from "date-fns";
+import { Calendar, Clock, MapPin, Users, Star, Hand, Ticket, ChevronRight, Loader2, MapPinned } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { useTodayEvents } from "@/hooks/use-notifications";
+import { Button } from "@/components/ui/button";
+import { useTodayEvents, useLocalEvents, type LocalEvent } from "@/hooks/use-notifications";
 import { useAuth } from "@/hooks/use-auth";
+import { useCalendar } from "@/hooks/use-calendar";
+import type { CalendarEntryResponse } from "@shared/schema";
 
 type TodayEventsDialogProps = {
   isOpen: boolean;
@@ -15,12 +19,74 @@ type TodayEventsDialogProps = {
 
 export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEventsDialogProps) {
   const { todayEvents, isLoading } = useTodayEvents();
+  const { entries } = useCalendar();
   const { user } = useAuth();
+  
+  const [location, setLocation] = useState<{ lat: number; lng: number; city?: string } | null>(null);
+  const [locationError, setLocationError] = useState<string | null>(null);
+  const [isLoadingLocation, setIsLoadingLocation] = useState(false);
 
-  // Separate events from available slots
+  const today = new Date();
+  const todayStr = format(today, "yyyy-MM-dd'T'00:00:00'Z'");
+  const tomorrowStr = format(addDays(today, 1), "yyyy-MM-dd'T'00:00:00'Z'");
+  const weekFromNowStr = format(addDays(today, 7), "yyyy-MM-dd'T'23:59:59'Z'");
+
+  const { localEvents: todayLocalEvents, isLoading: isLoadingTodayLocal } = useLocalEvents({
+    lat: location?.lat,
+    lng: location?.lng,
+    startDate: todayStr,
+    endDate: tomorrowStr,
+    enabled: !!location,
+  });
+
+  const { localEvents: upcomingLocalEvents, isLoading: isLoadingUpcomingLocal } = useLocalEvents({
+    lat: location?.lat,
+    lng: location?.lng,
+    startDate: tomorrowStr,
+    endDate: weekFromNowStr,
+    enabled: !!location,
+  });
+
+  useEffect(() => {
+    if (isOpen && !location && !locationError) {
+      setIsLoadingLocation(true);
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          async (position) => {
+            const { latitude, longitude } = position.coords;
+            setLocation({ lat: latitude, lng: longitude });
+            setIsLoadingLocation(false);
+          },
+          (error) => {
+            console.error("Geolocation error:", error);
+            setLocationError("Location access denied. Enable location to see local events.");
+            setIsLoadingLocation(false);
+          },
+          { enableHighAccuracy: false, timeout: 10000 }
+        );
+      } else {
+        setLocationError("Geolocation not supported");
+        setIsLoadingLocation(false);
+      }
+    }
+  }, [isOpen, location, locationError]);
+
   const events = todayEvents.filter(e => e.type === 'event');
   const friendAvailability = todayEvents.filter(e => e.type === 'available' && e.userId !== user?.id);
-  const ownAvailability = todayEvents.filter(e => e.type === 'available' && e.userId === user?.id);
+
+  const upcomingFriendEvents: CalendarEntryResponse[] = entries
+    .filter((e: CalendarEntryResponse) => {
+      if (e.type !== 'event') return false;
+      if (e.userId === user?.id) return false;
+      const eventDate = new Date(e.startTime as unknown as string);
+      const tomorrow = addDays(today, 1);
+      tomorrow.setHours(0, 0, 0, 0);
+      const weekFromNow = addDays(today, 7);
+      weekFromNow.setHours(23, 59, 59, 999);
+      return eventDate >= tomorrow && eventDate <= weekFromNow;
+    })
+    .sort((a: CalendarEntryResponse, b: CalendarEntryResponse) => new Date(a.startTime as unknown as string).getTime() - new Date(b.startTime as unknown as string).getTime())
+    .slice(0, 10);
 
   const sortedEvents = [...events].sort((a, b) => {
     const aStart = new Date(a.startTime as unknown as string);
@@ -47,39 +113,77 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     return { label: "Invited", color: "bg-purple-500 text-white" };
   };
 
+  const LocalEventCard = ({ event }: { event: LocalEvent }) => (
+    <a
+      href={event.url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="block p-3 border rounded-lg hover-elevate transition-all bg-gradient-to-r from-pink-50 to-purple-50 dark:from-pink-950/20 dark:to-purple-950/20 border-pink-200 dark:border-pink-800"
+    >
+      <div className="flex gap-3">
+        {event.imageUrl && (
+          <img 
+            src={event.imageUrl} 
+            alt={event.name}
+            className="w-16 h-16 rounded-lg object-cover shrink-0"
+          />
+        )}
+        <div className="flex-1 min-w-0">
+          <p className="font-medium text-sm truncate">{event.name}</p>
+          {event.venue && (
+            <p className="text-xs text-muted-foreground truncate">{event.venue}</p>
+          )}
+          <div className="flex items-center gap-2 mt-1 flex-wrap">
+            {event.startTime && (
+              <span className="text-xs text-muted-foreground flex items-center gap-1">
+                <Clock className="w-3 h-3" />
+                {event.startTime.slice(0, 5)}
+              </span>
+            )}
+            {event.category && (
+              <Badge variant="outline" className="text-xs py-0 h-5">
+                {event.category}
+              </Badge>
+            )}
+          </div>
+          {event.priceRange && (
+            <p className="text-xs text-green-600 mt-1">
+              ${event.priceRange.min} - ${event.priceRange.max}
+            </p>
+          )}
+        </div>
+        <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0 self-center" />
+      </div>
+    </a>
+  );
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md max-h-[85vh] flex flex-col">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Star className="w-5 h-5 text-yellow-500" />
-            Possible Things Going On Today
+            On the Docket
           </DialogTitle>
           <DialogDescription>
-            Events you're invited to, open events from friends, and your confirmed plans for today.
+            Friends' events, local happenings, and what's coming up this week.
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="max-h-[60vh]">
+        <ScrollArea className="flex-1 -mx-6 px-6">
           {isLoading ? (
             <div className="p-6 text-center text-muted-foreground">
               <Calendar className="w-8 h-8 mx-auto mb-2 animate-pulse" />
-              <p className="text-sm">Loading today's events...</p>
-            </div>
-          ) : sortedEvents.length === 0 && sortedFriendAvailability.length === 0 ? (
-            <div className="p-6 text-center text-muted-foreground">
-              <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
-              <p className="text-sm">Nothing planned for today</p>
-              <p className="text-xs mt-1">Check your calendar or create an event!</p>
+              <p className="text-sm">Loading events...</p>
             </div>
           ) : (
-            <div className="space-y-4 p-1">
-              {/* Events Section */}
+            <div className="space-y-6 pb-4">
+              {/* Friends Events Today */}
               {sortedEvents.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                    <Calendar className="w-4 h-4" />
-                    Events
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                    <Calendar className="w-4 h-4 text-primary" />
+                    Friends' Events Today
                   </h3>
                   {sortedEvents.map((event) => {
                     const eventStart = new Date(event.startTime as unknown as string);
@@ -90,7 +194,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                     return (
                       <div 
                         key={event.id} 
-                        className="p-4 border rounded-lg hover-elevate transition-all cursor-pointer"
+                        className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer"
                         onClick={() => {
                           if (onEventClick) {
                             onEventClick(event.id, eventStart, event.userId);
@@ -99,52 +203,35 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                         }}
                         data-testid={`today-event-${event.id}`}
                       >
-                        <div className="flex items-start justify-between gap-3">
-                          <div className="flex items-start gap-3 flex-1 min-w-0">
-                            <Avatar className="h-10 w-10 shrink-0">
-                              <AvatarImage src={event.host?.profileImageUrl || undefined} />
-                              <AvatarFallback>
-                                {(event.host?.firstName || event.host?.username || event.host?.email || "?")[0].toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="flex-1 min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <p className="font-semibold truncate">
-                                  {event.title}
-                                </p>
-                                <Badge className={`text-xs ${category.color}`}>
-                                  {category.label}
-                                </Badge>
-                              </div>
-                              
-                              {!isOwnEvent && (
-                                <p className="text-sm text-muted-foreground">
-                                  Hosted by {event.host?.username || event.host?.firstName || "Someone"}
-                                </p>
-                              )}
-                              
-                              <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
-                                <Clock className="w-3 h-3" />
-                                {format(eventStart, "h:mm a")} - {format(eventEnd, "h:mm a")}
-                              </div>
-                              
-                              {event.location && (
-                                <div className="flex items-center gap-1 text-sm text-muted-foreground">
-                                  <MapPin className="w-3 h-3" />
-                                  {event.location}
-                                </div>
-                              )}
-                              
-                              {event.attendees && event.attendees.length > 0 && (
-                                <div className="flex items-center gap-1 text-sm text-muted-foreground mt-1">
-                                  <Users className="w-3 h-3" />
-                                  {event.attendees.filter(a => a.status === 'going').length} going
-                                  {event.attendees.filter(a => a.status === 'maybe').length > 0 && 
-                                    `, ${event.attendees.filter(a => a.status === 'maybe').length} maybe`
-                                  }
-                                </div>
-                              )}
+                        <div className="flex items-start gap-3">
+                          <Avatar className="h-9 w-9 shrink-0">
+                            <AvatarImage src={event.host?.profileImageUrl || undefined} />
+                            <AvatarFallback className="text-xs">
+                              {(event.host?.firstName || event.host?.username || event.host?.email || "?")[0].toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-medium text-sm truncate">{event.title}</p>
+                              <Badge className={`text-xs py-0 h-5 ${category.color}`}>
+                                {category.label}
+                              </Badge>
                             </div>
+                            {!isOwnEvent && (
+                              <p className="text-xs text-muted-foreground">
+                                by {event.host?.username || event.host?.firstName || "Someone"}
+                              </p>
+                            )}
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                              <Clock className="w-3 h-3" />
+                              {format(eventStart, "h:mm a")} - {format(eventEnd, "h:mm a")}
+                            </div>
+                            {event.location && (
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <MapPin className="w-3 h-3" />
+                                {event.location}
+                              </div>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -153,10 +240,10 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                 </div>
               )}
 
-              {/* Friend Availability Section */}
+              {/* Friend Availability Today */}
               {sortedFriendAvailability.length > 0 && (
                 <div className="space-y-3">
-                  <h3 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
                     <Hand className="w-4 h-4 text-green-600" />
                     Friends Available Today
                   </h3>
@@ -192,13 +279,153 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                               {format(slotStart, "h:mm a")} - {format(slotEnd, "h:mm a")}
                             </div>
                           </div>
-                          <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300 text-xs">
+                          <Badge variant="outline" className="bg-green-100 text-green-700 border-green-300 text-xs py-0 h-5">
                             Available
                           </Badge>
                         </div>
                       </div>
                     );
                   })}
+                </div>
+              )}
+
+              {/* Local Events Today */}
+              <div className="space-y-3">
+                <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <Ticket className="w-4 h-4 text-pink-500" />
+                  In Your Area Today
+                </h3>
+                {isLoadingLocation || isLoadingTodayLocal ? (
+                  <div className="p-4 text-center text-muted-foreground">
+                    <Loader2 className="w-5 h-5 mx-auto mb-2 animate-spin" />
+                    <p className="text-xs">Finding local events...</p>
+                  </div>
+                ) : locationError ? (
+                  <div className="p-3 text-center text-muted-foreground bg-gray-50 dark:bg-gray-900 rounded-lg">
+                    <MapPinned className="w-5 h-5 mx-auto mb-1 opacity-50" />
+                    <p className="text-xs">{locationError}</p>
+                    <Button 
+                      variant="link" 
+                      size="sm" 
+                      className="text-xs p-0 h-auto mt-1"
+                      onClick={() => {
+                        setLocationError(null);
+                        setIsLoadingLocation(true);
+                      }}
+                    >
+                      Try again
+                    </Button>
+                  </div>
+                ) : todayLocalEvents.length === 0 ? (
+                  <p className="text-sm text-muted-foreground text-center py-3">
+                    No local events found for today
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {todayLocalEvents.slice(0, 5).map((event) => (
+                      <LocalEventCard key={event.id} event={event} />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Upcoming Section */}
+              <div className="space-y-4 pt-2 border-t">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2 pt-2">
+                  <Calendar className="w-5 h-5 text-blue-500" />
+                  Coming Up This Week
+                </h2>
+
+                {/* Upcoming Friend Events */}
+                {upcomingFriendEvents.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-medium text-muted-foreground">
+                      Friends' Events
+                    </h3>
+                    {upcomingFriendEvents.map((event: CalendarEntryResponse) => {
+                      const eventStart = new Date(event.startTime as unknown as string);
+                      
+                      return (
+                        <div 
+                          key={event.id} 
+                          className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer"
+                          onClick={() => {
+                            if (onEventClick) {
+                              onEventClick(event.id, eventStart, event.userId);
+                              onClose();
+                            }
+                          }}
+                        >
+                          <div className="flex items-start gap-3">
+                            <Avatar className="h-8 w-8 shrink-0">
+                              <AvatarImage src={event.host?.profileImageUrl || undefined} />
+                              <AvatarFallback className="text-xs">
+                                {(event.host?.firstName || event.host?.username || event.host?.email || "?")[0].toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1 min-w-0">
+                              <p className="font-medium text-sm truncate">{event.title}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {format(eventStart, "EEE, MMM d")} at {format(eventStart, "h:mm a")}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Upcoming Local Events */}
+                <div className="space-y-3">
+                  <h3 className="text-sm font-medium text-muted-foreground">
+                    Nearby Events
+                  </h3>
+                  {isLoadingUpcomingLocal ? (
+                    <div className="p-4 text-center text-muted-foreground">
+                      <Loader2 className="w-5 h-5 mx-auto animate-spin" />
+                    </div>
+                  ) : !location ? (
+                    <p className="text-xs text-muted-foreground text-center py-2">
+                      Enable location to see nearby events
+                    </p>
+                  ) : upcomingLocalEvents.length === 0 ? (
+                    <p className="text-xs text-muted-foreground text-center py-2">
+                      No upcoming events found nearby
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {upcomingLocalEvents.slice(0, 5).map((event) => (
+                        <a
+                          key={event.id}
+                          href={event.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="block p-2 border rounded-lg hover-elevate transition-all text-sm"
+                        >
+                          <div className="flex justify-between items-start gap-2">
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium truncate">{event.name}</p>
+                              <p className="text-xs text-muted-foreground">
+                                {event.startDate && format(parseISO(event.startDate), "EEE, MMM d")}
+                                {event.venue && ` • ${event.venue}`}
+                              </p>
+                            </div>
+                            <ChevronRight className="w-4 h-4 text-muted-foreground shrink-0" />
+                          </div>
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Empty state */}
+              {sortedEvents.length === 0 && sortedFriendAvailability.length === 0 && todayLocalEvents.length === 0 && upcomingFriendEvents.length === 0 && !isLoadingLocation && !locationError && (
+                <div className="p-6 text-center text-muted-foreground">
+                  <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
+                  <p className="text-sm">Nothing on the docket yet</p>
+                  <p className="text-xs mt-1">Check back later or create an event!</p>
                 </div>
               )}
             </div>
