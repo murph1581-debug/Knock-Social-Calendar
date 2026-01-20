@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -80,7 +80,9 @@ export function EventDialog({
   const [showInviteSection, setShowInviteSection] = useState(false);
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
   const [showItineraryDialog, setShowItineraryDialog] = useState(false);
+  const [hasUserMadeChanges, setHasUserMadeChanges] = useState(false);
   const { items: itineraryItems } = useItinerary(existingEvent?.id || null);
+  const initialValuesRef = useRef<string>("");
 
   // Check if this is a past event (end time has passed)
   const isPastEvent = existingEvent 
@@ -111,6 +113,7 @@ export function EventDialog({
 
   useEffect(() => {
     if (isOpen) {
+      let initialValues: EventFormValues;
       if (existingEvent) {
         // Convert ISO date strings to datetime-local format (yyyy-MM-ddTHH:mm)
         const startDate = new Date(existingEvent.startTime as unknown as string);
@@ -118,7 +121,7 @@ export function EventDialog({
         const formattedStart = format(startDate, "yyyy-MM-dd'T'HH:mm");
         const formattedEnd = format(endDate, "yyyy-MM-dd'T'HH:mm");
         
-        form.reset({
+        initialValues = {
           title: existingEvent.title,
           description: existingEvent.description || "",
           location: existingEvent.location || "",
@@ -135,13 +138,14 @@ export function EventDialog({
           recurrenceEndDate: (existingEvent as any).recurrenceEndDate 
             ? format(new Date((existingEvent as any).recurrenceEndDate), "yyyy-MM-dd")
             : null,
-        });
+        };
+        form.reset(initialValues);
       } else {
         // Smart default: use selectedDate if provided, otherwise use current date and next upcoming hour
         const now = new Date();
         const start = selectedDate || addHours(startOfHour(now), 1);
         const end = addHours(start, 1);
-        form.reset({
+        initialValues = {
           title: "",
           description: "",
           location: "",
@@ -156,12 +160,25 @@ export function EventDialog({
           recurrenceType: "none",
           recurrenceDays: [],
           recurrenceEndDate: format(addMonths(start, 3), "yyyy-MM-dd"),
-        });
+        };
+        form.reset(initialValues);
       }
+      // Store initial values for change detection
+      initialValuesRef.current = JSON.stringify(initialValues);
+      setHasUserMadeChanges(false);
       setShowInviteSection(false);
       setEndTimeManuallySet(false);
     }
   }, [isOpen, selectedDate, existingEvent, form]);
+
+  // Watch for form changes and compare to initial values
+  const currentValues = form.watch();
+  useEffect(() => {
+    if (isOpen && initialValuesRef.current) {
+      const currentStr = JSON.stringify(currentValues);
+      setHasUserMadeChanges(currentStr !== initialValuesRef.current);
+    }
+  }, [currentValues, isOpen]);
 
   const watchedRecurrenceType = form.watch("recurrenceType");
 
@@ -213,7 +230,10 @@ export function EventDialog({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto">
+      <DialogContent 
+        className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           {existingEvent && (
             <div className="text-sm font-bold text-muted-foreground mb-1">
@@ -282,7 +302,7 @@ export function EventDialog({
                   <FormItem>
                     <FormLabel>Event Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="Coffee, Work, Gym..." {...field} disabled={isReadOnly} data-testid="input-event-title" />
+                      <Input placeholder="Coffee, Work, Gym..." {...field} disabled={isReadOnly} autoFocus={false} data-testid="input-event-title" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -889,7 +909,11 @@ export function EventDialog({
                     {isPastEvent ? "Close" : "Cancel"}
                   </Button>
                   {!isPastEvent && (
-                    <Button type="submit" disabled={isProcessing} data-testid="button-save-event">
+                    <Button 
+                      type="submit" 
+                      disabled={isProcessing || (existingEvent && !hasUserMadeChanges)} 
+                      data-testid="button-save-event"
+                    >
                       {existingEvent ? "Save Changes" : "Create Entry"}
                     </Button>
                   )}

@@ -97,7 +97,7 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
     }
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || photos.length === 0) return null;
 
   return (
     <AnimatePresence>

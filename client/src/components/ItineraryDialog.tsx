@@ -158,7 +158,10 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-[500px] max-h-[90vh]">
+      <DialogContent 
+        className="sm:max-w-[500px] max-h-[90vh]"
+        onOpenAutoFocus={(e) => e.preventDefault()}
+      >
         <DialogHeader>
           <DialogTitle>Event Itinerary</DialogTitle>
           <DialogDescription>{eventTitle}</DialogDescription>
