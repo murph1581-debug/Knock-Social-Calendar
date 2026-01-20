@@ -414,6 +414,66 @@ export const api = {
       },
     },
   },
+
+  // Event Itinerary
+  itinerary: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/calendar/:entryId/itinerary',
+      responses: {
+        200: z.array(z.any()),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/calendar/:entryId/itinerary',
+      input: z.object({
+        photoUrl: z.string().optional(),
+        description: z.string().optional(),
+      }),
+      responses: {
+        201: z.any(),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/calendar/:entryId/itinerary/:id',
+      input: z.object({
+        photoUrl: z.string().optional().nullable(),
+        description: z.string().optional().nullable(),
+        sortOrder: z.number().optional(),
+      }),
+      responses: {
+        200: z.any(),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/calendar/:entryId/itinerary/:id',
+      responses: {
+        204: z.void(),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    uploadPhoto: {
+      method: 'POST' as const,
+      path: '/api/calendar/:entryId/itinerary/upload',
+      responses: {
+        200: z.object({
+          url: z.string(),
+        }),
+        403: errorSchemas.unauthorized,
+        500: errorSchemas.internal,
+      },
+    },
+  },
 };
 
 // ============================================

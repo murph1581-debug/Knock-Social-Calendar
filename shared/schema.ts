@@ -118,6 +118,17 @@ export const eventJoinNotifications = pgTable("event_join_notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Event itinerary items - photos and descriptions for event planning
+export const eventItineraryItems = pgTable("event_itinerary_items", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id").notNull().references(() => calendarEntries.id),
+  photoUrl: text("photo_url"), // Optional photo URL from object storage
+  description: text("description"), // Optional description
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdBy: varchar("created_by").notNull().references(() => users.id),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // === SCHEMAS ===
 
 export const insertFriendshipSchema = createInsertSchema(friendships).omit({ 
@@ -168,6 +179,14 @@ export const insertEventJoinNotificationSchema = createInsertSchema(eventJoinNot
   isRead: true
 });
 
+export const insertEventItineraryItemSchema = createInsertSchema(eventItineraryItems).omit({
+  id: true,
+  createdAt: true,
+  sortOrder: true,
+  createdBy: true,
+  entryId: true
+});
+
 // === EXPLICIT API CONTRACT TYPES ===
 
 // Insert types
@@ -190,6 +209,8 @@ export type AvailabilityKnock = typeof availabilityKnocks.$inferSelect;
 export type InsertAvailabilityKnock = z.infer<typeof insertAvailabilityKnockSchema>;
 export type EventJoinNotification = typeof eventJoinNotifications.$inferSelect;
 export type InsertEventJoinNotification = z.infer<typeof insertEventJoinNotificationSchema>;
+export type EventItineraryItem = typeof eventItineraryItems.$inferSelect;
+export type InsertEventItineraryItem = z.infer<typeof insertEventItineraryItemSchema>;
 
 // Response types
 export type FriendshipResponse = Friendship & { 
@@ -225,4 +246,8 @@ export type AvailabilityKnockResponse = AvailabilityKnock & {
 export type EventJoinNotificationResponse = EventJoinNotification & {
   event: CalendarEntry;
   joiner: User;
+};
+
+export type EventItineraryItemResponse = EventItineraryItem & {
+  creator: User;
 };

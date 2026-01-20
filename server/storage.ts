@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification,
+  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
-  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse
+  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem
 } from "@shared/schema";
 import { eq, or, and, ne, desc, inArray, gte } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
@@ -79,6 +79,13 @@ export interface IStorage {
   deleteEventJoinNotification(id: number, userId: string): Promise<boolean>;
   deleteEventChangeNotification(id: number, userId: string): Promise<boolean>;
   deleteAvailabilityKnock(id: number, userId: string): Promise<boolean>;
+  
+  // Event itinerary
+  getItineraryItems(entryId: number): Promise<EventItineraryItemResponse[]>;
+  getItineraryItem(id: number): Promise<EventItineraryItemResponse | undefined>;
+  createItineraryItem(entryId: number, createdBy: string, data: InsertEventItineraryItem): Promise<EventItineraryItemResponse>;
+  updateItineraryItem(id: number, entryId: number, updates: Partial<EventItineraryItem>): Promise<EventItineraryItemResponse | undefined>;
+  deleteItineraryItem(id: number, entryId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -874,6 +881,92 @@ export class DatabaseStorage implements IStorage {
         )
       )
       .returning({ id: availabilityKnocks.id });
+    return result.length > 0;
+  }
+
+  // --- Event Itinerary ---
+  async getItineraryItems(entryId: number): Promise<EventItineraryItemResponse[]> {
+    const items = await db.select()
+      .from(eventItineraryItems)
+      .where(eq(eventItineraryItems.entryId, entryId))
+      .orderBy(eventItineraryItems.sortOrder);
+    
+    const results = await Promise.all(items.map(async (item) => {
+      const creator = await authStorage.getUser(item.createdBy);
+      if (!creator) throw new Error(`User not found: ${item.createdBy}`);
+      return { ...item, creator };
+    }));
+    
+    return results;
+  }
+
+  async createItineraryItem(entryId: number, createdBy: string, data: InsertEventItineraryItem): Promise<EventItineraryItemResponse> {
+    // Get max sort order for this entry
+    const existingItems = await db.select({ sortOrder: eventItineraryItems.sortOrder })
+      .from(eventItineraryItems)
+      .where(eq(eventItineraryItems.entryId, entryId))
+      .orderBy(desc(eventItineraryItems.sortOrder))
+      .limit(1);
+    
+    const nextSortOrder = existingItems.length > 0 ? (existingItems[0].sortOrder + 1) : 0;
+    
+    const [item] = await db.insert(eventItineraryItems)
+      .values({
+        ...data,
+        entryId,
+        createdBy,
+        sortOrder: nextSortOrder,
+      })
+      .returning();
+    
+    const creator = await authStorage.getUser(createdBy);
+    if (!creator) throw new Error(`User not found: ${createdBy}`);
+    
+    return { ...item, creator };
+  }
+
+  async getItineraryItem(id: number): Promise<EventItineraryItemResponse | undefined> {
+    const [item] = await db.select()
+      .from(eventItineraryItems)
+      .where(eq(eventItineraryItems.id, id))
+      .limit(1);
+    
+    if (!item) return undefined;
+    
+    const creator = await authStorage.getUser(item.createdBy);
+    if (!creator) throw new Error(`User not found: ${item.createdBy}`);
+    
+    return { ...item, creator };
+  }
+
+  async updateItineraryItem(id: number, entryId: number, updates: Partial<EventItineraryItem>): Promise<EventItineraryItemResponse | undefined> {
+    const [item] = await db.update(eventItineraryItems)
+      .set(updates)
+      .where(
+        and(
+          eq(eventItineraryItems.id, id),
+          eq(eventItineraryItems.entryId, entryId)
+        )
+      )
+      .returning();
+    
+    if (!item) return undefined;
+    
+    const creator = await authStorage.getUser(item.createdBy);
+    if (!creator) throw new Error(`User not found: ${item.createdBy}`);
+    
+    return { ...item, creator };
+  }
+
+  async deleteItineraryItem(id: number, entryId: number): Promise<boolean> {
+    const result = await db.delete(eventItineraryItems)
+      .where(
+        and(
+          eq(eventItineraryItems.id, id),
+          eq(eventItineraryItems.entryId, entryId)
+        )
+      )
+      .returning({ id: eventItineraryItems.id });
     return result.length > 0;
   }
 }

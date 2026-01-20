@@ -3,7 +3,9 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format, addHours, addMonths, startOfHour, parseISO } from "date-fns";
-import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin } from "lucide-react";
+import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin, List } from "lucide-react";
+import { ItineraryDialog } from "./ItineraryDialog";
+import { useItinerary } from "@/hooks/use-itinerary";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -77,6 +79,8 @@ export function EventDialog({
   const { friends } = useFriends();
   const [showInviteSection, setShowInviteSection] = useState(false);
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
+  const [showItineraryDialog, setShowItineraryDialog] = useState(false);
+  const { items: itineraryItems } = useItinerary(existingEvent?.id || null);
 
   // Check if this is a past event (end time has passed)
   const isPastEvent = existingEvent 
@@ -839,6 +843,27 @@ export function EventDialog({
               </div>
             )}
 
+            {/* Itinerary Section - for events (owner can add, owner and attendees can view) */}
+            {existingEvent && existingEvent.type === "event" && (
+              <div className="space-y-2">
+                <Button 
+                  type="button" 
+                  variant="outline" 
+                  size="sm" 
+                  className="gap-2"
+                  onClick={() => setShowItineraryDialog(true)}
+                  data-testid="button-view-itinerary"
+                >
+                  <List className="w-4 h-4" />
+                  {itineraryItems.length > 0 
+                    ? `View Itinerary (${itineraryItems.length})` 
+                    : isOwner || existingEvent.isAttendee
+                      ? "Add Itinerary"
+                      : "View Itinerary"}
+                </Button>
+              </div>
+            )}
+
             <DialogFooter className="gap-2 sm:gap-0">
               {isOwner && (
                 <>
@@ -889,6 +914,15 @@ export function EventDialog({
           </form>
         </Form>
       </DialogContent>
+
+      {/* Itinerary Dialog */}
+      <ItineraryDialog
+        isOpen={showItineraryDialog}
+        onClose={() => setShowItineraryDialog(false)}
+        entryId={existingEvent?.id || null}
+        eventTitle={existingEvent?.title || "Event"}
+        canEdit={isOwner || (existingEvent?.isAttendee && (existingEvent?.viewerAttendanceStatus === 'going' || existingEvent?.viewerAttendanceStatus === 'maybe')) || false}
+      />
     </Dialog>
   );
 }

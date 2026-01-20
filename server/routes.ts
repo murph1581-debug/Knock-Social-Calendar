@@ -685,5 +685,100 @@ export async function registerRoutes(
     }
   });
 
+  // --- Event Itinerary ---
+  
+  // Helper to check if user can access itinerary (host or attendee)
+  async function canAccessItinerary(entryId: number, userId: string): Promise<{ canAccess: boolean; entry?: any; isHost: boolean; isAttendee: boolean }> {
+    const entry = await storage.getCalendarEntry(entryId);
+    if (!entry) return { canAccess: false, isHost: false, isAttendee: false };
+    
+    const isHost = entry.userId === userId;
+    const isAttendee = entry.attendees?.some((a: any) => a.userId === userId && (a.status === 'going' || a.status === 'maybe')) ?? false;
+    
+    return { canAccess: isHost || isAttendee, entry, isHost, isAttendee };
+  }
+  
+  // Get itinerary items for an event
+  app.get(api.itinerary.list.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { entryId } = req.params;
+    
+    const access = await canAccessItinerary(Number(entryId), userId);
+    if (!access.entry) {
+      return res.status(404).json({ message: "Event not found" });
+    }
+    if (!access.canAccess) {
+      return res.status(403).json({ message: "Not authorized to view this itinerary" });
+    }
+    
+    const items = await storage.getItineraryItems(Number(entryId));
+    res.json(items);
+  });
+  
+  // Create itinerary item (host or attendee)
+  app.post(api.itinerary.create.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { entryId } = req.params;
+    const data = api.itinerary.create.input.parse(req.body);
+    
+    const access = await canAccessItinerary(Number(entryId), userId);
+    if (!access.entry) {
+      return res.status(404).json({ message: "Event not found" });
+    }
+    if (!access.canAccess) {
+      return res.status(403).json({ message: "Not authorized to add to this itinerary" });
+    }
+    
+    const item = await storage.createItineraryItem(Number(entryId), userId, data);
+    res.status(201).json(item);
+  });
+  
+  // Update itinerary item (host or attendee)
+  app.put(api.itinerary.update.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { entryId, id } = req.params;
+    const data = api.itinerary.update.input.parse(req.body);
+    
+    const access = await canAccessItinerary(Number(entryId), userId);
+    if (!access.entry) {
+      return res.status(404).json({ message: "Event not found" });
+    }
+    if (!access.canAccess) {
+      return res.status(403).json({ message: "Not authorized to edit this itinerary" });
+    }
+    
+    // Pass entryId to ensure item belongs to this event
+    const item = await storage.updateItineraryItem(Number(id), Number(entryId), data);
+    if (!item) {
+      return res.status(404).json({ message: "Itinerary item not found" });
+    }
+    res.json(item);
+  });
+  
+  // Delete itinerary item (host or attendee)
+  app.delete(api.itinerary.delete.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { entryId, id } = req.params;
+    
+    const access = await canAccessItinerary(Number(entryId), userId);
+    if (!access.entry) {
+      return res.status(404).json({ message: "Event not found" });
+    }
+    if (!access.canAccess) {
+      return res.status(403).json({ message: "Not authorized to delete from this itinerary" });
+    }
+    
+    // Pass entryId to ensure item belongs to this event
+    const deleted = await storage.deleteItineraryItem(Number(id), Number(entryId));
+    if (!deleted) {
+      return res.status(404).json({ message: "Itinerary item not found" });
+    }
+    res.status(204).end();
+  });
+
   return httpServer;
 }
