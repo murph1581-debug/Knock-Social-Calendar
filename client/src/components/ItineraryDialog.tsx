@@ -5,6 +5,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useItinerary } from "@/hooks/use-itinerary";
+import { useUpload } from "@/hooks/use-upload";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, Trash2, Image as ImageIcon, Loader2, Edit2, X, Check } from "lucide-react";
 import type { EventItineraryItemResponse } from "@shared/schema";
@@ -19,6 +20,7 @@ type ItineraryDialogProps = {
 
 export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit }: ItineraryDialogProps) {
   const { items, isLoading, createItem, updateItem, deleteItem } = useItinerary(entryId);
+  const { uploadFile, isUploading: uploadIsUploading } = useUpload();
   const { toast } = useToast();
   const [newDescription, setNewDescription] = useState("");
   const [newPhotoUrl, setNewPhotoUrl] = useState<string | null>(null);
@@ -31,22 +33,14 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
   const handlePhotoUpload = async (file: File, isEdit?: boolean) => {
     setIsUploading(true);
     try {
-      const formData = new FormData();
-      formData.append('file', file);
-
-      const res = await fetch('/api/object-storage/upload', {
-        method: 'POST',
-        body: formData,
-        credentials: 'include',
-      });
-
-      if (!res.ok) throw new Error('Failed to upload photo');
+      const result = await uploadFile(file);
       
-      const data = await res.json();
+      if (!result) throw new Error('Failed to upload photo');
+      
       if (isEdit) {
-        return data.url;
+        return result.objectPath;
       } else {
-        setNewPhotoUrl(data.url);
+        setNewPhotoUrl(result.objectPath);
       }
     } catch (error) {
       toast({
