@@ -244,6 +244,33 @@ export function EventDialog({
           )}
         </DialogHeader>
 
+        {/* Itinerary Quick Access - shown at top for existing events */}
+        {existingEvent && existingEvent.type === "event" && (
+          <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border">
+            <div className="flex items-center gap-2">
+              <List className="w-4 h-4 text-muted-foreground" />
+              <span className="text-sm font-medium">
+                {itineraryItems.length > 0 
+                  ? `Itinerary (${itineraryItems.length} ${itineraryItems.length === 1 ? 'item' : 'items'})`
+                  : "Event Itinerary"}
+              </span>
+            </div>
+            <Button 
+              type="button" 
+              variant="outline" 
+              size="sm"
+              onClick={() => setShowItineraryDialog(true)}
+              data-testid="button-view-itinerary"
+            >
+              {itineraryItems.length > 0 
+                ? "View" 
+                : (isOwner || (existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe')))
+                  ? "Add"
+                  : "View"}
+            </Button>
+          </div>
+        )}
+
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
             {/* Show title field only for non-available types */}
@@ -840,27 +867,6 @@ export function EventDialog({
                 {showInviteSection && uninvitedFriends.length === 0 && (
                   <p className="text-xs text-muted-foreground">All friends have been invited!</p>
                 )}
-              </div>
-            )}
-
-            {/* Itinerary Section - for events (owner can add, owner and attendees can view) */}
-            {existingEvent && existingEvent.type === "event" && (
-              <div className="space-y-2">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  size="sm" 
-                  className="gap-2"
-                  onClick={() => setShowItineraryDialog(true)}
-                  data-testid="button-view-itinerary"
-                >
-                  <List className="w-4 h-4" />
-                  {itineraryItems.length > 0 
-                    ? `View Itinerary (${itineraryItems.length})` 
-                    : isOwner || existingEvent.isAttendee
-                      ? "Add Itinerary"
-                      : "View Itinerary"}
-                </Button>
               </div>
             )}
 
