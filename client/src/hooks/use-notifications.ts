@@ -77,6 +77,51 @@ export function useNotifications() {
     },
   });
 
+  const markAllReadMutation = useMutation({
+    mutationFn: async () => {
+      return apiRequest("POST", api.notifications.markAllRead.path);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const deleteEventJoinMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "DELETE",
+        buildUrl(api.notifications.deleteEventJoin.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const deleteEventChangeMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "DELETE",
+        buildUrl(api.notifications.deleteEventChange.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const deleteAvailabilityKnockMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "DELETE",
+        buildUrl(api.notifications.deleteAvailabilityKnock.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
   return {
     hangoutRequests: data?.hangoutRequests || [],
     acceptedHangouts: data?.acceptedHangouts || [],
@@ -90,6 +135,10 @@ export function useNotifications() {
     markAvailabilityKnockRead: markAvailabilityKnockReadMutation.mutate,
     markHangoutNotified: markHangoutNotifiedMutation.mutate,
     markEventJoinRead: markEventJoinReadMutation.mutate,
+    markAllRead: markAllReadMutation.mutate,
+    deleteEventJoin: deleteEventJoinMutation.mutate,
+    deleteEventChange: deleteEventChangeMutation.mutate,
+    deleteAvailabilityKnock: deleteAvailabilityKnockMutation.mutate,
     createAvailabilityKnock: createAvailabilityKnockMutation.mutate,
     isCreatingKnock: createAvailabilityKnockMutation.isPending,
   };

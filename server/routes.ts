@@ -550,6 +550,50 @@ export async function registerRoutes(
     res.json({ success: true });
   });
 
+  // Mark all notifications as read
+  app.post(api.notifications.markAllRead.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    await storage.markAllNotificationsRead(userId);
+    res.json({ success: true });
+  });
+
+  // Delete event join notification (only if user is the host)
+  app.delete(api.notifications.deleteEventJoin.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    const deleted = await storage.deleteEventJoinNotification(Number(id), userId);
+    if (!deleted) {
+      return res.status(404).json({ message: "Notification not found or not authorized" });
+    }
+    res.json({ success: true });
+  });
+
+  // Delete event change notification (only if user owns it)
+  app.delete(api.notifications.deleteEventChange.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    const deleted = await storage.deleteEventChangeNotification(Number(id), userId);
+    if (!deleted) {
+      return res.status(404).json({ message: "Notification not found or not authorized" });
+    }
+    res.json({ success: true });
+  });
+
+  // Delete availability knock notification (only if user is the receiver)
+  app.delete(api.notifications.deleteAvailabilityKnock.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { id } = req.params;
+    const deleted = await storage.deleteAvailabilityKnock(Number(id), userId);
+    if (!deleted) {
+      return res.status(404).json({ message: "Notification not found or not authorized" });
+    }
+    res.json({ success: true });
+  });
+
   // --- Availability Knocks ---
   app.post(api.availabilityKnocks.create.path, isAuthenticated, async (req, res) => {
     // @ts-ignore

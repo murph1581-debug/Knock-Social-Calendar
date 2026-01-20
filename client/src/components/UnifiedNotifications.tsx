@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef } from "react";
 import { format, parseISO } from "date-fns";
-import { Bell, Check, X, Calendar, Clock, Users, MapPin, HelpCircle } from "lucide-react";
+import { Bell, Check, X, Calendar, Clock, Users, MapPin, HelpCircle, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -20,10 +20,11 @@ import { motion, useMotionValue, useTransform, PanInfo } from "framer-motion";
 interface SwipeableNotificationProps {
   children: React.ReactNode;
   onDismiss: () => void;
+  onDelete?: () => void;
   testId: string;
 }
 
-function SwipeableNotification({ children, onDismiss, testId }: SwipeableNotificationProps) {
+function SwipeableNotification({ children, onDismiss, onDelete, testId }: SwipeableNotificationProps) {
   const x = useMotionValue(0);
   const opacity = useTransform(x, [0, 100], [1, 0]);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -57,15 +58,30 @@ function SwipeableNotification({ children, onDismiss, testId }: SwipeableNotific
             {children}
           </div>
           {!isMobile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="shrink-0 mt-3 mr-2"
-              onClick={onDismiss}
-              data-testid={`button-dismiss-${testId}`}
-            >
-              <X className="h-4 w-4" />
-            </Button>
+            <div className="flex flex-col gap-1 shrink-0 mt-3 mr-2">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7"
+                onClick={onDismiss}
+                data-testid={`button-dismiss-${testId}`}
+                title="Mark as read"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+              {onDelete && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7 text-muted-foreground"
+                  onClick={onDelete}
+                  data-testid={`button-delete-${testId}`}
+                  title="Delete notification"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
           )}
         </div>
       </motion.div>
@@ -85,7 +101,7 @@ type NotificationType =
   | { type: 'event_join'; data: any };
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead } = useNotifications();
+  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markAllRead, deleteEventJoin, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -93,6 +109,7 @@ export function UnifiedNotifications() {
   const [acceptDialogOpen, setAcceptDialogOpen] = useState(false);
   const [selectedRequest, setSelectedRequest] = useState<HangoutRequestWithRequester | null>(null);
   const [openToOthers, setOpenToOthers] = useState(false);
+  const [popoverOpen, setPopoverOpen] = useState(false);
 
   const rsvpMutation = useMutation({
     mutationFn: async ({ eventId, status }: { eventId: number; status: "going" | "maybe" | "declined" }) => {
@@ -383,6 +400,7 @@ export function UnifiedNotifications() {
             key={`join-${join.id}`}
             testId={`event-join-${join.id}`}
             onDismiss={() => markEventJoinRead(join.id)}
+            onDelete={() => deleteEventJoin(join.id)}
           >
             <div className="p-3 border-b bg-blue-50 dark:bg-blue-900/20">
               <div className="flex items-start gap-3">
@@ -420,6 +438,7 @@ export function UnifiedNotifications() {
             key={`knock-${knock.id}`}
             testId={`availability-knock-${knock.id}`}
             onDismiss={() => markAvailabilityKnockRead(knock.id)}
+            onDelete={() => deleteAvailabilityKnock(knock.id)}
           >
             <div className="p-3 border-b">
               <div className="flex items-start gap-3">
@@ -454,6 +473,7 @@ export function UnifiedNotifications() {
             key={`change-${change.id}`}
             testId={`event-change-${change.id}`}
             onDismiss={() => markEventChangeRead(change.id)}
+            onDelete={() => deleteEventChange(change.id)}
           >
             <div className="p-3 border-b">
               <div className="flex items-start gap-3">
@@ -492,9 +512,16 @@ export function UnifiedNotifications() {
     }
   };
 
+  const handlePopoverOpenChange = (open: boolean) => {
+    setPopoverOpen(open);
+    if (!open && totalNotifications > 0) {
+      markAllRead();
+    }
+  };
+
   return (
     <>
-      <Popover modal>
+      <Popover modal open={popoverOpen} onOpenChange={handlePopoverOpenChange}>
         <PopoverTrigger asChild>
           <Button 
             variant="ghost" 
@@ -514,11 +541,24 @@ export function UnifiedNotifications() {
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-96 p-0 bg-white dark:bg-gray-900 border shadow-lg" align="end">
-          <div className="p-3 border-b">
-            <h3 className="font-semibold">Notifications</h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              {totalNotifications === 0 ? "No notifications" : `${totalNotifications} notification${totalNotifications === 1 ? '' : 's'}`}
-            </p>
+          <div className="p-3 border-b flex items-center justify-between gap-2">
+            <div>
+              <h3 className="font-semibold">Notifications</h3>
+              <p className="text-xs text-muted-foreground mt-1">
+                {totalNotifications === 0 ? "No notifications" : `${totalNotifications} notification${totalNotifications === 1 ? '' : 's'}`}
+              </p>
+            </div>
+            {totalNotifications > 0 && (
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                className="text-xs"
+                onClick={() => markAllRead()}
+                data-testid="button-mark-all-read"
+              >
+                Mark all read
+              </Button>
+            )}
           </div>
           
           <ScrollArea className="max-h-96">

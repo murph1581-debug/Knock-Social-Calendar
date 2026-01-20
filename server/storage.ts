@@ -73,6 +73,12 @@ export interface IStorage {
   createEventJoinNotification(entryId: number, hostId: string, joinerId: string, joinerStatus: "going" | "maybe"): Promise<EventJoinNotificationResponse>;
   getEventJoinNotifications(userId: string): Promise<EventJoinNotificationResponse[]>;
   markEventJoinNotificationRead(id: number): Promise<void>;
+  
+  // Notification management
+  markAllNotificationsRead(userId: string): Promise<void>;
+  deleteEventJoinNotification(id: number, userId: string): Promise<boolean>;
+  deleteEventChangeNotification(id: number, userId: string): Promise<boolean>;
+  deleteAvailabilityKnock(id: number, userId: string): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -805,6 +811,70 @@ export class DatabaseStorage implements IStorage {
     await db.update(eventJoinNotifications)
       .set({ isRead: true })
       .where(eq(eventJoinNotifications.id, id));
+  }
+
+  async markAllNotificationsRead(userId: string): Promise<void> {
+    // Mark all event join notifications as read
+    await db.update(eventJoinNotifications)
+      .set({ isRead: true })
+      .where(eq(eventJoinNotifications.hostId, userId));
+    
+    // Mark all event change notifications as read
+    await db.update(eventChangeNotifications)
+      .set({ isRead: true })
+      .where(eq(eventChangeNotifications.userId, userId));
+    
+    // Mark all availability knocks as read
+    await db.update(availabilityKnocks)
+      .set({ isRead: true })
+      .where(eq(availabilityKnocks.receiverId, userId));
+    
+    // Mark accepted hangout requests as notified
+    await db.update(hangoutRequests)
+      .set({ requesterNotified: true })
+      .where(
+        and(
+          eq(hangoutRequests.requesterId, userId),
+          eq(hangoutRequests.status, 'accepted'),
+          eq(hangoutRequests.requesterNotified, false)
+        )
+      );
+  }
+
+  async deleteEventJoinNotification(id: number, userId: string): Promise<boolean> {
+    const result = await db.delete(eventJoinNotifications)
+      .where(
+        and(
+          eq(eventJoinNotifications.id, id),
+          eq(eventJoinNotifications.hostId, userId)
+        )
+      )
+      .returning({ id: eventJoinNotifications.id });
+    return result.length > 0;
+  }
+
+  async deleteEventChangeNotification(id: number, userId: string): Promise<boolean> {
+    const result = await db.delete(eventChangeNotifications)
+      .where(
+        and(
+          eq(eventChangeNotifications.id, id),
+          eq(eventChangeNotifications.userId, userId)
+        )
+      )
+      .returning({ id: eventChangeNotifications.id });
+    return result.length > 0;
+  }
+
+  async deleteAvailabilityKnock(id: number, userId: string): Promise<boolean> {
+    const result = await db.delete(availabilityKnocks)
+      .where(
+        and(
+          eq(availabilityKnocks.id, id),
+          eq(availabilityKnocks.receiverId, userId)
+        )
+      )
+      .returning({ id: availabilityKnocks.id });
+    return result.length > 0;
   }
 }
 

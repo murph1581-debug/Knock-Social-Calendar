@@ -351,6 +351,34 @@ export const api = {
         200: z.object({ success: z.boolean() }),
       },
     },
+    markAllRead: {
+      method: 'POST' as const,
+      path: '/api/notifications/mark-all-read',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
+    deleteEventJoin: {
+      method: 'DELETE' as const,
+      path: '/api/notifications/event-join/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
+    deleteEventChange: {
+      method: 'DELETE' as const,
+      path: '/api/notifications/event-change/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
+    deleteAvailabilityKnock: {
+      method: 'DELETE' as const,
+      path: '/api/notifications/availability-knock/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
   },
 
   // Availability Knocks
