@@ -79,8 +79,8 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
       return;
     }
 
-    const threshold = 100;
-    const velocity = 500;
+    const threshold = 50;
+    const velocity = 300;
 
     if (info.offset.x > threshold || info.velocity.x > velocity) {
       goToPrevious();
@@ -196,10 +196,11 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
         )}
 
         <motion.div
-          className="absolute inset-0 flex items-center justify-center overflow-hidden touch-none z-10"
+          className="absolute inset-0 flex items-center justify-center overflow-hidden z-10"
+          style={{ touchAction: scale === 1 ? "pan-y" : "none" }}
           drag={scale === 1 ? "x" : true}
-          dragConstraints={scale === 1 ? { left: 0, right: 0 } : undefined}
-          dragElastic={scale === 1 ? 0.2 : 0}
+          dragConstraints={{ left: 0, right: 0, top: 0, bottom: 0 }}
+          dragElastic={0.5}
           onDragEnd={handleDragEnd}
           onPan={scale > 1 ? handlePan : undefined}
         >
@@ -207,7 +208,7 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
             key={currentIndex}
             src={photos[currentIndex]}
             alt={`Photo ${currentIndex + 1}`}
-            className="max-w-full max-h-full object-contain select-none"
+            className="max-w-full max-h-full object-contain select-none pointer-events-none"
             style={{
               scale,
               x: position.x,
@@ -217,7 +218,6 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
             animate={{ opacity: 1, scale }}
             exit={{ opacity: 0, scale: 0.9 }}
             transition={{ duration: 0.2 }}
-            onDoubleClick={handleDoubleTap}
             draggable={false}
             data-testid={`photo-image-${currentIndex}`}
           />
