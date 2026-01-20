@@ -113,20 +113,26 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
         }}
         data-testid="photo-viewer-overlay"
       >
-        <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-10">
+        <div 
+          className="absolute top-4 left-4 right-4 flex items-center justify-between z-20 pointer-events-auto"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="text-white/80 text-sm">
             {photos.length > 1 && `${currentIndex + 1} / ${photos.length}`}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
             <Button
               variant="ghost"
               size="icon"
-              className="text-white hover:bg-white/20"
-              onClick={handleZoomOut}
+              className="text-white hover:bg-white/20 h-10 w-10"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleZoomOut();
+              }}
               disabled={scale <= 1}
               data-testid="button-zoom-out"
             >
-              <ZoomOut className="h-5 w-5" />
+              <ZoomOut className="h-6 w-6" />
             </Button>
             <span className="text-white/80 text-sm min-w-[3rem] text-center">
               {Math.round(scale * 100)}%
@@ -134,21 +140,27 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
             <Button
               variant="ghost"
               size="icon"
-              className="text-white hover:bg-white/20"
-              onClick={handleZoomIn}
+              className="text-white hover:bg-white/20 h-10 w-10"
+              onClick={(e) => {
+                e.stopPropagation();
+                handleZoomIn();
+              }}
               disabled={scale >= 4}
               data-testid="button-zoom-in"
             >
-              <ZoomIn className="h-5 w-5" />
+              <ZoomIn className="h-6 w-6" />
             </Button>
             <Button
               variant="ghost"
               size="icon"
-              className="text-white hover:bg-white/20 ml-2"
-              onClick={onClose}
+              className="text-white bg-white/10 hover:bg-white/30 ml-4 h-12 w-12 rounded-full"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
               data-testid="button-close-viewer"
             >
-              <X className="h-5 w-5" />
+              <X className="h-8 w-8" />
             </Button>
           </div>
         </div>
@@ -157,11 +169,14 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
           <Button
             variant="ghost"
             size="icon"
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 z-10 h-12 w-12"
-            onClick={goToPrevious}
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-white bg-white/10 hover:bg-white/30 z-20 h-14 w-14 rounded-full pointer-events-auto"
+            onClick={(e) => {
+              e.stopPropagation();
+              goToPrevious();
+            }}
             data-testid="button-previous-photo"
           >
-            <ChevronLeft className="h-8 w-8" />
+            <ChevronLeft className="h-10 w-10" />
           </Button>
         )}
 
@@ -169,16 +184,19 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
           <Button
             variant="ghost"
             size="icon"
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 z-10 h-12 w-12"
-            onClick={goToNext}
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-white bg-white/10 hover:bg-white/30 z-20 h-14 w-14 rounded-full pointer-events-auto"
+            onClick={(e) => {
+              e.stopPropagation();
+              goToNext();
+            }}
             data-testid="button-next-photo"
           >
-            <ChevronRight className="h-8 w-8" />
+            <ChevronRight className="h-10 w-10" />
           </Button>
         )}
 
         <motion.div
-          className="w-full h-full flex items-center justify-center overflow-hidden touch-none"
+          className="absolute inset-0 flex items-center justify-center overflow-hidden touch-none z-10"
           drag={scale === 1 ? "x" : true}
           dragConstraints={scale === 1 ? { left: 0, right: 0 } : undefined}
           dragElastic={scale === 1 ? 0.2 : 0}
