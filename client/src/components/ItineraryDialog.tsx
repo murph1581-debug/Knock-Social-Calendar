@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -7,6 +7,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { useItinerary } from "@/hooks/use-itinerary";
 import { useUpload } from "@/hooks/use-upload";
 import { useToast } from "@/hooks/use-toast";
+import { PhotoViewer } from "@/components/PhotoViewer";
 import { Plus, Trash2, Image as ImageIcon, Loader2, Edit2, X, Check } from "lucide-react";
 import type { EventItineraryItemResponse } from "@shared/schema";
 
@@ -27,8 +28,22 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
   const [isUploading, setIsUploading] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editDescription, setEditDescription] = useState("");
+  const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
+  const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
+
+  const allPhotos = useMemo(() => {
+    return items.filter((item) => item.photoUrl).map((item) => item.photoUrl as string);
+  }, [items]);
+
+  const openPhotoViewer = (photoUrl: string) => {
+    const index = allPhotos.indexOf(photoUrl);
+    if (index >= 0) {
+      setPhotoViewerIndex(index);
+      setPhotoViewerOpen(true);
+    }
+  };
 
   const handlePhotoUpload = async (file: File, isEdit?: boolean) => {
     setIsUploading(true);
@@ -233,14 +248,19 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                     <img
                       src={item.photoUrl}
                       alt="Itinerary item"
-                      className="w-full rounded-md object-cover max-h-48"
+                      className="w-full rounded-md object-cover max-h-48 cursor-pointer hover:opacity-90 transition-opacity"
+                      onClick={() => openPhotoViewer(item.photoUrl!)}
+                      data-testid={`photo-thumbnail-${item.id}`}
                     />
                     {canEdit && (
                       <Button
                         variant="secondary"
                         size="sm"
                         className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-7 text-xs"
-                        onClick={() => editFileInputRef.current?.click()}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          editFileInputRef.current?.click();
+                        }}
                         disabled={isUploading}
                         data-testid={`button-change-photo-${item.id}`}
                       >
@@ -356,6 +376,13 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
           </div>
         )}
       </DialogContent>
+
+      <PhotoViewer
+        photos={allPhotos}
+        initialIndex={photoViewerIndex}
+        isOpen={photoViewerOpen}
+        onClose={() => setPhotoViewerOpen(false)}
+      />
     </Dialog>
   );
 }

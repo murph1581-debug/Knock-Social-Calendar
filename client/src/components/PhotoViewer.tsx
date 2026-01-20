@@ -1,0 +1,228 @@
+import { useState, useRef, useCallback, useEffect } from "react";
+import { motion, AnimatePresence, PanInfo } from "framer-motion";
+import { X, ZoomIn, ZoomOut, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+type PhotoViewerProps = {
+  photos: string[];
+  initialIndex: number;
+  isOpen: boolean;
+  onClose: () => void;
+};
+
+export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoViewerProps) {
+  const [currentIndex, setCurrentIndex] = useState(initialIndex);
+  const [scale, setScale] = useState(1);
+  const [position, setPosition] = useState({ x: 0, y: 0 });
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isDragging = useRef(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setCurrentIndex(initialIndex);
+      setScale(1);
+      setPosition({ x: 0, y: 0 });
+    }
+  }, [isOpen, initialIndex]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (!isOpen) return;
+      if (e.key === "Escape") onClose();
+      if (e.key === "ArrowLeft") goToPrevious();
+      if (e.key === "ArrowRight") goToNext();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen, currentIndex, photos.length]);
+
+  const goToPrevious = useCallback(() => {
+    if (currentIndex > 0) {
+      setCurrentIndex(currentIndex - 1);
+      setScale(1);
+      setPosition({ x: 0, y: 0 });
+    }
+  }, [currentIndex]);
+
+  const goToNext = useCallback(() => {
+    if (currentIndex < photos.length - 1) {
+      setCurrentIndex(currentIndex + 1);
+      setScale(1);
+      setPosition({ x: 0, y: 0 });
+    }
+  }, [currentIndex, photos.length]);
+
+  const handleZoomIn = () => {
+    setScale((prev) => Math.min(prev + 0.5, 4));
+  };
+
+  const handleZoomOut = () => {
+    setScale((prev) => {
+      const newScale = Math.max(prev - 0.5, 1);
+      if (newScale === 1) setPosition({ x: 0, y: 0 });
+      return newScale;
+    });
+  };
+
+  const handleDoubleTap = () => {
+    if (scale > 1) {
+      setScale(1);
+      setPosition({ x: 0, y: 0 });
+    } else {
+      setScale(2);
+    }
+  };
+
+  const handleDragEnd = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (scale > 1) {
+      return;
+    }
+
+    const threshold = 100;
+    const velocity = 500;
+
+    if (info.offset.x > threshold || info.velocity.x > velocity) {
+      goToPrevious();
+    } else if (info.offset.x < -threshold || info.velocity.x < -velocity) {
+      goToNext();
+    }
+  };
+
+  const handlePan = (_: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (scale > 1) {
+      setPosition((prev) => ({
+        x: prev.x + info.delta.x,
+        y: prev.y + info.delta.y,
+      }));
+    }
+  };
+
+  if (!isOpen) return null;
+
+  return (
+    <AnimatePresence>
+      <motion.div
+        ref={containerRef}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) onClose();
+        }}
+        data-testid="photo-viewer-overlay"
+      >
+        <div className="absolute top-4 left-4 right-4 flex items-center justify-between z-10">
+          <div className="text-white/80 text-sm">
+            {photos.length > 1 && `${currentIndex + 1} / ${photos.length}`}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-white hover:bg-white/20"
+              onClick={handleZoomOut}
+              disabled={scale <= 1}
+              data-testid="button-zoom-out"
+            >
+              <ZoomOut className="h-5 w-5" />
+            </Button>
+            <span className="text-white/80 text-sm min-w-[3rem] text-center">
+              {Math.round(scale * 100)}%
+            </span>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-white hover:bg-white/20"
+              onClick={handleZoomIn}
+              disabled={scale >= 4}
+              data-testid="button-zoom-in"
+            >
+              <ZoomIn className="h-5 w-5" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="text-white hover:bg-white/20 ml-2"
+              onClick={onClose}
+              data-testid="button-close-viewer"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
+        </div>
+
+        {photos.length > 1 && currentIndex > 0 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute left-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 z-10 h-12 w-12"
+            onClick={goToPrevious}
+            data-testid="button-previous-photo"
+          >
+            <ChevronLeft className="h-8 w-8" />
+          </Button>
+        )}
+
+        {photos.length > 1 && currentIndex < photos.length - 1 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-white hover:bg-white/20 z-10 h-12 w-12"
+            onClick={goToNext}
+            data-testid="button-next-photo"
+          >
+            <ChevronRight className="h-8 w-8" />
+          </Button>
+        )}
+
+        <motion.div
+          className="w-full h-full flex items-center justify-center overflow-hidden touch-none"
+          drag={scale === 1 ? "x" : true}
+          dragConstraints={scale === 1 ? { left: 0, right: 0 } : undefined}
+          dragElastic={scale === 1 ? 0.2 : 0}
+          onDragEnd={handleDragEnd}
+          onPan={scale > 1 ? handlePan : undefined}
+        >
+          <motion.img
+            key={currentIndex}
+            src={photos[currentIndex]}
+            alt={`Photo ${currentIndex + 1}`}
+            className="max-w-full max-h-full object-contain select-none"
+            style={{
+              scale,
+              x: position.x,
+              y: position.y,
+            }}
+            initial={{ opacity: 0, scale: 0.9 }}
+            animate={{ opacity: 1, scale }}
+            exit={{ opacity: 0, scale: 0.9 }}
+            transition={{ duration: 0.2 }}
+            onDoubleClick={handleDoubleTap}
+            draggable={false}
+            data-testid={`photo-image-${currentIndex}`}
+          />
+        </motion.div>
+
+        {photos.length > 1 && (
+          <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex gap-2">
+            {photos.map((_, index) => (
+              <button
+                key={index}
+                className={`w-2 h-2 rounded-full transition-colors ${
+                  index === currentIndex ? "bg-white" : "bg-white/40"
+                }`}
+                onClick={() => {
+                  setCurrentIndex(index);
+                  setScale(1);
+                  setPosition({ x: 0, y: 0 });
+                }}
+                data-testid={`dot-indicator-${index}`}
+              />
+            ))}
+          </div>
+        )}
+      </motion.div>
+    </AnimatePresence>
+  );
+}
