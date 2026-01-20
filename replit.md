@@ -47,6 +47,18 @@ Knock is a social calendar application that enables users to coordinate schedule
 - **Username Editing**: Users can edit their username via the profile dialog (accessed by clicking their avatar)
 - **Search by Username**: Users can search for friends by username in addition to email
 
+### Event Itinerary
+- **Add Itinerary**: Event hosts and attendees with going/maybe status can add itinerary items (photo + description)
+- **Photo Upload**: Uses object storage integration for uploading itinerary photos
+- **Multiple Items**: Events can have multiple itinerary items, ordered by sortOrder
+- **Authorization**: Only event host OR attendees with 'going' or 'maybe' status can view/edit itinerary
+- **Security**: Update/delete operations enforce entryId validation to prevent cross-event modification
+- **Backend Routes**: 
+  - GET /api/calendar/:entryId/itinerary - list items
+  - POST /api/calendar/:entryId/itinerary - create item  
+  - PUT /api/calendar/:entryId/itinerary/:id - update item
+  - DELETE /api/calendar/:entryId/itinerary/:id - delete item
+
 ## User Preferences
 
 Preferred communication style: Simple, everyday language.
