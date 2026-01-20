@@ -1,4 +1,5 @@
 import { useState, useRef, useCallback, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { motion, AnimatePresence, PanInfo } from "framer-motion";
 import { X, ZoomIn, ZoomOut, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -99,14 +100,14 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
 
   if (!isOpen || photos.length === 0) return null;
 
-  return (
+  return createPortal(
     <AnimatePresence>
       <motion.div
         ref={containerRef}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 bg-black/95 flex items-center justify-center"
+        className="fixed inset-0 z-[100] bg-black/95 flex items-center justify-center"
         onClick={(e) => {
           if (e.target === e.currentTarget) onClose();
         }}
@@ -223,6 +224,7 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
           </div>
         )}
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

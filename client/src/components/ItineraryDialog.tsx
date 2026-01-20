@@ -159,7 +159,7 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
-        className="sm:max-w-[500px] max-h-[90vh]"
+        className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>
