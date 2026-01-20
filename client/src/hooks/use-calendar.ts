@@ -36,6 +36,8 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
     },
     enabled,
     placeholderData: keepPreviousData, // Keep showing old data while fetching new date range
+    refetchInterval: 30000, // Refresh every 30 seconds for real-time calendar updates
+    refetchIntervalInBackground: true,
   });
 
   // Expand recurring entries

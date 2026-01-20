@@ -15,6 +15,8 @@ export type NotificationsData = {
 export function useNotifications() {
   const { data, isLoading, refetch } = useQuery<NotificationsData>({
     queryKey: ["/api/notifications"],
+    refetchInterval: 15000, // Refresh every 15 seconds for real-time notifications
+    refetchIntervalInBackground: true,
   });
 
   const markEventChangeReadMutation = useMutation({
@@ -106,6 +108,8 @@ export function useTodayEvents() {
       if (!res.ok) throw new Error("Failed to fetch today's events");
       return res.json();
     },
+    refetchInterval: 60000, // Refresh every minute for today's events
+    refetchIntervalInBackground: true,
   });
 
   return {

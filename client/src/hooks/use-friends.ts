@@ -19,6 +19,8 @@ export function useFriends() {
       if (!res.ok) throw new Error("Failed to fetch friends");
       return res.json();
     },
+    refetchInterval: 30000, // Refresh every 30 seconds for real-time updates
+    refetchIntervalInBackground: true,
   });
 
   const friends = data?.friends || [];
