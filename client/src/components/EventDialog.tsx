@@ -113,19 +113,12 @@ export function EventDialog({
   const [currentType, setCurrentType] = useState("event");
   const [currentRecurrenceType, setCurrentRecurrenceType] = useState("none");
   
-  // Subscribe to form changes for change tracking only
-  useEffect(() => {
-    if (!isOpen) return;
-    
-    const subscription = form.watch((values) => {
-      // Track if user has made changes
-      if (initialValuesRef.current) {
-        const currentStr = JSON.stringify(values);
-        setHasUserMadeChanges(currentStr !== initialValuesRef.current);
-      }
-    });
-    return () => subscription.unsubscribe();
-  }, [form, isOpen]);
+  // Track changes manually - any user interaction sets this flag
+  const markAsChanged = useCallback(() => {
+    if (!hasUserMadeChanges) {
+      setHasUserMadeChanges(true);
+    }
+  }, [hasUserMadeChanges]);
   
   // Aliases for compatibility
   const watchedVisibility = currentVisibility;
@@ -223,6 +216,7 @@ export function EventDialog({
 
   const toggleFriendSelection = useCallback((friendId: string) => {
     if (isReadOnly || !friendId) return;
+    markAsChanged();
     setSelectedFriendIds(prev => {
       const newIds = prev.includes(friendId)
         ? prev.filter(id => id !== friendId)
@@ -231,7 +225,7 @@ export function EventDialog({
       form.setValue("visibleToFriendIds", newIds, { shouldValidate: false });
       return newIds;
     });
-  }, [isReadOnly, form]);
+  }, [isReadOnly, form, markAsChanged]);
 
   const toggleRecurrenceDay = (day: string) => {
     if (isReadOnly) return;
