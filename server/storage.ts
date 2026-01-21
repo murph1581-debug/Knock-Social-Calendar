@@ -256,8 +256,17 @@ export class DatabaseStorage implements IStorage {
         .where(eq(friendGroupMembers.friendId, viewerId));
       
       const viewerGroupIds = viewerGroups.map(vg => vg.groupId);
+      
+      // Get all events where viewer is an attendee (invited, going, maybe, requested)
+      // This ensures invited friends can see events even if not in visibleToFriendIds
+      const viewerAttendingEntries = await db.select({ entryId: eventAttendees.entryId })
+        .from(eventAttendees)
+        .where(eq(eventAttendees.userId, viewerId));
+      const viewerAttendingEntryIds = viewerAttendingEntries.map(a => a.entryId);
 
       entries = entries.filter(e => {
+        // If viewer is an attendee of this event, they can always see it
+        if (viewerAttendingEntryIds.includes(e.id)) return true;
         if (e.visibility === 'all_friends') return true;
         if (e.visibility === 'specific_group' && e.visibleToGroupId && viewerGroupIds.includes(e.visibleToGroupId)) return true;
         if (e.visibility === 'specific_friends' && e.visibleToFriendIds && e.visibleToFriendIds.includes(viewerId)) return true;
