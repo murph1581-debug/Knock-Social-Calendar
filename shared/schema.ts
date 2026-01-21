@@ -129,6 +129,16 @@ export const eventItineraryItems = pgTable("event_itinerary_items", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Push notification subscriptions - store user's push subscription for web notifications
+export const pushSubscriptions = pgTable("push_subscriptions", {
+  id: serial("id").primaryKey(),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  endpoint: text("endpoint").notNull(),
+  p256dh: text("p256dh").notNull(), // Public key for encryption
+  auth: text("auth").notNull(), // Auth secret
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // === SCHEMAS ===
 
 export const insertFriendshipSchema = createInsertSchema(friendships).omit({ 
@@ -187,6 +197,12 @@ export const insertEventItineraryItemSchema = createInsertSchema(eventItineraryI
   entryId: true
 });
 
+export const insertPushSubscriptionSchema = createInsertSchema(pushSubscriptions).omit({
+  id: true,
+  createdAt: true,
+  userId: true
+});
+
 // === EXPLICIT API CONTRACT TYPES ===
 
 // Insert types
@@ -211,6 +227,8 @@ export type EventJoinNotification = typeof eventJoinNotifications.$inferSelect;
 export type InsertEventJoinNotification = z.infer<typeof insertEventJoinNotificationSchema>;
 export type EventItineraryItem = typeof eventItineraryItems.$inferSelect;
 export type InsertEventItineraryItem = z.infer<typeof insertEventItineraryItemSchema>;
+export type PushSubscription = typeof pushSubscriptions.$inferSelect;
+export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
 
 // Response types
 export type FriendshipResponse = Friendship & { 
