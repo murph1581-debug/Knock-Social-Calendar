@@ -291,7 +291,9 @@ export default function Dashboard() {
 
   const handleDeleteThis = () => {
     if (selectedEvent) {
-      deleteEntry({ id: selectedEvent.id, deleteFutureRecurrences: false }, {
+      // Use parentEntryId for virtual occurrences, otherwise use the actual id
+      const eventId = selectedEvent.parentEntryId || (typeof selectedEvent.id === 'number' ? selectedEvent.id : parseInt(String(selectedEvent.id).split('-')[0]));
+      deleteEntry({ id: eventId, deleteFutureRecurrences: false }, {
         onSuccess: () => {
           setIsDeleteDialogOpen(false);
           setIsDialogOpen(false);
@@ -302,7 +304,9 @@ export default function Dashboard() {
 
   const handleDeleteAll = () => {
     if (selectedEvent) {
-      deleteEntry({ id: selectedEvent.id, deleteFutureRecurrences: true }, {
+      // Use parentEntryId for virtual occurrences, otherwise use the actual id
+      const eventId = selectedEvent.parentEntryId || (typeof selectedEvent.id === 'number' ? selectedEvent.id : parseInt(String(selectedEvent.id).split('-')[0]));
+      deleteEntry({ id: eventId, deleteFutureRecurrences: true }, {
         onSuccess: () => {
           setIsDeleteDialogOpen(false);
           setIsDialogOpen(false);
