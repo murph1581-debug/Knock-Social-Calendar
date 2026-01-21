@@ -39,6 +39,16 @@ Knock is a social calendar application that enables users to coordinate schedule
 - Works offline for basic functionality
 - Full-screen standalone mode (no browser bar)
 
+### Push Notifications
+- **Web Push API**: Uses VAPID keys for secure push notifications
+- **Knock Sound**: Synthesized wooden door knock sound (two knocks) using Web Audio API
+- **App Badge**: Updates app icon badge with notification count (uses Badging API on self.registration in service worker)
+- **Notification Triggers**: Push notifications sent for hangout requests, acceptances, RSVP invitations, event joins, and availability knocks
+- **Permission Prompt**: NotificationPermissionPrompt component asks users to enable notifications
+- **Subscription Storage**: Push subscriptions stored in `pushSubscriptions` table (endpoint, p256dh, auth keys)
+- **Backend Module**: `server/pushNotifications.ts` handles sending push notifications via web-push library
+- **Service Worker**: `client/public/sw.js` handles push events, displays notifications, updates badges, and triggers knock sound via client message
+
 ### Username System
 - **Username Creation**: New users are prompted to create a username via ProfileSetupDialog on first login (non-dismissible until username is set)
 - **Username Format**: 2-20 characters, letters, numbers, and dashes only, stored in lowercase
