@@ -5,6 +5,7 @@ import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -262,6 +263,16 @@ export async function registerRoutes(
     // Notify the event host that someone joined (only if joiner is not the host)
     if (entry.userId !== userId && (status === "going" || status === "maybe")) {
       await storage.createEventJoinNotification(Number(id), entry.userId, userId, status);
+      
+      // Send push notification to host
+      const joiner = await storage.getUser(userId);
+      sendPushNotification(entry.userId, {
+        type: 'event_join',
+        title: 'Someone Joined Your Event',
+        body: `${joiner?.username || joiner?.firstName || 'Someone'} is ${status === 'going' ? 'going to' : 'maybe attending'} ${entry.title}`,
+        tag: `event-join-${id}-${userId}`,
+        data: { eventId: Number(id) }
+      }).catch(console.error);
     }
     
     res.json(attendee);
@@ -289,6 +300,17 @@ export async function registerRoutes(
     }
 
     const attendee = await storage.inviteToEvent(Number(id), friendId);
+    
+    // Send push notification to invited friend
+    const host = await storage.getUser(userId);
+    sendPushNotification(friendId, {
+      type: 'rsvp_invite',
+      title: 'Event Invitation',
+      body: `${host?.username || host?.firstName || 'Someone'} invited you to: ${entry.title}`,
+      tag: `rsvp-${id}-${friendId}`,
+      data: { eventId: Number(id) }
+    }).catch(console.error);
+    
     res.json(attendee);
   });
 
@@ -386,6 +408,16 @@ export async function registerRoutes(
       proposedEndTime: new Date(body.proposedEndTime),
     });
     
+    // Send push notification to slot owner
+    const requester = await storage.getUser(userId);
+    sendPushNotification(slot.userId, {
+      type: 'hangout_request',
+      title: 'Hangout Request',
+      body: `${requester?.username || requester?.firstName || 'Someone'} wants to hang out: ${body.title}`,
+      tag: `hangout-${request.id}`,
+      data: { requestId: request.id }
+    }).catch(console.error);
+    
     res.status(201).json(request);
   });
 
@@ -451,6 +483,19 @@ export async function registerRoutes(
       }
 
       const updated = await storage.updateHangoutRequestStatus(Number(id), status, resultingEventId);
+      
+      // Send push notification to requester if accepted
+      if (status === 'accepted') {
+        const accepter = await storage.getUser(userId);
+        sendPushNotification(request.requesterId, {
+          type: 'hangout_accepted',
+          title: 'Hangout Accepted!',
+          body: `${accepter?.username || accepter?.firstName || 'Your friend'} accepted your hangout: ${request.title}`,
+          tag: `hangout-accepted-${request.id}`,
+          data: { requestId: request.id, eventId: resultingEventId }
+        }).catch(console.error);
+      }
+      
       res.json(updated);
     } catch (error) {
       console.error("Error responding to hangout request:", error);
@@ -611,6 +656,17 @@ export async function registerRoutes(
     }
     
     const knock = await storage.createAvailabilityKnock(userId, receiverId);
+    
+    // Send push notification to receiver
+    const requester = await storage.getUser(userId);
+    sendPushNotification(receiverId, {
+      type: 'availability_knock',
+      title: 'Availability Request',
+      body: `${requester?.username || requester?.firstName || 'Someone'} is asking when you're free to hang out`,
+      tag: `knock-${knock.id}`,
+      data: { knockId: knock.id }
+    }).catch(console.error);
+    
     res.status(201).json(knock);
   });
 
@@ -778,6 +834,31 @@ export async function registerRoutes(
       return res.status(404).json({ message: "Itinerary item not found" });
     }
     res.status(204).end();
+  });
+
+  // --- Push Notifications ---
+  
+  // Get VAPID public key
+  app.get(api.push.vapidKey.path, (req, res) => {
+    res.json({ publicKey: getVapidPublicKey() || null });
+  });
+  
+  // Subscribe to push notifications
+  app.post(api.push.subscribe.path, isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const { endpoint, keys } = api.push.subscribe.input.parse(req.body);
+    
+    await storage.savePushSubscription(userId, endpoint, keys.p256dh, keys.auth);
+    res.status(201).json({ message: "Subscribed to push notifications" });
+  });
+  
+  // Unsubscribe from push notifications
+  app.post(api.push.unsubscribe.path, isAuthenticated, async (req, res) => {
+    const { endpoint } = api.push.unsubscribe.input.parse(req.body);
+    
+    await storage.deletePushSubscription(endpoint);
+    res.json({ message: "Unsubscribed from push notifications" });
   });
 
   return httpServer;

@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem,
+  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems, pushSubscriptions,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
   type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem
 } from "@shared/schema";
@@ -86,6 +86,12 @@ export interface IStorage {
   createItineraryItem(entryId: number, createdBy: string, data: InsertEventItineraryItem): Promise<EventItineraryItemResponse>;
   updateItineraryItem(id: number, entryId: number, updates: Partial<EventItineraryItem>): Promise<EventItineraryItemResponse | undefined>;
   deleteItineraryItem(id: number, entryId: number): Promise<boolean>;
+  
+  // Push subscriptions
+  savePushSubscription(userId: string, endpoint: string, p256dh: string, auth: string): Promise<PushSubscription>;
+  getPushSubscriptions(userId: string): Promise<PushSubscription[]>;
+  deletePushSubscription(endpoint: string): Promise<boolean>;
+  getAllPushSubscriptionsForUsers(userIds: string[]): Promise<PushSubscription[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -977,6 +983,38 @@ export class DatabaseStorage implements IStorage {
       )
       .returning({ id: eventItineraryItems.id });
     return result.length > 0;
+  }
+
+  // --- Push Subscriptions ---
+  async savePushSubscription(userId: string, endpoint: string, p256dh: string, auth: string): Promise<PushSubscription> {
+    // First, try to delete any existing subscription with this endpoint
+    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.endpoint, endpoint));
+    
+    // Insert new subscription
+    const [subscription] = await db.insert(pushSubscriptions)
+      .values({ userId, endpoint, p256dh, auth })
+      .returning();
+    return subscription;
+  }
+
+  async getPushSubscriptions(userId: string): Promise<PushSubscription[]> {
+    return db.select()
+      .from(pushSubscriptions)
+      .where(eq(pushSubscriptions.userId, userId));
+  }
+
+  async deletePushSubscription(endpoint: string): Promise<boolean> {
+    const result = await db.delete(pushSubscriptions)
+      .where(eq(pushSubscriptions.endpoint, endpoint))
+      .returning({ id: pushSubscriptions.id });
+    return result.length > 0;
+  }
+
+  async getAllPushSubscriptionsForUsers(userIds: string[]): Promise<PushSubscription[]> {
+    if (userIds.length === 0) return [];
+    return db.select()
+      .from(pushSubscriptions)
+      .where(inArray(pushSubscriptions.userId, userIds));
   }
 }
 

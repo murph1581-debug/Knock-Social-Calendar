@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, Di
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { ProfileImageUpload } from "@/components/ProfileImageUpload";
+import { NotificationPermissionPrompt } from "@/components/NotificationPermissionPrompt";
 import { setMonth, setYear, getMonth, getYear } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2 as Loader2Icon } from "lucide-react";
@@ -968,6 +969,8 @@ export default function Dashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <NotificationPermissionPrompt />
     </div>
   );
 }

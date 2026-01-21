@@ -474,6 +474,44 @@ export const api = {
       },
     },
   },
+
+  // Push Notifications
+  push: {
+    vapidKey: {
+      method: 'GET' as const,
+      path: '/api/push/vapid-key',
+      responses: {
+        200: z.object({
+          publicKey: z.string().nullable(),
+        }),
+      },
+    },
+    subscribe: {
+      method: 'POST' as const,
+      path: '/api/push/subscribe',
+      input: z.object({
+        endpoint: z.string(),
+        keys: z.object({
+          p256dh: z.string(),
+          auth: z.string(),
+        }),
+      }),
+      responses: {
+        201: z.object({ message: z.string() }),
+        400: errorSchemas.validation,
+      },
+    },
+    unsubscribe: {
+      method: 'POST' as const,
+      path: '/api/push/unsubscribe',
+      input: z.object({
+        endpoint: z.string(),
+      }),
+      responses: {
+        200: z.object({ message: z.string() }),
+      },
+    },
+  },
 };
 
 // ============================================
