@@ -3,19 +3,28 @@ import { Bell, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { usePushNotifications } from '@/hooks/use-push-notifications';
 import { useAuth } from '@/hooks/use-auth';
+import { useToast } from '@/hooks/use-toast';
 
 export function NotificationPermissionPrompt() {
   const { user } = useAuth();
   const { isSupported, isSubscribed, permission, subscribe } = usePushNotifications();
+  const { toast } = useToast();
   const [dismissed, setDismissed] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    const dismissed = localStorage.getItem('notification-prompt-dismissed');
-    if (dismissed) {
+    const wasDismissed = localStorage.getItem('notification-prompt-dismissed');
+    if (wasDismissed) {
       setDismissed(true);
     }
   }, []);
+
+  // Auto-dismiss when subscribed
+  useEffect(() => {
+    if (isSubscribed) {
+      setDismissed(true);
+    }
+  }, [isSubscribed]);
 
   if (!user || !isSupported || isSubscribed || permission === 'denied' || dismissed) {
     return null;
@@ -26,10 +35,25 @@ export function NotificationPermissionPrompt() {
     try {
       const success = await subscribe();
       if (success) {
+        toast({
+          title: "Notifications enabled",
+          description: "You'll now receive alerts when friends want to hang out.",
+        });
         setDismissed(true);
+      } else {
+        toast({
+          title: "Could not enable notifications",
+          description: "Please check your browser settings and try again.",
+          variant: "destructive",
+        });
       }
     } catch (error) {
       console.error('Failed to enable notifications:', error);
+      toast({
+        title: "Error enabling notifications",
+        description: "Something went wrong. Please try again.",
+        variant: "destructive",
+      });
     } finally {
       setIsLoading(false);
     }
