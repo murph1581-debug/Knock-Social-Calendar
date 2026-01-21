@@ -289,30 +289,69 @@ export default function Dashboard() {
     }
   };
 
-  const handleDeleteThis = () => {
-    if (selectedEvent) {
-      // Use parentEntryId for virtual occurrences, otherwise use the actual id
-      const eventId = selectedEvent.parentEntryId || (typeof selectedEvent.id === 'number' ? selectedEvent.id : parseInt(String(selectedEvent.id).split('-')[0]));
-      deleteEntry({ id: eventId, deleteFutureRecurrences: false }, {
-        onSuccess: () => {
-          setIsDeleteDialogOpen(false);
-          setIsDialogOpen(false);
-        }
-      });
+  const getNumericEventId = (event: any): number => {
+    // Use parentEntryId for virtual occurrences
+    if (event.parentEntryId && typeof event.parentEntryId === 'number') {
+      return event.parentEntryId;
     }
+    // If id is already a number, use it
+    if (typeof event.id === 'number') {
+      return event.id;
+    }
+    // If id is a string (virtual occurrence format: "123-2026-01-20"), parse the numeric part
+    const idStr = String(event.id);
+    const numericPart = idStr.split('-')[0];
+    return parseInt(numericPart, 10);
+  };
+
+  const handleDeleteThis = () => {
+    if (!selectedEvent) {
+      console.error('handleDeleteThis called but selectedEvent is null');
+      toast({ title: "Error", description: "No event selected", variant: "destructive" });
+      return;
+    }
+    const eventId = getNumericEventId(selectedEvent);
+    console.log('Deleting event with ID:', eventId, 'Original ID:', selectedEvent.id, 'Event:', selectedEvent);
+    if (isNaN(eventId) || eventId <= 0) {
+      toast({ title: "Error", description: "Invalid event ID", variant: "destructive" });
+      return;
+    }
+    deleteEntry({ id: eventId, deleteFutureRecurrences: false }, {
+      onSuccess: () => {
+        console.log('Delete successful');
+        setIsDeleteDialogOpen(false);
+        setIsDialogOpen(false);
+      },
+      onError: (error: any) => {
+        console.error('Delete failed:', error);
+        toast({ title: "Delete Failed", description: error?.message || "Could not delete event", variant: "destructive" });
+      }
+    });
   };
 
   const handleDeleteAll = () => {
-    if (selectedEvent) {
-      // Use parentEntryId for virtual occurrences, otherwise use the actual id
-      const eventId = selectedEvent.parentEntryId || (typeof selectedEvent.id === 'number' ? selectedEvent.id : parseInt(String(selectedEvent.id).split('-')[0]));
-      deleteEntry({ id: eventId, deleteFutureRecurrences: true }, {
-        onSuccess: () => {
-          setIsDeleteDialogOpen(false);
-          setIsDialogOpen(false);
-        }
-      });
+    if (!selectedEvent) {
+      console.error('handleDeleteAll called but selectedEvent is null');
+      toast({ title: "Error", description: "No event selected", variant: "destructive" });
+      return;
     }
+    const eventId = getNumericEventId(selectedEvent);
+    console.log('Deleting event (all) with ID:', eventId, 'Original ID:', selectedEvent.id, 'Event:', selectedEvent);
+    if (isNaN(eventId) || eventId <= 0) {
+      toast({ title: "Error", description: "Invalid event ID", variant: "destructive" });
+      return;
+    }
+    deleteEntry({ id: eventId, deleteFutureRecurrences: true }, {
+      onSuccess: () => {
+        console.log('Delete all successful');
+        setIsDeleteDialogOpen(false);
+        setIsDialogOpen(false);
+      },
+      onError: (error: any) => {
+        console.error('Delete all failed:', error);
+        toast({ title: "Delete Failed", description: error?.message || "Could not delete event", variant: "destructive" });
+      }
+    });
   };
 
   const handleJoin = () => {

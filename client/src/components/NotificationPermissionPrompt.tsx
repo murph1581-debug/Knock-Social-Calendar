@@ -23,10 +23,15 @@ export function NotificationPermissionPrompt() {
 
   const handleEnable = async () => {
     setIsLoading(true);
-    const success = await subscribe();
-    setIsLoading(false);
-    if (success) {
-      setDismissed(true);
+    try {
+      const success = await subscribe();
+      if (success) {
+        setDismissed(true);
+      }
+    } catch (error) {
+      console.error('Failed to enable notifications:', error);
+    } finally {
+      setIsLoading(false);
     }
   };
 

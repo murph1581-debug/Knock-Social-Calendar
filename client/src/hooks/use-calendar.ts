@@ -182,6 +182,9 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
 
   const deleteMutation = useMutation({
     mutationFn: async ({ id, deleteFutureRecurrences }: { id: number; deleteFutureRecurrences?: boolean }) => {
+      if (isNaN(id) || id <= 0) {
+        throw new Error("Invalid event ID");
+      }
       const url = buildUrl(api.calendar.delete.path, { id });
       const res = await fetch(url, {
         method: api.calendar.delete.method,
@@ -189,11 +192,17 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
         body: JSON.stringify({ deleteFutureRecurrences }),
         credentials: "include",
       });
-      if (!res.ok) throw new Error("Failed to delete entry");
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({ message: "Failed to delete entry" }));
+        throw new Error(errorData.message || "Failed to delete entry");
+      }
     },
     onSuccess: () => {
       toast({ title: "Deleted", description: "Entry removed from calendar." });
       queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
 

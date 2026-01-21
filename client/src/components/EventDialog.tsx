@@ -204,12 +204,16 @@ export function EventDialog({
   };
 
   const toggleFriendSelection = (friendId: string) => {
-    if (isReadOnly) return;
-    const current = form.getValues("visibleToFriendIds") || [];
-    if (current.includes(friendId)) {
-      form.setValue("visibleToFriendIds", current.filter(id => id !== friendId));
-    } else {
-      form.setValue("visibleToFriendIds", [...current, friendId]);
+    if (isReadOnly || !friendId) return;
+    try {
+      const current = form.getValues("visibleToFriendIds") || [];
+      if (current.includes(friendId)) {
+        form.setValue("visibleToFriendIds", current.filter(id => id !== friendId));
+      } else {
+        form.setValue("visibleToFriendIds", [...current, friendId]);
+      }
+    } catch (error) {
+      console.error("Error toggling friend selection:", error);
     }
   };
 
