@@ -118,7 +118,6 @@ export function EventDialog({
   const watchedVisibility = currentVisibility;
   const watchedType = currentType;
   const watchedStartTime = form.getValues("startTime") || "";
-  const watchedVisibleToFriendIds = selectedFriendIds;
   const watchedRecurrenceType = currentRecurrenceType;
 
   useEffect(() => {
@@ -184,7 +183,8 @@ export function EventDialog({
       setCurrentRecurrenceType(initialValues.recurrenceType || "none");
       setSelectedFriendIds(initialValues.visibleToFriendIds || []);
     }
-  }, [isOpen, selectedDate, existingEvent, form]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, selectedDate, existingEvent]);
 
 
   // Read-only if: viewing someone else's event OR it's a past event
@@ -207,17 +207,6 @@ export function EventDialog({
     };
     onSubmit(submissionData);
   };
-
-  const toggleFriendSelection = useCallback((friendId: string) => {
-    if (isReadOnly || !friendId) return;
-    setHasUserMadeChanges(true);
-    setSelectedFriendIds(prev => {
-      const newIds = prev.includes(friendId)
-        ? prev.filter(id => id !== friendId)
-        : [...prev, friendId];
-      return newIds;
-    });
-  }, [isReadOnly]);
 
   const toggleRecurrenceDay = (day: string) => {
     if (isReadOnly) return;
@@ -546,46 +535,48 @@ export function EventDialog({
                   )}
 
                   {/* Specific Friends Selection */}
-                  {watchedVisibility === "specific_friends" && friends.length > 0 && (
-                    <ScrollArea className="h-32 rounded border p-2">
+                  {watchedVisibility === "specific_friends" && (
+                    <div className="h-32 rounded border p-2 overflow-y-auto">
                       <div className="space-y-1">
-                        {friends.map(f => {
-                          if (!f?.friend?.id) return null;
-                          const friendId = f.friend.id;
-                          const selectedFriendIds = watchedVisibleToFriendIds || [];
-                          const isSelected = selectedFriendIds.includes(friendId);
-                          const displayName = f.friend.username || f.friend.firstName || f.friend.email || "Friend";
-                          const fallbackLetter = displayName[0]?.toUpperCase() || "?";
-                          
-                          return (
-                            <div 
-                              key={friendId}
-                              className={`flex items-center gap-3 p-2 rounded min-h-[44px] ${isReadOnly ? 'opacity-50' : 'hover-elevate cursor-pointer'}`}
-                              onClick={() => !isReadOnly && toggleFriendSelection(friendId)}
-                              role="button"
-                              tabIndex={0}
-                              onKeyDown={(e) => e.key === 'Enter' && !isReadOnly && toggleFriendSelection(friendId)}
-                              data-testid={`friend-visibility-${friendId}`}
-                            >
-                              <Checkbox 
-                                checked={isSelected} 
-                                disabled={isReadOnly}
-                                tabIndex={-1}
-                                className="pointer-events-none"
-                              />
-                              <Avatar className="w-6 h-6">
-                                <AvatarImage src={f.friend.profileImageUrl || undefined} />
-                                <AvatarFallback className="text-[10px]">{fallbackLetter}</AvatarFallback>
-                              </Avatar>
-                              <span className="text-sm">{displayName}</span>
-                            </div>
-                          );
-                        })}
+                        {friends.length === 0 ? (
+                          <p className="text-xs text-muted-foreground italic">No friends yet</p>
+                        ) : (
+                          friends.map(f => {
+                            if (!f?.friend?.id) return null;
+                            const friendId = f.friend.id;
+                            const isChecked = selectedFriendIds.indexOf(friendId) >= 0;
+                            const name = f.friend.username || f.friend.firstName || f.friend.email || "Friend";
+                            return (
+                              <label 
+                                key={friendId}
+                                className={`flex items-center gap-3 p-2 rounded min-h-[44px] ${isReadOnly ? 'opacity-50' : 'hover-elevate cursor-pointer'}`}
+                                data-testid={`friend-visibility-${friendId}`}
+                              >
+                                <input 
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  disabled={isReadOnly}
+                                  onChange={() => {
+                                    setSelectedFriendIds(prev => 
+                                      isChecked 
+                                        ? prev.filter(id => id !== friendId)
+                                        : [...prev, friendId]
+                                    );
+                                    setHasUserMadeChanges(true);
+                                  }}
+                                  className="h-4 w-4"
+                                />
+                                <Avatar className="w-6 h-6">
+                                  <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                                  <AvatarFallback className="text-[10px]">{name[0]?.toUpperCase() || "?"}</AvatarFallback>
+                                </Avatar>
+                                <span className="text-sm">{name}</span>
+                              </label>
+                            );
+                          })
+                        )}
                       </div>
-                    </ScrollArea>
-                  )}
-                  {watchedVisibility === "specific_friends" && friends.length === 0 && (
-                    <p className="text-xs text-muted-foreground italic">No friends yet</p>
+                    </div>
                   )}
                   
                   {/* RSVP Toggle - only for specific groups or friends */}
