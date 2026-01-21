@@ -173,13 +173,18 @@ export function EventDialog({
   }, [isOpen, selectedDate, existingEvent, form]);
 
   // Watch for form changes and compare to initial values
-  const currentValues = form.watch();
   useEffect(() => {
-    if (isOpen && initialValuesRef.current) {
-      const currentStr = JSON.stringify(currentValues);
-      setHasUserMadeChanges(currentStr !== initialValuesRef.current);
-    }
-  }, [currentValues, isOpen]);
+    if (!isOpen) return;
+    
+    const subscription = form.watch((values) => {
+      if (initialValuesRef.current) {
+        const currentStr = JSON.stringify(values);
+        setHasUserMadeChanges(currentStr !== initialValuesRef.current);
+      }
+    });
+    
+    return () => subscription.unsubscribe();
+  }, [isOpen, form]);
 
   const watchedRecurrenceType = form.watch("recurrenceType");
 
