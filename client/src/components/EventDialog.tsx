@@ -107,16 +107,13 @@ export function EventDialog({
     },
   });
 
-  // Use stable state for watched values to prevent infinite re-renders
-  const [watchedValues, setWatchedValues] = useState({
-    visibility: "all_friends" as string,
-    type: "event" as string,
-    startTime: "" as string,
-    visibleToFriendIds: [] as string[],
-    recurrenceType: "none" as string,
-  });
+  // Local state for values that need to trigger re-renders
+  const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
+  const [currentVisibility, setCurrentVisibility] = useState("all_friends");
+  const [currentType, setCurrentType] = useState("event");
+  const [currentRecurrenceType, setCurrentRecurrenceType] = useState("none");
   
-  // Subscribe to form changes once and update local state
+  // Subscribe to form changes for change tracking only
   useEffect(() => {
     if (!isOpen) return;
     
@@ -126,42 +123,16 @@ export function EventDialog({
         const currentStr = JSON.stringify(values);
         setHasUserMadeChanges(currentStr !== initialValuesRef.current);
       }
-      
-      // Update watched values with stable references
-      setWatchedValues(prev => {
-        const newVisibility = values.visibility || "all_friends";
-        const newType = values.type || "event";
-        const newStartTime = values.startTime || "";
-        const newFriendIds = (values.visibleToFriendIds || []).filter((id): id is string => !!id);
-        const newRecurrenceType = values.recurrenceType || "none";
-        
-        // Only update if values actually changed
-        if (
-          prev.visibility !== newVisibility ||
-          prev.type !== newType ||
-          prev.startTime !== newStartTime ||
-          prev.recurrenceType !== newRecurrenceType ||
-          JSON.stringify(prev.visibleToFriendIds) !== JSON.stringify(newFriendIds)
-        ) {
-          return {
-            visibility: newVisibility,
-            type: newType,
-            startTime: newStartTime,
-            visibleToFriendIds: newFriendIds,
-            recurrenceType: newRecurrenceType,
-          };
-        }
-        return prev;
-      });
     });
     return () => subscription.unsubscribe();
   }, [form, isOpen]);
   
-  const watchedVisibility = watchedValues.visibility;
-  const watchedType = watchedValues.type;
-  const watchedStartTime = watchedValues.startTime;
-  const watchedVisibleToFriendIds = watchedValues.visibleToFriendIds;
-  const watchedRecurrenceType = watchedValues.recurrenceType;
+  // Aliases for compatibility
+  const watchedVisibility = currentVisibility;
+  const watchedType = currentType;
+  const watchedStartTime = form.getValues("startTime") || "";
+  const watchedVisibleToFriendIds = selectedFriendIds;
+  const watchedRecurrenceType = currentRecurrenceType;
 
   useEffect(() => {
     if (isOpen) {
@@ -220,14 +191,11 @@ export function EventDialog({
       setHasUserMadeChanges(false);
       setShowInviteSection(false);
       setEndTimeManuallySet(false);
-      // Sync watched values with initial form values
-      setWatchedValues({
-        visibility: initialValues.visibility,
-        type: initialValues.type,
-        startTime: initialValues.startTime,
-        visibleToFriendIds: initialValues.visibleToFriendIds || [],
-        recurrenceType: initialValues.recurrenceType || "none",
-      });
+      // Sync local state with initial form values
+      setCurrentVisibility(initialValues.visibility);
+      setCurrentType(initialValues.type);
+      setCurrentRecurrenceType(initialValues.recurrenceType || "none");
+      setSelectedFriendIds(initialValues.visibleToFriendIds || []);
     }
   }, [isOpen, selectedDate, existingEvent, form]);
 
@@ -255,20 +223,14 @@ export function EventDialog({
 
   const toggleFriendSelection = useCallback((friendId: string) => {
     if (isReadOnly || !friendId) return;
-    try {
-      const current = form.getValues("visibleToFriendIds") || [];
-      const newIds = current.includes(friendId)
-        ? current.filter(id => id !== friendId)
-        : [...current, friendId];
+    setSelectedFriendIds(prev => {
+      const newIds = prev.includes(friendId)
+        ? prev.filter(id => id !== friendId)
+        : [...prev, friendId];
+      // Also sync to form
       form.setValue("visibleToFriendIds", newIds, { shouldValidate: false });
-      // Directly update watched values to avoid re-render cycle
-      setWatchedValues(prev => ({
-        ...prev,
-        visibleToFriendIds: newIds,
-      }));
-    } catch (error) {
-      console.error("Error toggling friend selection:", error);
-    }
+      return newIds;
+    });
   }, [isReadOnly, form]);
 
   const toggleRecurrenceDay = (day: string) => {
@@ -378,11 +340,13 @@ export function EventDialog({
                       form.setValue("type", "available");
                       form.setValue("title", "Available");
                       form.setValue("openToJoin", true);
+                      setCurrentType("available");
                     } else {
                       form.setValue("type", "event");
                       form.setValue("title", "");
                       // Keep openToJoin true for events (default is all_friends)
                       form.setValue("openToJoin", true);
+                      setCurrentType("event");
                     }
                   }}
                   data-testid="checkbox-available-time-slot"
@@ -531,6 +495,7 @@ export function EventDialog({
                         <Select 
                           onValueChange={(value) => {
                             field.onChange(value);
+                            setCurrentVisibility(value);
                             // Auto-enable openToJoin for events visible to all friends
                             if (value === "all_friends" && watchedType !== "available") {
                               form.setValue("openToJoin", true);
@@ -679,7 +644,7 @@ export function EventDialog({
                     name="recurrenceType"
                     render={({ field }) => (
                       <FormItem>
-                        <Select onValueChange={field.onChange} value={field.value || "none"} disabled={isReadOnly}>
+                        <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
                           <FormControl>
                             <SelectTrigger data-testid="select-recurrence">
                               <SelectValue placeholder="Does not repeat" />
