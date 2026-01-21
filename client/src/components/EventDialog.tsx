@@ -539,27 +539,41 @@ export function EventDialog({
                   {/* Specific Friends Selection */}
                   {watchedVisibility === "specific_friends" && friends.length > 0 && (
                     <ScrollArea className="h-32 rounded border p-2">
-                      <div className="space-y-2">
+                      <div className="space-y-1">
                         {friends.map(f => {
-                          const isSelected = (form.watch("visibleToFriendIds") || []).includes(f.friend.id);
+                          if (!f?.friend?.id) return null;
+                          const friendId = f.friend.id;
+                          const isSelected = (form.watch("visibleToFriendIds") || []).includes(friendId);
+                          const displayName = f.friend.username || f.friend.firstName || f.friend.email || "Friend";
+                          const fallbackLetter = displayName[0]?.toUpperCase() || "?";
+                          
+                          const handleToggle = () => {
+                            if (!isReadOnly) {
+                              toggleFriendSelection(friendId);
+                            }
+                          };
+                          
                           return (
                             <div 
-                              key={f.friend.id}
-                              className={`flex items-center gap-2 p-1.5 rounded ${isReadOnly ? 'opacity-50' : 'hover-elevate cursor-pointer'}`}
-                              onClick={() => !isReadOnly && toggleFriendSelection(f.friend.id)}
-                              data-testid={`friend-visibility-${f.friend.id}`}
+                              key={friendId}
+                              className={`flex items-center gap-3 p-2 rounded min-h-[44px] ${isReadOnly ? 'opacity-50' : 'hover-elevate cursor-pointer'}`}
+                              onClick={handleToggle}
+                              role="button"
+                              tabIndex={0}
+                              onKeyDown={(e) => e.key === 'Enter' && handleToggle()}
+                              data-testid={`friend-visibility-${friendId}`}
                             >
                               <Checkbox 
                                 checked={isSelected} 
                                 disabled={isReadOnly}
-                                onClick={(e) => e.stopPropagation()}
-                                onCheckedChange={() => !isReadOnly && toggleFriendSelection(f.friend.id)}
+                                tabIndex={-1}
+                                className="pointer-events-none"
                               />
                               <Avatar className="w-6 h-6">
                                 <AvatarImage src={f.friend.profileImageUrl || undefined} />
-                                <AvatarFallback className="text-[10px]">{(f.friend.firstName || "U")[0]}</AvatarFallback>
+                                <AvatarFallback className="text-[10px]">{fallbackLetter}</AvatarFallback>
                               </Avatar>
-                              <span className="text-sm">{f.friend.firstName || f.friend.email}</span>
+                              <span className="text-sm">{displayName}</span>
                             </div>
                           );
                         })}

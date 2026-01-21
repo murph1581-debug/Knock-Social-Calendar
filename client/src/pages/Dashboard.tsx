@@ -271,11 +271,12 @@ export default function Dashboard() {
   };
 
   const handleCreateOrUpdate = (data: any) => {
-    if (selectedEvent && isOwner) {
+    const isEventOwner = selectedEvent?.userId === user?.id;
+    if (selectedEvent && isEventOwner) {
       updateEntry({ id: selectedEvent.id, ...data }, {
         onSuccess: () => setIsDialogOpen(false)
       });
-    } else if (isOwner) {
+    } else if (!selectedEvent && isOwner) {
       createEntry(data, {
         onSuccess: () => setIsDialogOpen(false)
       });
@@ -283,7 +284,7 @@ export default function Dashboard() {
   };
 
   const handleDelete = () => {
-    if (selectedEvent && isOwner) {
+    if (selectedEvent && selectedEvent.userId === user?.id) {
       setIsDeleteDialogOpen(true);
     }
   };
@@ -801,7 +802,7 @@ export default function Dashboard() {
         onClose={() => setIsDialogOpen(false)}
         selectedDate={selectedSlot}
         existingEvent={selectedEvent}
-        isOwner={isOwner}
+        isOwner={selectedEvent ? selectedEvent.userId === user?.id : isOwner}
         onSubmit={handleCreateOrUpdate}
         onDelete={handleDelete}
         onJoin={handleJoin}
