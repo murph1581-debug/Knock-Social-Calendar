@@ -107,10 +107,61 @@ export function EventDialog({
     },
   });
 
-  const watchedVisibility = form.watch("visibility");
-  const watchedType = form.watch("type");
-  const watchedStartTime = form.watch("startTime");
-  const watchedVisibleToFriendIds = form.watch("visibleToFriendIds");
+  // Use stable state for watched values to prevent infinite re-renders
+  const [watchedValues, setWatchedValues] = useState({
+    visibility: "all_friends" as string,
+    type: "event" as string,
+    startTime: "" as string,
+    visibleToFriendIds: [] as string[],
+    recurrenceType: "none" as string,
+  });
+  
+  // Subscribe to form changes once and update local state
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    const subscription = form.watch((values) => {
+      // Track if user has made changes
+      if (initialValuesRef.current) {
+        const currentStr = JSON.stringify(values);
+        setHasUserMadeChanges(currentStr !== initialValuesRef.current);
+      }
+      
+      // Update watched values with stable references
+      setWatchedValues(prev => {
+        const newVisibility = values.visibility || "all_friends";
+        const newType = values.type || "event";
+        const newStartTime = values.startTime || "";
+        const newFriendIds = (values.visibleToFriendIds || []).filter((id): id is string => !!id);
+        const newRecurrenceType = values.recurrenceType || "none";
+        
+        // Only update if values actually changed
+        if (
+          prev.visibility !== newVisibility ||
+          prev.type !== newType ||
+          prev.startTime !== newStartTime ||
+          prev.recurrenceType !== newRecurrenceType ||
+          JSON.stringify(prev.visibleToFriendIds) !== JSON.stringify(newFriendIds)
+        ) {
+          return {
+            visibility: newVisibility,
+            type: newType,
+            startTime: newStartTime,
+            visibleToFriendIds: newFriendIds,
+            recurrenceType: newRecurrenceType,
+          };
+        }
+        return prev;
+      });
+    });
+    return () => subscription.unsubscribe();
+  }, [form, isOpen]);
+  
+  const watchedVisibility = watchedValues.visibility;
+  const watchedType = watchedValues.type;
+  const watchedStartTime = watchedValues.startTime;
+  const watchedVisibleToFriendIds = watchedValues.visibleToFriendIds;
+  const watchedRecurrenceType = watchedValues.recurrenceType;
 
   useEffect(() => {
     if (isOpen) {
@@ -169,24 +220,17 @@ export function EventDialog({
       setHasUserMadeChanges(false);
       setShowInviteSection(false);
       setEndTimeManuallySet(false);
+      // Sync watched values with initial form values
+      setWatchedValues({
+        visibility: initialValues.visibility,
+        type: initialValues.type,
+        startTime: initialValues.startTime,
+        visibleToFriendIds: initialValues.visibleToFriendIds || [],
+        recurrenceType: initialValues.recurrenceType || "none",
+      });
     }
   }, [isOpen, selectedDate, existingEvent, form]);
 
-  // Watch for form changes and compare to initial values
-  useEffect(() => {
-    if (!isOpen) return;
-    
-    const subscription = form.watch((values) => {
-      if (initialValuesRef.current) {
-        const currentStr = JSON.stringify(values);
-        setHasUserMadeChanges(currentStr !== initialValuesRef.current);
-      }
-    });
-    
-    return () => subscription.unsubscribe();
-  }, [isOpen, form]);
-
-  const watchedRecurrenceType = form.watch("recurrenceType");
 
   // Read-only if: viewing someone else's event OR it's a past event
   const isReadOnly = (!isOwner && !!existingEvent) || isPastEvent;
@@ -233,7 +277,7 @@ export function EventDialog({
     }
   };
 
-  const selectedGroup = groups.find(g => g.id === form.watch("visibleToGroupId"));
+  const selectedGroup = groups.find(g => g.id === form.getValues("visibleToGroupId"));
 
   const attendeeUserIds = existingEvent?.attendees?.map(a => a.userId) || [];
   const uninvitedFriends = friends.filter(f => !attendeeUserIds.includes(f.friend.id));
@@ -654,7 +698,7 @@ export function EventDialog({
                   {watchedRecurrenceType === "custom" && (
                     <div className="flex flex-wrap gap-1">
                       {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map(day => {
-                        const isSelected = (form.watch("recurrenceDays") || []).includes(day);
+                        const isSelected = (form.getValues("recurrenceDays") || []).includes(day);
                         return (
                           <Button
                             key={day}
