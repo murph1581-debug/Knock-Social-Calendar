@@ -29,6 +29,8 @@ function SwipeableNotification({ children, onDismiss, onDelete, testId }: Swipea
   const opacity = useTransform(x, [0, 100], [1, 0]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isMobile, setIsMobile] = useState(false);
+  
+  const hasDismissAction = onDismiss.toString() !== '() => {}';
 
   useEffect(() => {
     const checkMobile = () => setIsMobile(window.innerWidth < 768);
@@ -39,7 +41,11 @@ function SwipeableNotification({ children, onDismiss, onDelete, testId }: Swipea
 
   const handleDragEnd = (_: any, info: PanInfo) => {
     if (info.offset.x > 100) {
-      onDismiss();
+      if (onDelete) {
+        onDelete();
+      } else {
+        onDismiss();
+      }
     }
   };
 
@@ -59,26 +65,28 @@ function SwipeableNotification({ children, onDismiss, onDelete, testId }: Swipea
           </div>
           {!isMobile && (
             <div className="flex flex-col gap-1 shrink-0 mt-3 mr-2">
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-7 w-7"
-                onClick={onDismiss}
-                data-testid={`button-dismiss-${testId}`}
-                title="Mark as read"
-              >
-                <X className="h-4 w-4" />
-              </Button>
               {onDelete && (
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-7 w-7 text-muted-foreground"
+                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
                   onClick={onDelete}
                   data-testid={`button-delete-${testId}`}
                   title="Delete notification"
                 >
-                  <Trash2 className="h-4 w-4" />
+                  <Trash2 className="h-5 w-5" />
+                </Button>
+              )}
+              {!onDelete && hasDismissAction && (
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-7 w-7"
+                  onClick={onDismiss}
+                  data-testid={`button-dismiss-${testId}`}
+                  title="Dismiss"
+                >
+                  <X className="h-4 w-4" />
                 </Button>
               )}
             </div>
@@ -291,7 +299,8 @@ export function UnifiedNotifications() {
           <SwipeableNotification
             key={`accepted-${request.id}`}
             testId={`hangout-accepted-${request.id}`}
-            onDismiss={() => handleDismissAcceptedHangout(request.id)}
+            onDismiss={() => {}}
+            onDelete={() => handleDismissAcceptedHangout(request.id)}
           >
             <div className="p-3 border-b bg-green-50 dark:bg-green-900/20">
               <div className="flex items-start gap-3">
