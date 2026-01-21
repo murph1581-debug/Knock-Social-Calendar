@@ -113,12 +113,6 @@ export function EventDialog({
   const [currentType, setCurrentType] = useState("event");
   const [currentRecurrenceType, setCurrentRecurrenceType] = useState("none");
   
-  // Track changes manually - any user interaction sets this flag
-  const markAsChanged = useCallback(() => {
-    if (!hasUserMadeChanges) {
-      setHasUserMadeChanges(true);
-    }
-  }, [hasUserMadeChanges]);
   
   // Aliases for compatibility
   const watchedVisibility = currentVisibility;
@@ -203,7 +197,7 @@ export function EventDialog({
       startTime: new Date(values.startTime).toISOString(),
       endTime: new Date(values.endTime).toISOString(),
       visibleToGroupId: values.visibility === "specific_group" ? values.visibleToGroupId : null,
-      visibleToFriendIds: values.visibility === "specific_friends" ? values.visibleToFriendIds : null,
+      visibleToFriendIds: values.visibility === "specific_friends" ? selectedFriendIds : null,
       requiresRsvp: (values.visibility === "specific_group" || values.visibility === "specific_friends") ? values.requiresRsvp : false,
       recurrenceType: values.recurrenceType || "none",
       recurrenceDays: values.recurrenceType === "custom" ? values.recurrenceDays : null,
@@ -216,16 +210,14 @@ export function EventDialog({
 
   const toggleFriendSelection = useCallback((friendId: string) => {
     if (isReadOnly || !friendId) return;
-    markAsChanged();
+    setHasUserMadeChanges(true);
     setSelectedFriendIds(prev => {
       const newIds = prev.includes(friendId)
         ? prev.filter(id => id !== friendId)
         : [...prev, friendId];
-      // Also sync to form
-      form.setValue("visibleToFriendIds", newIds, { shouldValidate: false });
       return newIds;
     });
-  }, [isReadOnly, form, markAsChanged]);
+  }, [isReadOnly]);
 
   const toggleRecurrenceDay = (day: string) => {
     if (isReadOnly) return;
