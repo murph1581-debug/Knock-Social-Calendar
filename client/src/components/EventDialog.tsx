@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -253,19 +253,23 @@ export function EventDialog({
     onSubmit(submissionData);
   };
 
-  const toggleFriendSelection = (friendId: string) => {
+  const toggleFriendSelection = useCallback((friendId: string) => {
     if (isReadOnly || !friendId) return;
     try {
       const current = form.getValues("visibleToFriendIds") || [];
-      if (current.includes(friendId)) {
-        form.setValue("visibleToFriendIds", current.filter(id => id !== friendId));
-      } else {
-        form.setValue("visibleToFriendIds", [...current, friendId]);
-      }
+      const newIds = current.includes(friendId)
+        ? current.filter(id => id !== friendId)
+        : [...current, friendId];
+      form.setValue("visibleToFriendIds", newIds, { shouldValidate: false });
+      // Directly update watched values to avoid re-render cycle
+      setWatchedValues(prev => ({
+        ...prev,
+        visibleToFriendIds: newIds,
+      }));
     } catch (error) {
       console.error("Error toggling friend selection:", error);
     }
-  };
+  }, [isReadOnly, form]);
 
   const toggleRecurrenceDay = (day: string) => {
     if (isReadOnly) return;
