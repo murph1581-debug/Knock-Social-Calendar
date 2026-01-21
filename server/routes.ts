@@ -760,7 +760,13 @@ export async function registerRoutes(
     const userId = req.user.claims.sub;
     const { entryId } = req.params;
     
-    const access = await canAccessItinerary(Number(entryId), userId);
+    // Parse the entry ID, handling virtual occurrence IDs (e.g., "17-2026-01-21")
+    const numericEntryId = parseInt(String(entryId).split('-')[0], 10);
+    if (isNaN(numericEntryId) || numericEntryId <= 0) {
+      return res.status(400).json({ message: "Invalid event ID" });
+    }
+    
+    const access = await canAccessItinerary(numericEntryId, userId);
     if (!access.entry) {
       return res.status(404).json({ message: "Event not found" });
     }
@@ -768,10 +774,17 @@ export async function registerRoutes(
       return res.status(403).json({ message: "Not authorized to view this itinerary" });
     }
     
-    const items = await storage.getItineraryItems(Number(entryId));
+    const items = await storage.getItineraryItems(numericEntryId);
     res.json(items);
   });
   
+  // Helper to parse entry ID safely (handles virtual occurrence IDs)
+  function parseEntryId(entryId: string): number | null {
+    const numericId = parseInt(String(entryId).split('-')[0], 10);
+    if (isNaN(numericId) || numericId <= 0) return null;
+    return numericId;
+  }
+
   // Create itinerary item (host or attendee)
   app.post(api.itinerary.create.path, isAuthenticated, async (req, res) => {
     // @ts-ignore
@@ -779,7 +792,12 @@ export async function registerRoutes(
     const { entryId } = req.params;
     const data = api.itinerary.create.input.parse(req.body);
     
-    const access = await canAccessItinerary(Number(entryId), userId);
+    const numericEntryId = parseEntryId(entryId);
+    if (!numericEntryId) {
+      return res.status(400).json({ message: "Invalid event ID" });
+    }
+    
+    const access = await canAccessItinerary(numericEntryId, userId);
     if (!access.entry) {
       return res.status(404).json({ message: "Event not found" });
     }
@@ -787,7 +805,7 @@ export async function registerRoutes(
       return res.status(403).json({ message: "Not authorized to add to this itinerary" });
     }
     
-    const item = await storage.createItineraryItem(Number(entryId), userId, data);
+    const item = await storage.createItineraryItem(numericEntryId, userId, data);
     res.status(201).json(item);
   });
   
@@ -798,7 +816,12 @@ export async function registerRoutes(
     const { entryId, id } = req.params;
     const data = api.itinerary.update.input.parse(req.body);
     
-    const access = await canAccessItinerary(Number(entryId), userId);
+    const numericEntryId = parseEntryId(entryId);
+    if (!numericEntryId) {
+      return res.status(400).json({ message: "Invalid event ID" });
+    }
+    
+    const access = await canAccessItinerary(numericEntryId, userId);
     if (!access.entry) {
       return res.status(404).json({ message: "Event not found" });
     }
@@ -807,7 +830,7 @@ export async function registerRoutes(
     }
     
     // Pass entryId to ensure item belongs to this event
-    const item = await storage.updateItineraryItem(Number(id), Number(entryId), data);
+    const item = await storage.updateItineraryItem(Number(id), numericEntryId, data);
     if (!item) {
       return res.status(404).json({ message: "Itinerary item not found" });
     }
@@ -820,7 +843,12 @@ export async function registerRoutes(
     const userId = req.user.claims.sub;
     const { entryId, id } = req.params;
     
-    const access = await canAccessItinerary(Number(entryId), userId);
+    const numericEntryId = parseEntryId(entryId);
+    if (!numericEntryId) {
+      return res.status(400).json({ message: "Invalid event ID" });
+    }
+    
+    const access = await canAccessItinerary(numericEntryId, userId);
     if (!access.entry) {
       return res.status(404).json({ message: "Event not found" });
     }
@@ -829,7 +857,7 @@ export async function registerRoutes(
     }
     
     // Pass entryId to ensure item belongs to this event
-    const deleted = await storage.deleteItineraryItem(Number(id), Number(entryId));
+    const deleted = await storage.deleteItineraryItem(Number(id), numericEntryId);
     if (!deleted) {
       return res.status(404).json({ message: "Itinerary item not found" });
     }
