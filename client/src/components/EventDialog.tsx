@@ -110,6 +110,7 @@ export function EventDialog({
   const watchedVisibility = form.watch("visibility");
   const watchedType = form.watch("type");
   const watchedStartTime = form.watch("startTime");
+  const watchedVisibleToFriendIds = form.watch("visibleToFriendIds");
 
   useEffect(() => {
     if (isOpen) {
@@ -547,24 +548,19 @@ export function EventDialog({
                         {friends.map(f => {
                           if (!f?.friend?.id) return null;
                           const friendId = f.friend.id;
-                          const isSelected = (form.watch("visibleToFriendIds") || []).includes(friendId);
+                          const selectedFriendIds = watchedVisibleToFriendIds || [];
+                          const isSelected = selectedFriendIds.includes(friendId);
                           const displayName = f.friend.username || f.friend.firstName || f.friend.email || "Friend";
                           const fallbackLetter = displayName[0]?.toUpperCase() || "?";
-                          
-                          const handleToggle = () => {
-                            if (!isReadOnly) {
-                              toggleFriendSelection(friendId);
-                            }
-                          };
                           
                           return (
                             <div 
                               key={friendId}
                               className={`flex items-center gap-3 p-2 rounded min-h-[44px] ${isReadOnly ? 'opacity-50' : 'hover-elevate cursor-pointer'}`}
-                              onClick={handleToggle}
+                              onClick={() => !isReadOnly && toggleFriendSelection(friendId)}
                               role="button"
                               tabIndex={0}
-                              onKeyDown={(e) => e.key === 'Enter' && handleToggle()}
+                              onKeyDown={(e) => e.key === 'Enter' && !isReadOnly && toggleFriendSelection(friendId)}
                               data-testid={`friend-visibility-${friendId}`}
                             >
                               <Checkbox 
