@@ -168,6 +168,25 @@ export function useTodayEvents() {
   };
 }
 
+export function useUpcomingFriendsEvents({ start, end, enabled = true }: { start?: string; end?: string; enabled?: boolean }) {
+  const { data: friendsEvents = [], isLoading, refetch } = useQuery<CalendarEntryResponse[]>({
+    queryKey: ["/api/friends/upcoming-events", start, end],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (start) params.append("start", start);
+      if (end) params.append("end", end);
+      const url = `/api/friends/upcoming-events${params.toString() ? `?${params.toString()}` : ''}`;
+      const res = await fetch(url, { credentials: "include" });
+      if (!res.ok) throw new Error("Failed to fetch friends' upcoming events");
+      return res.json();
+    },
+    enabled,
+    refetchInterval: 60000,
+  });
+
+  return { friendsEvents, isLoading, refetch };
+}
+
 export type LocalEvent = {
   id: string;
   name: string;

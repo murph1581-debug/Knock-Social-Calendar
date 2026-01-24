@@ -58,6 +58,9 @@ export interface IStorage {
   // Today's events - events user is invited to, open events from friends, and confirmed events
   getTodayEvents(userId: string, tzOffset?: number): Promise<CalendarEntryResponse[]>;
   
+  // Upcoming friends' events - for the docket/upcoming view
+  getUpcomingFriendsEvents(userId: string, startDate: Date, endDate: Date): Promise<CalendarEntryResponse[]>;
+  
   // Event change notifications - notify attendees when event times change
   createEventChangeNotifications(entryId: number, attendeeUserIds: string[], changeType: "time_changed" | "cancelled", oldStart: Date, oldEnd: Date, newStart: Date, newEnd: Date): Promise<void>;
   getEventChangeNotifications(userId: string): Promise<EventChangeNotificationResponse[]>;
@@ -695,6 +698,72 @@ export class DatabaseStorage implements IStorage {
         attendees: attendeesWithUsers, 
         isAttendee: !!viewerAttendance,
         isHost,
+        isMasked: false 
+      };
+    }));
+  }
+
+  async getUpcomingFriendsEvents(userId: string, startDate: Date, endDate: Date): Promise<CalendarEntryResponse[]> {
+    // Get all friends
+    const friendsList = await this.getFriendships(userId);
+    const friendIds = friendsList.map(f => f.friend.id);
+
+    if (friendIds.length === 0) {
+      return [];
+    }
+
+    // Get groups the user belongs to
+    const userGroups = await db.select({ groupId: friendGroupMembers.groupId })
+      .from(friendGroupMembers)
+      .where(eq(friendGroupMembers.friendId, userId));
+    const userGroupIds = userGroups.map(g => g.groupId);
+
+    // Get events user is attending (to include them even if visibility doesn't match)
+    const userAttendances = await db.select()
+      .from(eventAttendees)
+      .where(eq(eventAttendees.userId, userId));
+    const attendingEntryIds = userAttendances.map(a => a.entryId);
+
+    // Get all calendar entries from friends within date range
+    let friendEntries = await db.select()
+      .from(calendarEntries)
+      .where(inArray(calendarEntries.userId, friendIds));
+
+    // Filter to date range
+    friendEntries = friendEntries.filter(e => {
+      const entryStart = new Date(e.startTime);
+      const entryEnd = new Date(e.endTime);
+      // Event overlaps with our date range
+      return entryEnd >= startDate && entryStart <= endDate;
+    });
+
+    // Filter visible entries
+    const visibleEntries = friendEntries.filter(e => {
+      // If user is attending this event, always show it
+      if (attendingEntryIds.includes(e.id)) return true;
+      // Only show events (not available/unavailable slots in this context)
+      if (e.type !== 'event') return false;
+      if (e.visibility === 'all_friends') return true;
+      if (e.visibility === 'specific_friends' && e.visibleToFriendIds?.includes(userId)) return true;
+      if (e.visibility === 'specific_group' && e.visibleToGroupId && userGroupIds.includes(e.visibleToGroupId)) return true;
+      return false;
+    });
+
+    // Get full entry responses
+    return Promise.all(visibleEntries.map(async (entry) => {
+      const host = await this.getUser(entry.userId);
+      const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
+      const attendeesWithUsers = await Promise.all(attendees.map(async (att) => {
+        const user = await this.getUser(att.userId);
+        return { ...att, user: user! };
+      }));
+      const viewerAttendance = attendees.find(a => a.userId === userId);
+      return { 
+        ...entry, 
+        host: host!, 
+        attendees: attendeesWithUsers, 
+        isAttendee: !!viewerAttendance,
+        viewerAttendanceStatus: viewerAttendance?.status as "going" | "maybe" | "invited" | "requested" | null || null,
         isMasked: false 
       };
     }));

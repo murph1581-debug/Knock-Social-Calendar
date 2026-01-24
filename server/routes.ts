@@ -554,6 +554,17 @@ export async function registerRoutes(
     res.json(events);
   });
 
+  // Get upcoming friends' events for the docket
+  app.get("/api/friends/upcoming-events", isAuthenticated, async (req, res) => {
+    // @ts-ignore
+    const userId = req.user.claims.sub;
+    const startDate = req.query.start ? new Date(req.query.start as string) : new Date();
+    const endDate = req.query.end ? new Date(req.query.end as string) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    
+    const events = await storage.getUpcomingFriendsEvents(userId, startDate, endDate);
+    res.json(events);
+  });
+
   // Mark availability knock as read
   app.post(api.notifications.markAvailabilityKnockRead.path, isAuthenticated, async (req, res) => {
     const { id } = req.params;

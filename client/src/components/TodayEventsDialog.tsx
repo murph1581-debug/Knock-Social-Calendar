@@ -6,7 +6,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Button } from "@/components/ui/button";
-import { useTodayEvents, useLocalEvents, type LocalEvent } from "@/hooks/use-notifications";
+import { useTodayEvents, useLocalEvents, useUpcomingFriendsEvents, type LocalEvent } from "@/hooks/use-notifications";
 import { useAuth } from "@/hooks/use-auth";
 import { useCalendar } from "@/hooks/use-calendar";
 import type { CalendarEntryResponse } from "@shared/schema";
@@ -32,6 +32,13 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
   
   // Fetch calendar entries for today through next week to show upcoming events
   const { entries } = useCalendar({
+    start: todayStr,
+    end: weekFromNowStr,
+    enabled: isOpen,
+  });
+
+  // Fetch friends' upcoming events
+  const { friendsEvents } = useUpcomingFriendsEvents({
     start: todayStr,
     end: weekFromNowStr,
     enabled: isOpen,
@@ -97,11 +104,10 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     .sort((a: CalendarEntryResponse, b: CalendarEntryResponse) => new Date(a.startTime as unknown as string).getTime() - new Date(b.startTime as unknown as string).getTime())
     .slice(0, 10);
 
-  // Friend events upcoming (tomorrow through next week)
-  const upcomingFriendEvents: CalendarEntryResponse[] = entries
+  // Friend events upcoming (tomorrow through next week) - uses dedicated API
+  const upcomingFriendEvents: CalendarEntryResponse[] = friendsEvents
     .filter((e: CalendarEntryResponse) => {
       if (e.type !== 'event') return false;
-      if (e.userId === user?.id) return false;
       const eventDate = new Date(e.startTime as unknown as string);
       const tomorrow = addDays(today, 1);
       tomorrow.setHours(0, 0, 0, 0);
