@@ -84,11 +84,30 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     }
   }, [isOpen, location, locationError]);
 
-  // Friends' events today (exclude user's own events)
-  const events = todayEvents.filter(e => e.type === 'event' && e.userId !== user?.id);
+  // Friends' availability today (exclude user's own entries)
   const friendAvailability = todayEvents.filter(e => e.type === 'available' && e.userId !== user?.id);
 
-  // Your upcoming events (today through next week) - show until end time passes
+  // Helper: check if date is today
+  const isToday = (date: Date) => {
+    const todayDate = new Date();
+    return date.toDateString() === todayDate.toDateString();
+  };
+
+  // Your events TODAY - show until end time passes
+  const yourTodayEvents: CalendarEntryResponse[] = entries
+    .filter((e: CalendarEntryResponse) => {
+      if (e.type !== 'event') return false;
+      if (e.userId !== user?.id) return false;
+      const eventEnd = new Date(e.endTime as unknown as string);
+      const eventStart = new Date(e.startTime as unknown as string);
+      const now = new Date();
+      // Show if event is today and hasn't ended yet
+      return isToday(eventStart) && eventEnd >= now;
+    })
+    .sort((a: CalendarEntryResponse, b: CalendarEntryResponse) => new Date(a.startTime as unknown as string).getTime() - new Date(b.startTime as unknown as string).getTime())
+    .slice(0, 10);
+
+  // Your events UPCOMING (tomorrow through next week) - show until end time passes
   const yourUpcomingEvents: CalendarEntryResponse[] = entries
     .filter((e: CalendarEntryResponse) => {
       if (e.type !== 'event') return false;
@@ -96,15 +115,30 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
       const eventEnd = new Date(e.endTime as unknown as string);
       const eventStart = new Date(e.startTime as unknown as string);
       const now = new Date();
+      const tomorrow = addDays(today, 1);
+      tomorrow.setHours(0, 0, 0, 0);
       const weekFromNow = addDays(today, 7);
       weekFromNow.setHours(23, 59, 59, 999);
-      // Show if event hasn't ended yet and starts within next week
-      return eventEnd >= now && eventStart <= weekFromNow;
+      // Show if event starts tomorrow or later (within week) and hasn't ended yet
+      return eventStart >= tomorrow && eventStart <= weekFromNow && eventEnd >= now;
     })
     .sort((a: CalendarEntryResponse, b: CalendarEntryResponse) => new Date(a.startTime as unknown as string).getTime() - new Date(b.startTime as unknown as string).getTime())
     .slice(0, 10);
 
-  // Friend events upcoming (tomorrow through next week) - uses dedicated API
+  // Friends' events TODAY - from dedicated API
+  const friendsTodayEvents: CalendarEntryResponse[] = friendsEvents
+    .filter((e: CalendarEntryResponse) => {
+      if (e.type !== 'event') return false;
+      const eventStart = new Date(e.startTime as unknown as string);
+      const eventEnd = new Date(e.endTime as unknown as string);
+      const now = new Date();
+      // Show if event is today and hasn't ended yet
+      return isToday(eventStart) && eventEnd >= now;
+    })
+    .sort((a: CalendarEntryResponse, b: CalendarEntryResponse) => new Date(a.startTime as unknown as string).getTime() - new Date(b.startTime as unknown as string).getTime())
+    .slice(0, 10);
+
+  // Friends' events UPCOMING (tomorrow through next week) - uses dedicated API
   const upcomingFriendEvents: CalendarEntryResponse[] = friendsEvents
     .filter((e: CalendarEntryResponse) => {
       if (e.type !== 'event') return false;
@@ -117,12 +151,6 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     })
     .sort((a: CalendarEntryResponse, b: CalendarEntryResponse) => new Date(a.startTime as unknown as string).getTime() - new Date(b.startTime as unknown as string).getTime())
     .slice(0, 10);
-
-  const sortedEvents = [...events].sort((a, b) => {
-    const aStart = new Date(a.startTime as unknown as string);
-    const bStart = new Date(b.startTime as unknown as string);
-    return aStart.getTime() - bStart.getTime();
-  });
 
   const sortedFriendAvailability = [...friendAvailability].sort((a, b) => {
     const aStart = new Date(a.startTime as unknown as string);
@@ -208,103 +236,40 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
             </div>
           ) : (
             <div className="space-y-6 pb-4">
-              {/* Your Upcoming Events */}
-              {yourUpcomingEvents.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-orange-500" />
-                    Your Upcoming Events
-                  </h3>
-                  {yourUpcomingEvents.map((event) => {
-                    const eventStart = new Date(event.startTime as unknown as string);
-                    const eventEnd = new Date(event.endTime as unknown as string);
-                    const isToday = format(eventStart, "yyyy-MM-dd") === format(today, "yyyy-MM-dd");
-                    
-                    return (
-                      <div 
-                        key={event.id} 
-                        className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/20"
-                        onClick={() => {
-                          if (onEventClick) {
-                            onEventClick(event.id, eventStart, event.userId);
-                            onClose();
-                          }
-                        }}
-                        data-testid={`your-event-${event.id}`}
-                      >
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <p className="font-medium text-sm truncate">{event.title}</p>
-                            {isToday && (
-                              <Badge className="text-xs py-0 h-5 bg-orange-500 text-white">
-                                Today
-                              </Badge>
-                            )}
-                          </div>
-                          <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
-                            <Clock className="w-3 h-3" />
-                            {isToday 
-                              ? `${format(eventStart, "h:mm a")} - ${format(eventEnd, "h:mm a")}`
-                              : `${format(eventStart, "EEE, MMM d")} at ${format(eventStart, "h:mm a")}`
-                            }
-                          </div>
-                          {event.location && (
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <MapPin className="w-3 h-3" />
-                              {event.location}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+              {/* ===== TODAY SECTION ===== */}
+              <div className="space-y-4">
+                <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+                  <Star className="w-5 h-5 text-yellow-500" />
+                  Today
+                </h2>
 
-              {/* Friends Events Today */}
-              {sortedEvents.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-primary" />
-                    Friends' Events Today
-                  </h3>
-                  {sortedEvents.map((event) => {
-                    const eventStart = new Date(event.startTime as unknown as string);
-                    const eventEnd = new Date(event.endTime as unknown as string);
-                    const category = getEventCategory(event);
-                    const isOwnEvent = event.userId === user?.id;
-                    
-                    return (
-                      <div 
-                        key={event.id} 
-                        className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer"
-                        onClick={() => {
-                          if (onEventClick) {
-                            onEventClick(event.id, eventStart, event.userId);
-                            onClose();
-                          }
-                        }}
-                        data-testid={`today-event-${event.id}`}
-                      >
-                        <div className="flex items-start gap-3">
-                          <Avatar className="h-9 w-9 shrink-0">
-                            <AvatarImage src={event.host?.profileImageUrl || undefined} />
-                            <AvatarFallback className="text-xs">
-                              {(event.host?.firstName || event.host?.username || event.host?.email || "?")[0].toUpperCase()}
-                            </AvatarFallback>
-                          </Avatar>
+                {/* Your Events Today */}
+                {yourTodayEvents.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-orange-500" />
+                      Your Events Today
+                    </h3>
+                    {yourTodayEvents.map((event) => {
+                      const eventStart = new Date(event.startTime as unknown as string);
+                      const eventEnd = new Date(event.endTime as unknown as string);
+                      
+                      return (
+                        <div 
+                          key={event.id} 
+                          className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/20"
+                          onClick={() => {
+                            if (onEventClick) {
+                              onEventClick(event.id, eventStart, event.userId);
+                              onClose();
+                            }
+                          }}
+                          data-testid={`your-today-event-${event.id}`}
+                        >
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 flex-wrap">
                               <p className="font-medium text-sm truncate">{event.title}</p>
-                              <Badge className={`text-xs py-0 h-5 ${category.color}`}>
-                                {category.label}
-                              </Badge>
                             </div>
-                            {!isOwnEvent && (
-                              <p className="text-xs text-muted-foreground">
-                                by {event.host?.username || event.host?.firstName || "Someone"}
-                              </p>
-                            )}
                             <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
                               <Clock className="w-3 h-3" />
                               {format(eventStart, "h:mm a")} - {format(eventEnd, "h:mm a")}
@@ -317,11 +282,69 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                             )}
                           </div>
                         </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Friends' Events Today */}
+                {friendsTodayEvents.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <Users className="w-4 h-4 text-blue-500" />
+                      Friends' Events Today
+                    </h3>
+                    {friendsTodayEvents.map((event: CalendarEntryResponse) => {
+                      const eventStart = new Date(event.startTime as unknown as string);
+                      const eventEnd = new Date(event.endTime as unknown as string);
+                      const category = getEventCategory(event);
+                      
+                      return (
+                        <div 
+                          key={event.id} 
+                          className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer"
+                          onClick={() => {
+                            if (onEventClick) {
+                              onEventClick(event.id, eventStart, event.userId);
+                              onClose();
+                            }
+                          }}
+                          data-testid={`friend-today-event-${event.id}`}
+                        >
+                          <div className="flex items-start gap-3">
+                            <Avatar className="h-9 w-9 shrink-0">
+                              <AvatarImage src={event.host?.profileImageUrl || undefined} />
+                              <AvatarFallback className="text-xs">
+                                {(event.host?.firstName || event.host?.username || event.host?.email || "?")[0].toUpperCase()}
+                              </AvatarFallback>
+                            </Avatar>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <p className="font-medium text-sm truncate">{event.title}</p>
+                                <Badge className={`text-xs py-0 h-5 ${category.color}`}>
+                                  {category.label}
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                by {event.host?.username || event.host?.firstName || "Someone"}
+                              </p>
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                                <Clock className="w-3 h-3" />
+                                {format(eventStart, "h:mm a")} - {format(eventEnd, "h:mm a")}
+                              </div>
+                              {event.location && (
+                                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                  <MapPin className="w-3 h-3" />
+                                  {event.location}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
               {/* Friend Availability Today */}
               {sortedFriendAvailability.length > 0 && (
@@ -411,13 +434,58 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                   </div>
                 )}
               </div>
+              </div>
 
-              {/* Upcoming Section */}
+              {/* ===== UPCOMING SECTION ===== */}
               <div className="space-y-4 pt-2 border-t">
                 <h2 className="text-base font-bold text-foreground flex items-center gap-2 pt-2">
                   <Calendar className="w-5 h-5 text-blue-500" />
                   Coming Up This Week
                 </h2>
+
+                {/* Your Upcoming Events */}
+                {yourUpcomingEvents.length > 0 && (
+                  <div className="space-y-3">
+                    <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-orange-500" />
+                      Your Upcoming Events
+                    </h3>
+                    {yourUpcomingEvents.map((event) => {
+                      const eventStart = new Date(event.startTime as unknown as string);
+                      const eventEnd = new Date(event.endTime as unknown as string);
+                      
+                      return (
+                        <div 
+                          key={event.id} 
+                          className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/20"
+                          onClick={() => {
+                            if (onEventClick) {
+                              onEventClick(event.id, eventStart, event.userId);
+                              onClose();
+                            }
+                          }}
+                          data-testid={`your-upcoming-event-${event.id}`}
+                        >
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <p className="font-medium text-sm truncate">{event.title}</p>
+                            </div>
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                              <Clock className="w-3 h-3" />
+                              {format(eventStart, "EEE, MMM d")} at {format(eventStart, "h:mm a")}
+                            </div>
+                            {event.location && (
+                              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                                <MapPin className="w-3 h-3" />
+                                {event.location}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Upcoming Friend Events */}
                 {upcomingFriendEvents.length > 0 && (
@@ -504,7 +572,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
               </div>
 
               {/* Empty state */}
-              {sortedEvents.length === 0 && sortedFriendAvailability.length === 0 && todayLocalEvents.length === 0 && upcomingFriendEvents.length === 0 && !isLoadingLocation && !locationError && (
+              {yourTodayEvents.length === 0 && friendsTodayEvents.length === 0 && sortedFriendAvailability.length === 0 && todayLocalEvents.length === 0 && yourUpcomingEvents.length === 0 && upcomingFriendEvents.length === 0 && !isLoadingLocation && !locationError && (
                 <div className="p-6 text-center text-muted-foreground">
                   <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   <p className="text-sm">Nothing on the docket yet</p>
