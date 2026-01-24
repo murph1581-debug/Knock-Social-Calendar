@@ -77,19 +77,22 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     }
   }, [isOpen, location, locationError]);
 
-  const events = todayEvents.filter(e => e.type === 'event');
+  // Friends' events today (exclude user's own events)
+  const events = todayEvents.filter(e => e.type === 'event' && e.userId !== user?.id);
   const friendAvailability = todayEvents.filter(e => e.type === 'available' && e.userId !== user?.id);
 
-  // Your upcoming events (today through next week)
+  // Your upcoming events (today through next week) - show until end time passes
   const yourUpcomingEvents: CalendarEntryResponse[] = entries
     .filter((e: CalendarEntryResponse) => {
       if (e.type !== 'event') return false;
       if (e.userId !== user?.id) return false;
-      const eventDate = new Date(e.startTime as unknown as string);
+      const eventEnd = new Date(e.endTime as unknown as string);
+      const eventStart = new Date(e.startTime as unknown as string);
       const now = new Date();
       const weekFromNow = addDays(today, 7);
       weekFromNow.setHours(23, 59, 59, 999);
-      return eventDate >= now && eventDate <= weekFromNow;
+      // Show if event hasn't ended yet and starts within next week
+      return eventEnd >= now && eventStart <= weekFromNow;
     })
     .sort((a: CalendarEntryResponse, b: CalendarEntryResponse) => new Date(a.startTime as unknown as string).getTime() - new Date(b.startTime as unknown as string).getTime())
     .slice(0, 10);
