@@ -902,7 +902,7 @@ export function EventDialog({
             <DialogFooter className="gap-2 sm:gap-0">
               {isOwner && (
                 <>
-                  {existingEvent && !isPastEvent && (
+                  {existingEvent && (
                     <Button 
                       type="button" 
                       variant="destructive" 
