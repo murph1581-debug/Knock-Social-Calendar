@@ -515,13 +515,12 @@ export class DatabaseStorage implements IStorage {
 
   async getAcceptedHangoutRequests(userId: string): Promise<HangoutRequestResponse[]> {
     // Get accepted hangout requests that this user made (they are the requester)
-    // and they haven't been notified yet
+    // Return all accepted requests (notified and not notified) - UI will style them differently
     const requests = await db.select()
       .from(hangoutRequests)
       .where(and(
         eq(hangoutRequests.requesterId, userId),
-        eq(hangoutRequests.status, "accepted"),
-        eq(hangoutRequests.requesterNotified, false)
+        eq(hangoutRequests.status, "accepted")
       ))
       .orderBy(desc(hangoutRequests.createdAt));
 
@@ -793,14 +792,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getEventChangeNotifications(userId: string): Promise<EventChangeNotificationResponse[]> {
+    // Return all notifications (read and unread) - UI will style them differently
     const notifications = await db.select()
       .from(eventChangeNotifications)
-      .where(
-        and(
-          eq(eventChangeNotifications.userId, userId),
-          eq(eventChangeNotifications.isRead, false)
-        )
-      )
+      .where(eq(eventChangeNotifications.userId, userId))
       .orderBy(desc(eventChangeNotifications.createdAt));
     
     return Promise.all(notifications.map(async (notif) => {
@@ -830,14 +825,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getAvailabilityKnocks(userId: string): Promise<AvailabilityKnockResponse[]> {
+    // Return all knocks (read and unread) - UI will style them differently
     const knocks = await db.select()
       .from(availabilityKnocks)
-      .where(
-        and(
-          eq(availabilityKnocks.receiverId, userId),
-          eq(availabilityKnocks.isRead, false)
-        )
-      )
+      .where(eq(availabilityKnocks.receiverId, userId))
       .orderBy(desc(availabilityKnocks.createdAt));
     
     return Promise.all(knocks.map(async (knock) => {
@@ -881,14 +872,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   async getEventJoinNotifications(userId: string): Promise<EventJoinNotificationResponse[]> {
+    // Return all notifications (read and unread) - UI will style them differently
     const notifications = await db.select()
       .from(eventJoinNotifications)
-      .where(
-        and(
-          eq(eventJoinNotifications.hostId, userId),
-          eq(eventJoinNotifications.isRead, false)
-        )
-      )
+      .where(eq(eventJoinNotifications.hostId, userId))
       .orderBy(desc(eventJoinNotifications.createdAt));
     
     return Promise.all(notifications.map(async (notif) => {

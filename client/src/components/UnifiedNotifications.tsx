@@ -158,6 +158,35 @@ export function UnifiedNotifications() {
   ];
 
   const totalNotifications = allNotifications.length;
+  
+  // Count only unread notifications for the badge
+  const unreadCount = 
+    hangoutRequests.length + // Pending requests are always "unread"
+    acceptedHangouts.filter(h => !h.requesterNotified).length +
+    rsvpEvents.length + // RSVP invites are always "unread" until responded
+    eventChanges.filter(c => !c.isRead).length +
+    availabilityKnocks.filter(k => !k.isRead).length +
+    eventJoins.filter(j => !j.isRead).length;
+  
+  // Helper to check if a notification is read
+  const isNotificationRead = (notification: NotificationType): boolean => {
+    switch (notification.type) {
+      case 'hangout_request':
+        return false; // Pending requests are always unread
+      case 'accepted_hangout':
+        return notification.data.requesterNotified === true;
+      case 'rsvp_invite':
+        return false; // RSVP invites are always unread until responded
+      case 'event_change':
+        return notification.data.isRead === true;
+      case 'availability_knock':
+        return notification.data.isRead === true;
+      case 'event_join':
+        return notification.data.isRead === true;
+      default:
+        return false;
+    }
+  };
 
   useEffect(() => {
     if (totalNotifications > previousCount && previousCount > 0) {
@@ -539,12 +568,12 @@ export function UnifiedNotifications() {
             data-testid="button-notifications"
           >
             <Bell className="w-5 h-5 stroke-[2.5]" />
-            {totalNotifications > 0 && (
+            {unreadCount > 0 && (
               <Badge 
                 className="absolute -top-1 -right-1 h-5 w-5 p-0 flex items-center justify-center text-xs"
                 variant="destructive"
               >
-                {totalNotifications}
+                {unreadCount}
               </Badge>
             )}
           </Button>
@@ -554,10 +583,14 @@ export function UnifiedNotifications() {
             <div>
               <h3 className="font-semibold">Notifications</h3>
               <p className="text-xs text-muted-foreground mt-1">
-                {totalNotifications === 0 ? "No notifications" : `${totalNotifications} notification${totalNotifications === 1 ? '' : 's'}`}
+                {totalNotifications === 0 
+                  ? "No notifications" 
+                  : unreadCount > 0 
+                    ? `${unreadCount} new, ${totalNotifications} total`
+                    : `${totalNotifications} notification${totalNotifications === 1 ? '' : 's'}`}
               </p>
             </div>
-            {totalNotifications > 0 && (
+            {unreadCount > 0 && (
               <Button 
                 variant="ghost" 
                 size="sm" 
@@ -578,7 +611,14 @@ export function UnifiedNotifications() {
               </div>
             ) : (
               <div>
-                {allNotifications.map((notification, index) => renderNotification(notification, index))}
+                {allNotifications.map((notification, index) => (
+                  <div 
+                    key={`wrapper-${index}`} 
+                    className={isNotificationRead(notification) ? "opacity-60" : ""}
+                  >
+                    {renderNotification(notification, index)}
+                  </div>
+                ))}
               </div>
             )}
           </ScrollArea>
