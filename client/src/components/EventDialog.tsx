@@ -931,16 +931,14 @@ export function EventDialog({
 
               {!isOwner && existingEvent && (
                 <>
-                  {existingEvent.openToJoin ? (
-                     existingEvent.isAttendee ? (
-                       <Button type="button" variant="destructive" onClick={onLeave} disabled={isProcessing} data-testid="button-leave-event">
-                         Leave Event
-                       </Button>
-                     ) : (
-                       <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
-                         Join Event
-                       </Button>
-                     )
+                  {existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe') ? (
+                    <Button type="button" variant="destructive" onClick={onLeave} disabled={isProcessing} data-testid="button-leave-event">
+                      Leave Event
+                    </Button>
+                  ) : existingEvent.openToJoin ? (
+                    <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
+                      Join Event
+                    </Button>
                   ) : (
                     <div className="text-sm text-muted-foreground italic flex items-center">
                       This event is private.
