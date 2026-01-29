@@ -1027,7 +1027,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 </div>
                 <div className={cn(
                   "text-base md:text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full",
-                  isToday(day) ? `${getTodayHighlightColor()} text-white shadow-md` : "text-foreground"
+                  isToday(day) ? `${getTodayHighlightColor()} text-white shadow-md` : "text-gray-800 dark:text-gray-100"
                 )}>
                   {format(day, "d")}
                 </div>
