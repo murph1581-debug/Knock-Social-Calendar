@@ -1046,8 +1046,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           {/* Time Labels Column */}
           <div className={cn("border-r sticky left-0 z-50 shrink-0", getTimeColumnBgColor(), isMobile ? "w-10" : "w-12")}>
             {hours.map((hour) => (
-              <div key={hour} className="h-[50px] border-b text-xs md:text-sm font-semibold text-muted-foreground pl-1 pr-1 md:pl-1 md:pr-2 text-right relative">
-                <span className="-top-2 relative">{format(setHours(new Date(), hour), "ha")}</span>
+              <div key={hour} className="h-[50px] border-b text-xs md:text-sm font-semibold text-gray-500 dark:text-gray-300 pl-1 pr-1 md:pl-1 md:pr-2 text-right relative">
+                <span className="-top-2 relative bg-background px-0.5">{format(setHours(new Date(), hour), "ha")}</span>
               </div>
             ))}
           </div>
