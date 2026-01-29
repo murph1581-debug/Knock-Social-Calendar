@@ -545,45 +545,45 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     const isPast = isPastEntry(entry);
     
     if (isMasked) {
-      return "bg-gray-200 border-gray-400 text-gray-600 opacity-75 cursor-default";
+      return "bg-gray-200 dark:bg-gray-700 border-gray-400 dark:border-gray-500 text-gray-600 dark:text-gray-300 opacity-75 cursor-default";
     }
     
     // Past entries are grayed out
     if (isPast) {
-      return "bg-gray-200 border-gray-300 text-gray-500 opacity-60 cursor-pointer";
+      return "bg-gray-200 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 opacity-60 cursor-pointer";
     }
     
     // Confirmed hangouts/events with attendees show in blue
     if (type === 'event' && hasConfirmedAttendees) {
-      return "bg-blue-100 border-blue-300 text-blue-900 hover:bg-blue-200";
+      return "bg-blue-100 dark:bg-blue-900 border-blue-300 dark:border-blue-700 text-blue-900 dark:text-blue-100 hover:bg-blue-200 dark:hover:bg-blue-800";
     }
     
     if (isFriendCalendar) {
       switch (type) {
         case "available":
-          return "bg-emerald-100 border-emerald-300 text-emerald-900 hover:bg-emerald-200 cursor-pointer";
+          return "bg-emerald-100 dark:bg-emerald-900 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-100 hover:bg-emerald-200 dark:hover:bg-emerald-800 cursor-pointer";
         case "unavailable":
-          return "bg-rose-100 border-rose-300 text-rose-900 opacity-80";
+          return "bg-rose-100 dark:bg-rose-900 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-100 opacity-80";
         case "event":
           return openToJoin 
-            ? "bg-purple-100 border-purple-300 text-purple-900 hover:bg-purple-200" 
-            : "bg-purple-50 border-purple-200 text-purple-800";
+            ? "bg-purple-100 dark:bg-purple-900 border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-100 hover:bg-purple-200 dark:hover:bg-purple-800" 
+            : "bg-purple-50 dark:bg-purple-950 border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200";
         default:
-          return "bg-gray-100 border-gray-300 text-gray-900";
+          return "bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100";
       }
     }
 
     switch (type) {
       case "available":
-        return "bg-emerald-100 border-emerald-300 text-emerald-900";
+        return "bg-emerald-100 dark:bg-emerald-900 border-emerald-300 dark:border-emerald-700 text-emerald-900 dark:text-emerald-100";
       case "unavailable":
-        return "bg-rose-100 border-rose-300 text-rose-900 opacity-80";
+        return "bg-rose-100 dark:bg-rose-900 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-100 opacity-80";
       case "event":
         return openToJoin 
-          ? "bg-orange-100 border-orange-300 text-orange-900 hover:bg-orange-200" 
-          : "bg-orange-50 border-orange-200 text-orange-800";
+          ? "bg-orange-100 dark:bg-orange-900 border-orange-300 dark:border-orange-700 text-orange-900 dark:text-orange-100 hover:bg-orange-200 dark:hover:bg-orange-800" 
+          : "bg-orange-50 dark:bg-orange-950 border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-200";
       default:
-        return "bg-gray-100 border-gray-300 text-gray-900";
+        return "bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100";
     }
   };
 
@@ -865,7 +865,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     return (
       <div 
         ref={viewContainerRef}
-        className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
+        className="flex flex-col h-full bg-background rounded-xl shadow-sm border overflow-hidden"
         onTouchStart={handleViewTouchStart}
         onTouchMove={handleViewTouchMove}
         onTouchEnd={handleMonthTouchEnd}
@@ -896,8 +896,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     key={day.toString()} 
                     className={cn(
                       "border-r last:border-r-0 p-1 cursor-pointer hover-elevate transition-colors",
-                      !isCurrentMonth && "bg-gray-50 text-muted-foreground",
-                      isTodayDay && (isFriendCalendar ? "bg-purple-50" : "bg-orange-50")
+                      !isCurrentMonth && "bg-muted/50 text-muted-foreground",
+                      isTodayDay && (isFriendCalendar ? "bg-purple-50 dark:bg-purple-950" : "bg-orange-50 dark:bg-orange-950")
                     )}
                     onClick={() => {
                       if (onMonthDayClick) {
@@ -972,7 +972,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           Object.assign(viewContainerRef, { current: node });
         }
       }}
-      className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
+      className="flex flex-col h-full bg-background rounded-xl shadow-sm border overflow-hidden"
       style={isMobile && viewMode === 'day' ? { touchAction: 'pan-y' } : undefined}
     >
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
@@ -1130,7 +1130,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     )}
                     {entry.type === 'event' && entry.openToJoin && !entry.isMasked && (
                       <div className="absolute bottom-0.5 md:bottom-1 right-0.5 md:right-1">
-                         <div className="bg-white/30 backdrop-blur rounded-full px-1 py-0.5 text-[8px] md:text-[10px] flex items-center gap-0.5">
+                         <div className="bg-white/30 dark:bg-black/30 backdrop-blur rounded-full px-1 py-0.5 text-[8px] md:text-[10px] flex items-center gap-0.5">
                            <Users className="w-2 md:w-2.5 h-2 md:h-2.5" />
                            {entry.attendees?.length || 0}
                          </div>

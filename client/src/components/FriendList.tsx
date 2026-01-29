@@ -71,8 +71,8 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   };
 
   return (
-    <div className="flex flex-col h-full bg-gray-50/50 border-r">
-      <div className="p-4 border-b bg-white">
+    <div className="flex flex-col h-full bg-muted/50 border-r">
+      <div className="p-4 border-b bg-background">
         <h2 className="text-lg font-bold font-display">Menu</h2>
       </div>
 
@@ -94,8 +94,8 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             variant="outline"
             className={`w-full gap-2 justify-start ${
               isViewingOwnCalendar 
-                ? "text-orange-500 border-orange-300 hover:bg-orange-50" 
-                : "text-purple-500 border-purple-300 hover:bg-purple-50"
+                ? "text-orange-500 border-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950" 
+                : "text-purple-500 border-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950"
             }`}
             onClick={onTodayEventsClick}
             data-testid="button-today-events"
@@ -157,7 +157,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             <div className="space-y-3">
               <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Requests</h3>
               {pendingRequests.map(req => (
-                <div key={req.id} className="bg-white p-3 rounded-lg border shadow-sm" data-testid={`pending-request-${req.id}`}>
+                <div key={req.id} className="bg-card p-3 rounded-lg border shadow-sm" data-testid={`pending-request-${req.id}`}>
                   <div className="flex items-center gap-3 mb-3">
                     <Avatar className="w-8 h-8">
                       <AvatarImage src={req.friend.profileImageUrl || undefined} />
@@ -218,7 +218,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
               </div>
 
               {groups.map((group) => (
-                <div key={group.id} className="bg-white rounded-lg border" data-testid={`group-${group.id}`}>
+                <div key={group.id} className="bg-card rounded-lg border" data-testid={`group-${group.id}`}>
                   <div
                     className="flex items-center justify-between w-full p-3"
                   >
@@ -282,11 +282,11 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                             <SelectTrigger className="text-xs flex-1" data-testid={`select-add-member-${group.id}`}>
                               <SelectValue placeholder="Add friend..." />
                             </SelectTrigger>
-                            <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg max-h-48 overflow-y-auto">
+                            <SelectContent className="bg-card border shadow-lg max-h-48 overflow-y-auto">
                               {friends
                                 .filter(f => !group.members.some(m => m.id === f.friend.id))
                                 .map(f => (
-                                  <SelectItem key={f.friend.id} value={f.friend.id} className="bg-white dark:bg-gray-900">
+                                  <SelectItem key={f.friend.id} value={f.friend.id}>
                                     {f.friend.username || f.friend.firstName || f.friend.email}
                                   </SelectItem>
                                 ))

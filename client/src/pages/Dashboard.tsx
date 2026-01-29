@@ -438,7 +438,7 @@ export default function Dashboard() {
   return (
     <div className="flex h-screen bg-background overflow-hidden">
       {/* Sidebar: Friends List - Desktop */}
-      <div className="w-80 border-r bg-white hidden lg:block shadow-xl z-20">
+      <div className="w-80 border-r bg-background hidden lg:block shadow-xl z-20">
         <FriendList 
           onSelectFriend={handleSelectFriend}
           selectedFriendId={selectedFriend?.id}
@@ -449,9 +449,9 @@ export default function Dashboard() {
       </div>
 
       {/* Main Content */}
-      <div className="flex-1 flex flex-col h-full min-w-0 bg-gray-50/30">
+      <div className="flex-1 flex flex-col h-full min-w-0 bg-muted/30">
         {/* Header */}
-        <header className="h-16 border-b bg-white flex items-center px-2 lg:px-6 shadow-sm z-10">
+        <header className="h-16 border-b bg-background flex items-center px-2 lg:px-6 shadow-sm z-10">
           {/* Left section - hamburger only */}
           <div className="flex items-center shrink-0">
             {/* Mobile Menu */}
@@ -545,10 +545,10 @@ export default function Dashboard() {
           {/* Center section - Month picker (desktop only) */}
           <div className="hidden lg:flex flex-1 justify-center">
             <div className={cn(
-              "flex items-center bg-gray-100 rounded-lg p-1 border-2",
+              "flex items-center bg-muted rounded-lg p-1 border-2",
               selectedFriend ? "border-purple-400" : "border-orange-400"
             )}>
-              <Button variant="ghost" size="icon" onClick={() => { const d = subWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-prev-week">
+              <Button variant="ghost" size="icon" onClick={() => { const d = subWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 shadow-none" data-testid="button-prev-week">
                 <ChevronLeft className="w-4 h-4" />
               </Button>
               <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
@@ -561,7 +561,7 @@ export default function Dashboard() {
                     <ChevronDown className="w-3 h-3 stroke-[2.5]" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 p-3 bg-white dark:bg-gray-900 border shadow-lg" align="center">
+                <PopoverContent className="w-64 p-3 bg-card border shadow-lg" align="center">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <Button 
@@ -636,7 +636,7 @@ export default function Dashboard() {
                   </div>
                 </PopoverContent>
               </Popover>
-              <Button variant="ghost" size="icon" onClick={() => { const d = addWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 hover:bg-white shadow-none" data-testid="button-next-week">
+              <Button variant="ghost" size="icon" onClick={() => { const d = addWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 shadow-none" data-testid="button-next-week">
                 <ChevronRight className="w-4 h-4" />
               </Button>
             </div>
@@ -716,7 +716,7 @@ export default function Dashboard() {
 
             {/* Mobile month picker */}
             <div className={cn(
-              "lg:hidden flex items-center bg-gray-100 rounded-lg p-1 border-2",
+              "lg:hidden flex items-center bg-muted rounded-lg p-1 border-2",
               selectedFriend ? "border-purple-400" : "border-orange-400"
             )}>
               <Popover open={isMobileMonthPickerOpen} onOpenChange={setIsMobileMonthPickerOpen} modal>
@@ -729,7 +729,7 @@ export default function Dashboard() {
                     <ChevronDown className="w-3 h-3 stroke-[2.5]" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 p-3 bg-white dark:bg-gray-900 border shadow-lg" align="center">
+                <PopoverContent className="w-64 p-3 bg-card border shadow-lg" align="center">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <Button 
@@ -826,7 +826,7 @@ export default function Dashboard() {
                     <ChevronDown className="w-5 h-5 stroke-[2.5]" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border shadow-lg">
+                <DropdownMenuContent align="end" className="bg-card border shadow-lg">
                   <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer" data-testid="button-theme-toggle">
                     {theme === "light" ? (
                       <>
@@ -853,7 +853,7 @@ export default function Dashboard() {
         {/* Calendar View */}
         <div className="flex-1 flex flex-col overflow-hidden relative">
           {isLoading && (
-            <div className="absolute inset-0 bg-white/50 backdrop-blur-sm z-50 flex items-center justify-center">
+            <div className="absolute inset-0 bg-background/50 backdrop-blur-sm z-50 flex items-center justify-center">
               <Loader2 className="w-8 h-8 animate-spin text-primary" />
             </div>
           )}
