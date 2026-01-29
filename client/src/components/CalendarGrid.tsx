@@ -107,8 +107,13 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   // For mobile, pre-render 3-4 weeks of days for smooth scrolling without glitches
   // Uses mobileStartIndex state which triggers re-render when edge refresh happens
   const getVisibleDays = () => {
-    // For mobile, always use 3-day view with smooth scrolling
-    if (isMobile) {
+    // For mobile with day view, show just the current day
+    if (isMobile && viewMode === 'day') {
+      return [currentDate];
+    }
+    
+    // For mobile with 3-day view, use smooth scrolling
+    if (isMobile && viewMode === '3day') {
       // Pre-render 21 days before and 27 days after the current view (7 weeks total)
       // This allows smooth swiping without re-rendering
       const baseDay = addDays(weekStart, mobileStartIndex);
@@ -770,7 +775,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         <div ref={daysWrapperRef} className="flex-1 overflow-hidden">
           <motion.div 
             className={cn("flex", getGridColsClass())}
-            style={isMobile ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
+            style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
           >
             {visibleDays.map((day, index) => (
               <div 
@@ -817,7 +822,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             {/* Days Columns with smooth drag */}
             <motion.div
               className={cn("flex", getGridColsClass())}
-              style={isMobile ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
+              style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
             >
               {visibleDays.map((day) => {
                 // For entries, check if the event overlaps with this day (handles multi-day events)
