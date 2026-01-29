@@ -907,7 +907,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   <div 
                     key={day.toString()} 
                     className={cn("relative border-r last:border-r-0 group shrink-0")}
-                    style={isMobile ? { flexBasis: `${100 / 49}%` } : undefined}
+                    style={isMobile && viewMode === '3day' ? { flexBasis: `${100 / 49}%` } : isMobile && viewMode === 'day' ? { width: '100%' } : undefined}
                   >
                 {/* Background grid lines */}
                 {hours.map((hour) => (
