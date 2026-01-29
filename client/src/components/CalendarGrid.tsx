@@ -638,75 +638,108 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     }
   }, []);
 
-  // Swipe touch handling for month view and single day view
-  const swipeTouchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const swipeAxisLockedRef = useRef<'x' | 'y' | null>(null);
+  // Smooth drag for day and month views (finger-following)
+  const viewDragOffset = useMotionValue(0);
+  const viewTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const viewAxisLockedRef = useRef<'x' | 'y' | null>(null);
+  const viewContainerRef = useRef<HTMLDivElement>(null);
 
-  const handleSwipeTouchStart = useCallback((e: React.TouchEvent) => {
-    const touch = e.touches[0];
-    swipeTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
-    swipeAxisLockedRef.current = null;
+  // Reset drag offset when date changes
+  useEffect(() => {
+    viewDragOffset.jump(0);
+  }, [currentDate, viewDragOffset]);
+
+  // Get container width for calculating thresholds
+  const getContainerWidth = useCallback(() => {
+    return viewContainerRef.current?.offsetWidth || window.innerWidth;
   }, []);
 
-  const handleSwipeTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!swipeTouchStartRef.current) return;
+  const handleViewTouchStart = useCallback((e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    viewTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    viewAxisLockedRef.current = null;
+  }, []);
+
+  const handleViewTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!viewTouchStartRef.current) return;
     
     const touch = e.touches[0];
-    const deltaX = touch.clientX - swipeTouchStartRef.current.x;
-    const deltaY = touch.clientY - swipeTouchStartRef.current.y;
+    const deltaX = touch.clientX - viewTouchStartRef.current.x;
+    const deltaY = touch.clientY - viewTouchStartRef.current.y;
     
     // Lock axis after 10px movement
-    if (!swipeAxisLockedRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
-      swipeAxisLockedRef.current = Math.abs(deltaX) > Math.abs(deltaY) ? 'x' : 'y';
+    if (!viewAxisLockedRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
+      viewAxisLockedRef.current = Math.abs(deltaX) > Math.abs(deltaY) ? 'x' : 'y';
     }
     
-    // Prevent vertical scroll if horizontal swipe detected
-    if (swipeAxisLockedRef.current === 'x') {
+    // Apply drag offset if horizontal swipe
+    if (viewAxisLockedRef.current === 'x') {
       e.preventDefault();
+      // Add resistance at edges (slow down as you drag further)
+      const resistance = 0.5;
+      viewDragOffset.set(deltaX * resistance + deltaX * 0.5);
     }
-  }, []);
+  }, [viewDragOffset]);
 
   const handleMonthTouchEnd = useCallback((e: React.TouchEvent) => {
-    if (!swipeTouchStartRef.current) return;
+    if (!viewTouchStartRef.current) return;
     
-    const touch = e.changedTouches[0];
-    const deltaX = touch.clientX - swipeTouchStartRef.current.x;
+    const offset = viewDragOffset.get();
+    const containerWidth = getContainerWidth();
+    const threshold = containerWidth * 0.2; // 20% of screen width
     
-    // Only navigate if horizontal swipe was detected
-    if (swipeAxisLockedRef.current === 'x' && Math.abs(deltaX) > 50) {
-      if (deltaX < 0 && onDateChange) {
-        // Swipe left = next month
-        onDateChange(addMonths(currentDate, 1));
-      } else if (deltaX > 0 && onDateChange) {
-        // Swipe right = previous month
-        onDateChange(addMonths(currentDate, -1));
-      }
+    if (viewAxisLockedRef.current === 'x' && Math.abs(offset) > threshold) {
+      // Animate out, then change date
+      const direction = offset > 0 ? 1 : -1;
+      animate(viewDragOffset, direction * containerWidth, {
+        type: "tween",
+        duration: 0.2,
+        ease: "easeOut",
+        onComplete: () => {
+          if (onDateChange) {
+            onDateChange(addMonths(currentDate, direction > 0 ? -1 : 1));
+          }
+          viewDragOffset.jump(0);
+        }
+      });
+    } else {
+      // Snap back
+      animate(viewDragOffset, 0, { type: "tween", duration: 0.2, ease: "easeOut" });
     }
     
-    swipeTouchStartRef.current = null;
-    swipeAxisLockedRef.current = null;
-  }, [currentDate, onDateChange]);
+    viewTouchStartRef.current = null;
+    viewAxisLockedRef.current = null;
+  }, [currentDate, onDateChange, viewDragOffset, getContainerWidth]);
 
   const handleDayTouchEnd = useCallback((e: React.TouchEvent) => {
-    if (!swipeTouchStartRef.current) return;
+    if (!viewTouchStartRef.current) return;
     
-    const touch = e.changedTouches[0];
-    const deltaX = touch.clientX - swipeTouchStartRef.current.x;
+    const offset = viewDragOffset.get();
+    const containerWidth = getContainerWidth();
+    const threshold = containerWidth * 0.2; // 20% of screen width
     
-    // Only navigate if horizontal swipe was detected
-    if (swipeAxisLockedRef.current === 'x' && Math.abs(deltaX) > 50) {
-      if (deltaX < 0 && onDateChange) {
-        // Swipe left = next day
-        onDateChange(addDays(currentDate, 1));
-      } else if (deltaX > 0 && onDateChange) {
-        // Swipe right = previous day
-        onDateChange(addDays(currentDate, -1));
-      }
+    if (viewAxisLockedRef.current === 'x' && Math.abs(offset) > threshold) {
+      // Animate out, then change date
+      const direction = offset > 0 ? 1 : -1;
+      animate(viewDragOffset, direction * containerWidth, {
+        type: "tween",
+        duration: 0.2,
+        ease: "easeOut",
+        onComplete: () => {
+          if (onDateChange) {
+            onDateChange(addDays(currentDate, direction > 0 ? -1 : 1));
+          }
+          viewDragOffset.jump(0);
+        }
+      });
+    } else {
+      // Snap back
+      animate(viewDragOffset, 0, { type: "tween", duration: 0.2, ease: "easeOut" });
     }
     
-    swipeTouchStartRef.current = null;
-    swipeAxisLockedRef.current = null;
-  }, [currentDate, onDateChange]);
+    viewTouchStartRef.current = null;
+    viewAxisLockedRef.current = null;
+  }, [currentDate, onDateChange, viewDragOffset, getContainerWidth]);
 
   // Month view rendering (works on both desktop and mobile)
   if (viewMode === 'month') {
@@ -732,9 +765,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
     return (
       <div 
+        ref={viewContainerRef}
         className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
-        onTouchStart={handleSwipeTouchStart}
-        onTouchMove={handleSwipeTouchMove}
+        onTouchStart={handleViewTouchStart}
+        onTouchMove={handleViewTouchMove}
         onTouchEnd={handleMonthTouchEnd}
         style={{ touchAction: 'pan-y pinch-zoom' }}
       >
@@ -746,8 +780,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             </div>
           ))}
         </div>
-        {/* Month grid */}
-        <div className="flex-1 overflow-y-auto">
+        {/* Month grid - wrapped in motion.div for smooth dragging */}
+        <motion.div 
+          className="flex-1 overflow-y-auto"
+          style={{ x: viewDragOffset }}
+        >
           {weeks.map((week, weekIdx) => (
             <div key={weekIdx} className="grid grid-cols-7 border-b last:border-b-0" style={{ minHeight: '100px' }}>
               {week.map(day => {
@@ -821,21 +858,29 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               })}
             </div>
           ))}
-        </div>
+        </motion.div>
       </div>
     );
   }
 
   // Determine touch handlers based on view mode
   const dayViewTouchHandlers = isMobile && viewMode === 'day' ? {
-    onTouchStart: handleSwipeTouchStart,
-    onTouchMove: handleSwipeTouchMove,
+    onTouchStart: handleViewTouchStart,
+    onTouchMove: handleViewTouchMove,
     onTouchEnd: handleDayTouchEnd,
   } : {};
 
+  // Combine refs for day view (need both container refs)
+  const setAllContainerRefs = useCallback((node: HTMLDivElement | null) => {
+    setContainerRefs(node);
+    if (viewMode === 'day' && isMobile) {
+      Object.assign(viewContainerRef, { current: node });
+    }
+  }, [setContainerRefs, viewMode, isMobile]);
+
   return (
     <div 
-      ref={setContainerRefs}
+      ref={setAllContainerRefs}
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
       style={isMobile ? { touchAction: 'pan-y pinch-zoom' } : undefined}
       {...dayViewTouchHandlers}
@@ -871,7 +916,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         <div ref={daysWrapperRef} className="flex-1 overflow-hidden">
           <motion.div 
             className={cn("flex", getGridColsClass())}
-            style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
+            style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : isMobile && viewMode === 'day' ? { x: viewDragOffset } : undefined}
           >
             {visibleDays.map((day, index) => (
               <div 
@@ -880,7 +925,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   "p-2 md:p-3 text-center border-r last:border-r-0 shrink-0",
                   isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
                 )}
-                style={isMobile ? { flexBasis: `${100 / 49}%` } : undefined}
+                style={isMobile && viewMode === '3day' ? { flexBasis: `${100 / 49}%` } : isMobile && viewMode === 'day' ? { width: '100%' } : undefined}
               >
                 <div className={cn(
                   "text-xs md:text-sm font-medium uppercase mb-1", 
@@ -918,7 +963,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             {/* Days Columns with smooth drag */}
             <motion.div
               className={cn("flex", getGridColsClass())}
-              style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
+              style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : isMobile && viewMode === 'day' ? { x: viewDragOffset } : undefined}
             >
               {visibleDays.map((day) => {
                 // For entries, check if the event overlaps with this day (handles multi-day events)
