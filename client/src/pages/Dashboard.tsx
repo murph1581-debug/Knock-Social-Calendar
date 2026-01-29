@@ -834,7 +834,9 @@ export default function Dashboard() {
             </div>
 
             {/* Unified Notifications */}
-            <UnifiedNotifications />
+            <div className="mx-2">
+              <UnifiedNotifications />
+            </div>
 
             {/* User Section */}
             <div className="flex items-center gap-3 lg:gap-3 lg:pl-6 lg:border-l">
