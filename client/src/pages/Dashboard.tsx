@@ -890,7 +890,7 @@ export default function Dashboard() {
                     />
                   </div>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => logout()} className="text-destructive cursor-pointer" data-testid="button-logout">
+                  <DropdownMenuItem onClick={() => logout()} className="text-destructive dark:text-red-400 cursor-pointer" data-testid="button-logout">
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign Out
                   </DropdownMenuItem>
