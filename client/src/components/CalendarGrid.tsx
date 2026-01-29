@@ -638,42 +638,42 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     }
   }, []);
 
-  // Month view touch handling for swipe navigation
-  const monthTouchStartRef = useRef<{ x: number; y: number } | null>(null);
-  const monthAxisLockedRef = useRef<'x' | 'y' | null>(null);
+  // Swipe touch handling for month view and single day view
+  const swipeTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const swipeAxisLockedRef = useRef<'x' | 'y' | null>(null);
 
-  const handleMonthTouchStart = useCallback((e: React.TouchEvent) => {
+  const handleSwipeTouchStart = useCallback((e: React.TouchEvent) => {
     const touch = e.touches[0];
-    monthTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
-    monthAxisLockedRef.current = null;
+    swipeTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    swipeAxisLockedRef.current = null;
   }, []);
 
-  const handleMonthTouchMove = useCallback((e: React.TouchEvent) => {
-    if (!monthTouchStartRef.current) return;
+  const handleSwipeTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!swipeTouchStartRef.current) return;
     
     const touch = e.touches[0];
-    const deltaX = touch.clientX - monthTouchStartRef.current.x;
-    const deltaY = touch.clientY - monthTouchStartRef.current.y;
+    const deltaX = touch.clientX - swipeTouchStartRef.current.x;
+    const deltaY = touch.clientY - swipeTouchStartRef.current.y;
     
     // Lock axis after 10px movement
-    if (!monthAxisLockedRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
-      monthAxisLockedRef.current = Math.abs(deltaX) > Math.abs(deltaY) ? 'x' : 'y';
+    if (!swipeAxisLockedRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
+      swipeAxisLockedRef.current = Math.abs(deltaX) > Math.abs(deltaY) ? 'x' : 'y';
     }
     
     // Prevent vertical scroll if horizontal swipe detected
-    if (monthAxisLockedRef.current === 'x') {
+    if (swipeAxisLockedRef.current === 'x') {
       e.preventDefault();
     }
   }, []);
 
   const handleMonthTouchEnd = useCallback((e: React.TouchEvent) => {
-    if (!monthTouchStartRef.current) return;
+    if (!swipeTouchStartRef.current) return;
     
     const touch = e.changedTouches[0];
-    const deltaX = touch.clientX - monthTouchStartRef.current.x;
+    const deltaX = touch.clientX - swipeTouchStartRef.current.x;
     
     // Only navigate if horizontal swipe was detected
-    if (monthAxisLockedRef.current === 'x' && Math.abs(deltaX) > 50) {
+    if (swipeAxisLockedRef.current === 'x' && Math.abs(deltaX) > 50) {
       if (deltaX < 0 && onDateChange) {
         // Swipe left = next month
         onDateChange(addMonths(currentDate, 1));
@@ -683,8 +683,29 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       }
     }
     
-    monthTouchStartRef.current = null;
-    monthAxisLockedRef.current = null;
+    swipeTouchStartRef.current = null;
+    swipeAxisLockedRef.current = null;
+  }, [currentDate, onDateChange]);
+
+  const handleDayTouchEnd = useCallback((e: React.TouchEvent) => {
+    if (!swipeTouchStartRef.current) return;
+    
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - swipeTouchStartRef.current.x;
+    
+    // Only navigate if horizontal swipe was detected
+    if (swipeAxisLockedRef.current === 'x' && Math.abs(deltaX) > 50) {
+      if (deltaX < 0 && onDateChange) {
+        // Swipe left = next day
+        onDateChange(addDays(currentDate, 1));
+      } else if (deltaX > 0 && onDateChange) {
+        // Swipe right = previous day
+        onDateChange(addDays(currentDate, -1));
+      }
+    }
+    
+    swipeTouchStartRef.current = null;
+    swipeAxisLockedRef.current = null;
   }, [currentDate, onDateChange]);
 
   // Month view rendering (works on both desktop and mobile)
@@ -712,8 +733,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     return (
       <div 
         className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
-        onTouchStart={handleMonthTouchStart}
-        onTouchMove={handleMonthTouchMove}
+        onTouchStart={handleSwipeTouchStart}
+        onTouchMove={handleSwipeTouchMove}
         onTouchEnd={handleMonthTouchEnd}
         style={{ touchAction: 'pan-y pinch-zoom' }}
       >
@@ -805,11 +826,19 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     );
   }
 
+  // Determine touch handlers based on view mode
+  const dayViewTouchHandlers = isMobile && viewMode === 'day' ? {
+    onTouchStart: handleSwipeTouchStart,
+    onTouchMove: handleSwipeTouchMove,
+    onTouchEnd: handleDayTouchEnd,
+  } : {};
+
   return (
     <div 
       ref={setContainerRefs}
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
       style={isMobile ? { touchAction: 'pan-y pinch-zoom' } : undefined}
+      {...dayViewTouchHandlers}
     >
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
