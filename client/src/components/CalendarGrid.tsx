@@ -643,6 +643,78 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   const viewTouchStartRef = useRef<{ x: number; y: number } | null>(null);
   const viewAxisLockedRef = useRef<'x' | 'y' | null>(null);
   const viewContainerRef = useRef<HTMLDivElement>(null);
+  
+  // Use non-passive event listeners for day view swipe (allows preventDefault)
+  useEffect(() => {
+    if (!isMobile || viewMode !== 'day') return;
+    
+    const container = viewContainerRef.current;
+    if (!container) return;
+    
+    const handleTouchStart = (e: TouchEvent) => {
+      const touch = e.touches[0];
+      viewTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+      viewAxisLockedRef.current = null;
+    };
+    
+    const handleTouchMove = (e: TouchEvent) => {
+      if (!viewTouchStartRef.current) return;
+      
+      const touch = e.touches[0];
+      const deltaX = touch.clientX - viewTouchStartRef.current.x;
+      const deltaY = touch.clientY - viewTouchStartRef.current.y;
+      
+      // Lock axis after 10px movement
+      if (!viewAxisLockedRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
+        viewAxisLockedRef.current = Math.abs(deltaX) > Math.abs(deltaY) ? 'x' : 'y';
+      }
+      
+      // Apply drag offset if horizontal swipe
+      if (viewAxisLockedRef.current === 'x') {
+        e.preventDefault();
+        viewDragOffset.set(deltaX);
+      }
+    };
+    
+    const handleTouchEnd = () => {
+      if (!viewTouchStartRef.current) return;
+      
+      const offset = viewDragOffset.get();
+      const containerWidth = container.offsetWidth || window.innerWidth;
+      const threshold = containerWidth * 0.2;
+      
+      if (viewAxisLockedRef.current === 'x' && Math.abs(offset) > threshold) {
+        const direction = offset > 0 ? 1 : -1;
+        animate(viewDragOffset, direction * containerWidth, {
+          type: "tween",
+          duration: 0.2,
+          ease: "easeOut",
+          onComplete: () => {
+            if (onDateChange) {
+              onDateChange(addDays(currentDate, direction > 0 ? -1 : 1));
+            }
+            viewDragOffset.jump(0);
+          }
+        });
+      } else {
+        animate(viewDragOffset, 0, { type: "tween", duration: 0.2, ease: "easeOut" });
+      }
+      
+      viewTouchStartRef.current = null;
+      viewAxisLockedRef.current = null;
+    };
+    
+    // Add non-passive listeners to allow preventDefault
+    container.addEventListener('touchstart', handleTouchStart, { passive: true });
+    container.addEventListener('touchmove', handleTouchMove, { passive: false });
+    container.addEventListener('touchend', handleTouchEnd, { passive: true });
+    
+    return () => {
+      container.removeEventListener('touchstart', handleTouchStart);
+      container.removeEventListener('touchmove', handleTouchMove);
+      container.removeEventListener('touchend', handleTouchEnd);
+    };
+  }, [isMobile, viewMode, currentDate, onDateChange, viewDragOffset]);
 
   // Reset drag offset when date changes
   useEffect(() => {
@@ -869,8 +941,14 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
   return (
     <div 
-      ref={setContainerRefs}
+      ref={(node) => {
+        setContainerRefs(node);
+        if (viewMode === 'day' && isMobile && node) {
+          Object.assign(viewContainerRef, { current: node });
+        }
+      }}
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
+      style={isMobile && viewMode === 'day' ? { touchAction: 'pan-y' } : undefined}
     >
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
@@ -936,20 +1014,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       {/* Grid: Time Slots */}
       <div 
         className="flex-1 overflow-y-auto relative custom-scrollbar overflow-x-hidden" 
-        style={{ scrollbarGutter: 'stable', touchAction: isMobile && viewMode === 'day' ? 'pan-y' : undefined }} 
-        ref={(node) => {
-          if (scrollContainerRef) {
-            Object.assign(scrollContainerRef, { current: node });
-          }
-          if (viewMode === 'day' && isMobile && node) {
-            Object.assign(viewContainerRef, { current: node });
-          }
-        }}
-        {...(isMobile && viewMode === 'day' ? {
-          onTouchStart: handleViewTouchStart,
-          onTouchMove: handleViewTouchMove,
-          onTouchEnd: handleDayTouchEnd,
-        } : {})}
+        style={{ scrollbarGutter: 'stable' }} 
+        ref={scrollContainerRef}
       >
         <div className={cn("flex relative min-h-[1200px]")}>
           {/* Time Labels Column */}
