@@ -150,9 +150,22 @@ export function EventDialog({
         };
         form.reset(initialValues);
       } else {
-        // Smart default: use selectedDate if provided, otherwise use current date and next upcoming hour
+        // Smart default: round to next hour from current time
         const now = new Date();
-        const start = selectedDate || addHours(startOfHour(now), 1);
+        let start: Date;
+        if (selectedDate) {
+          // If a date is provided, round it to the next hour
+          const selectedHour = startOfHour(selectedDate);
+          // If the selected time is not exactly on the hour, round up to next hour
+          if (selectedDate.getTime() > selectedHour.getTime()) {
+            start = addHours(selectedHour, 1);
+          } else {
+            start = selectedHour;
+          }
+        } else {
+          // No date provided, use next hour from now
+          start = addHours(startOfHour(now), 1);
+        }
         const end = addHours(start, 1);
         initialValues = {
           title: "",
