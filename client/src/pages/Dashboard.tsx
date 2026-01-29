@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { useTheme } from "@/hooks/use-theme";
 import { useCalendar } from "@/hooks/use-calendar";
 import { useFriends } from "@/hooks/use-friends";
 import { useNotifications } from "@/hooks/use-notifications";
@@ -16,7 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon } from "lucide-react";
 import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
@@ -33,6 +34,7 @@ import { Check, Loader2 as Loader2Icon } from "lucide-react";
 
 export default function Dashboard() {
   const { user, logout, updateProfile, isUpdatingProfile } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
   const { pendingRequests, friends, isLoading: isFriendsLoading } = useFriends();
   const { createAvailabilityKnock, isCreatingKnock } = useNotifications();
@@ -825,6 +827,19 @@ export default function Dashboard() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border shadow-lg">
+                  <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer" data-testid="button-theme-toggle">
+                    {theme === "light" ? (
+                      <>
+                        <Moon className="w-4 h-4 mr-2" />
+                        Dark Mode
+                      </>
+                    ) : (
+                      <>
+                        <Sun className="w-4 h-4 mr-2" />
+                        Light Mode
+                      </>
+                    )}
+                  </DropdownMenuItem>
                   <DropdownMenuItem onClick={() => logout()} className="text-destructive cursor-pointer" data-testid="button-logout">
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign Out
