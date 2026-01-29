@@ -17,7 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff } from "lucide-react";
 import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
@@ -68,6 +68,16 @@ export default function Dashboard() {
   const [pendingEventId, setPendingEventId] = useState<number | null>(null);
   const [pendingEventUserId, setPendingEventUserId] = useState<string | null>(null);
   const [isFriendProfileOpen, setIsFriendProfileOpen] = useState(false);
+  
+  // Notification preferences (stored in localStorage)
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    const stored = localStorage.getItem("knockSoundEnabled");
+    return stored !== "false"; // Default to true
+  });
+  const [badgeEnabled, setBadgeEnabled] = useState(() => {
+    const stored = localStorage.getItem("knockBadgeEnabled");
+    return stored !== "false"; // Default to true
+  });
 
   const prevPendingCount = useRef<number>(0);
   
@@ -91,14 +101,30 @@ export default function Dashboard() {
 
   useEffect(() => {
     if (pendingRequests.length > prevPendingCount.current && prevPendingCount.current > 0) {
-      playKnockSound();
+      if (soundEnabled) {
+        playKnockSound();
+      }
       toast({
         title: "New Friend Request!",
         description: "Someone wants to connect with you.",
       });
     }
     prevPendingCount.current = pendingRequests.length;
-  }, [pendingRequests.length]);
+  }, [pendingRequests.length, soundEnabled]);
+  
+  // Toggle sound notifications
+  const toggleSound = () => {
+    const newValue = !soundEnabled;
+    setSoundEnabled(newValue);
+    localStorage.setItem("knockSoundEnabled", String(newValue));
+  };
+  
+  // Toggle badge notifications
+  const toggleBadge = () => {
+    const newValue = !badgeEnabled;
+    setBadgeEnabled(newValue);
+    localStorage.setItem("knockBadgeEnabled", String(newValue));
+  };
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -823,7 +849,7 @@ export default function Dashboard() {
               <DropdownMenu modal>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="icon" className="text-muted-foreground h-8 w-8" data-testid="button-user-menu">
-                    <ChevronDown className="w-5 h-5 stroke-[2.5]" />
+                    <Settings className="w-5 h-5" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="bg-card border shadow-lg">
@@ -837,6 +863,32 @@ export default function Dashboard() {
                       <>
                         <Sun className="w-4 h-4 mr-2" />
                         Light Mode
+                      </>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={toggleSound} className="cursor-pointer" data-testid="button-sound-toggle">
+                    {soundEnabled ? (
+                      <>
+                        <VolumeX className="w-4 h-4 mr-2" />
+                        Mute Sounds
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="w-4 h-4 mr-2" />
+                        Enable Sounds
+                      </>
+                    )}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={toggleBadge} className="cursor-pointer" data-testid="button-badge-toggle">
+                    {badgeEnabled ? (
+                      <>
+                        <BellOff className="w-4 h-4 mr-2" />
+                        Hide Badges
+                      </>
+                    ) : (
+                      <>
+                        <Bell className="w-4 h-4 mr-2" />
+                        Show Badges
                       </>
                     )}
                   </DropdownMenuItem>
