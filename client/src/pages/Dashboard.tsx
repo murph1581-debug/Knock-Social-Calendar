@@ -852,7 +852,7 @@ export default function Dashboard() {
                     <Settings className="w-5 h-5" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-card border shadow-lg">
+                <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border shadow-lg">
                   <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer" data-testid="button-theme-toggle">
                     {theme === "light" ? (
                       <>
