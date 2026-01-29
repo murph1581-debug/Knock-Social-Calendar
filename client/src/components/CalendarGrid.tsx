@@ -694,31 +694,33 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     )}>
                       {format(day, 'd')}
                     </div>
-                    <div className="space-y-0.5">
-                      {dayEvents.slice(0, 3).map((event, idx) => {
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {dayEvents.slice(0, 6).map((event, idx) => {
+                        // Color logic: green=available, red=unavailable, blue=event with attendees, orange=other events
+                        const hasAttendees = event.attendees && event.attendees.length > 0;
                         const eventColor = event.type === 'available' 
                           ? 'bg-emerald-500' 
                           : event.type === 'unavailable' 
                             ? 'bg-rose-500' 
-                            : 'bg-orange-500';
+                            : hasAttendees
+                              ? 'bg-blue-500'
+                              : 'bg-orange-500';
                         return (
-                          <div 
+                          <button 
                             key={event.id || idx}
+                            type="button"
                             className={cn(
-                              "text-[10px] px-1 py-0.5 rounded truncate text-white cursor-pointer",
+                              "w-3 h-3 rounded-full cursor-pointer hover:scale-125 transition-transform border-0 p-0",
                               eventColor
                             )}
-                            onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
+                            onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEventClick(event); }}
+                            title={event.title || event.type}
                             data-testid={`month-event-${event.id}`}
-                          >
-                            {event.title || event.type}
-                          </div>
+                          />
                         );
                       })}
-                      {dayEvents.length > 3 && (
-                        <div className="text-[10px] text-muted-foreground pl-1">
-                          +{dayEvents.length - 3} more
-                        </div>
+                      {dayEvents.length > 6 && (
+                        <span className="text-[10px] text-muted-foreground">+{dayEvents.length - 6}</span>
                       )}
                     </div>
                   </div>
