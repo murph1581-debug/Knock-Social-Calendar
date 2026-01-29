@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
-import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, endOfDay, getHours, setHours, setMinutes, subDays } from "date-fns";
+import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, endOfDay, getHours, setHours, setMinutes, subDays, startOfMonth, endOfMonth, isSameMonth } from "date-fns";
 import { motion, useMotionValue, animate } from "framer-motion";
 import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -19,9 +19,10 @@ type CalendarGridProps = {
   viewingUser?: User;
   isOwner: boolean;
   isFriendCalendar?: boolean;
+  viewMode?: 'day' | '3day' | 'month';
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, viewingUser, isOwner, isFriendCalendar = false }: CalendarGridProps) {
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day' }: CalendarGridProps) {
   const START_HOUR = 0;
   const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
@@ -106,26 +107,47 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   // For mobile, pre-render 3-4 weeks of days for smooth scrolling without glitches
   // Uses mobileStartIndex state which triggers re-render when edge refresh happens
   const getVisibleDays = () => {
-    if (!isMobile) return allDays;
-    
-    // Pre-render 21 days before and 27 days after the current view (7 weeks total)
-    // This allows smooth swiping without re-rendering
-    const baseDay = addDays(weekStart, mobileStartIndex);
-    const days: Date[] = [];
-    
-    // 21 days before (3 weeks)
-    for (let i = 21; i >= 1; i--) {
-      days.push(subDays(baseDay, i));
+    // For mobile, always use 3-day view with smooth scrolling
+    if (isMobile) {
+      // Pre-render 21 days before and 27 days after the current view (7 weeks total)
+      // This allows smooth swiping without re-rendering
+      const baseDay = addDays(weekStart, mobileStartIndex);
+      const days: Date[] = [];
+      
+      // 21 days before (3 weeks)
+      for (let i = 21; i >= 1; i--) {
+        days.push(subDays(baseDay, i));
+      }
+      // Current day and 27 days after (4 weeks total from current position)
+      for (let i = 0; i <= 27; i++) {
+        days.push(addDays(baseDay, i));
+      }
+      
+      return days; // 49 days total (7 weeks)
     }
-    // Current day and 27 days after (4 weeks total from current position)
-    for (let i = 0; i <= 27; i++) {
-      days.push(addDays(baseDay, i));
+    
+    // Desktop view modes
+    if (viewMode === 'day') {
+      return [currentDate];
     }
     
-    return days; // 49 days total (7 weeks)
+    if (viewMode === '3day') {
+      return [subDays(currentDate, 1), currentDate, addDays(currentDate, 1)];
+    }
+    
+    // Default: week view (7 days)
+    return allDays;
   };
   
   const visibleDays = getVisibleDays();
+  
+  // Get grid class based on view mode (desktop only)
+  const getGridColsClass = () => {
+    if (isMobile) return "";
+    if (viewMode === 'day') return "grid grid-cols-1";
+    if (viewMode === '3day') return "grid grid-cols-3";
+    return "grid grid-cols-7";
+  };
   
   // Combined transform: base offset (to hide extra days) + drag offset
   const combinedOffset = useMotionValue(0);
@@ -610,6 +632,105 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     }
   }, []);
 
+  // Month view rendering
+  if (viewMode === 'month' && !isMobile) {
+    const monthStart = startOfMonth(currentDate);
+    const monthEnd = endOfMonth(currentDate);
+    const calendarStart = startOfWeek(monthStart, { weekStartsOn: 1 });
+    const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
+    const monthDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+    const weeks: Date[][] = [];
+    for (let i = 0; i < monthDays.length; i += 7) {
+      weeks.push(monthDays.slice(i, i + 7));
+    }
+
+    const getEventsForDay = (day: Date) => {
+      const dayStart = startOfDay(day);
+      const dayEnd = endOfDay(day);
+      return entries.filter(e => {
+        const eventStart = parseISO(e.startTime as unknown as string);
+        const eventEnd = parseISO(e.endTime as unknown as string);
+        return eventStart <= dayEnd && eventEnd >= dayStart;
+      });
+    };
+
+    return (
+      <div className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden">
+        {/* Month view header - day names */}
+        <div className={cn("grid grid-cols-7 border-b", getHeaderBgColor())}>
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
+            <div key={day} className="p-2 text-center text-xs font-medium text-muted-foreground uppercase">
+              {day}
+            </div>
+          ))}
+        </div>
+        {/* Month grid */}
+        <div className="flex-1 overflow-y-auto">
+          {weeks.map((week, weekIdx) => (
+            <div key={weekIdx} className="grid grid-cols-7 border-b last:border-b-0" style={{ minHeight: '100px' }}>
+              {week.map(day => {
+                const dayEvents = getEventsForDay(day);
+                const isCurrentMonth = isSameMonth(day, currentDate);
+                const isTodayDay = isToday(day);
+                
+                return (
+                  <div 
+                    key={day.toString()} 
+                    className={cn(
+                      "border-r last:border-r-0 p-1 cursor-pointer hover-elevate transition-colors",
+                      !isCurrentMonth && "bg-gray-50 text-muted-foreground",
+                      isTodayDay && (isFriendCalendar ? "bg-purple-50" : "bg-orange-50")
+                    )}
+                    onClick={() => {
+                      if (isOwner) {
+                        onSlotClick(setHours(setMinutes(day, 0), 9));
+                      }
+                    }}
+                    data-testid={`month-day-${format(day, 'yyyy-MM-dd')}`}
+                  >
+                    <div className={cn(
+                      "text-sm font-medium w-6 h-6 flex items-center justify-center rounded-full mb-1",
+                      isTodayDay && (isFriendCalendar ? "bg-purple-500 text-white" : "bg-primary text-white")
+                    )}>
+                      {format(day, 'd')}
+                    </div>
+                    <div className="space-y-0.5">
+                      {dayEvents.slice(0, 3).map((event, idx) => {
+                        const eventColor = event.type === 'available' 
+                          ? 'bg-emerald-500' 
+                          : event.type === 'unavailable' 
+                            ? 'bg-rose-500' 
+                            : 'bg-orange-500';
+                        return (
+                          <div 
+                            key={event.id || idx}
+                            className={cn(
+                              "text-[10px] px-1 py-0.5 rounded truncate text-white cursor-pointer",
+                              eventColor
+                            )}
+                            onClick={(e) => { e.stopPropagation(); onEventClick(event); }}
+                            data-testid={`month-event-${event.id}`}
+                          >
+                            {event.title || event.type}
+                          </div>
+                        );
+                      })}
+                      {dayEvents.length > 3 && (
+                        <div className="text-[10px] text-muted-foreground pl-1">
+                          +{dayEvents.length - 3} more
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div 
       ref={setContainerRefs}
@@ -646,7 +767,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         {/* Wrapper for days - takes remaining space and clips overflow */}
         <div ref={daysWrapperRef} className="flex-1 overflow-hidden">
           <motion.div 
-            className={cn("flex", isMobile ? "" : "grid grid-cols-7")}
+            className={cn("flex", getGridColsClass())}
             style={isMobile ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
           >
             {visibleDays.map((day, index) => (
@@ -693,7 +814,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           <div className="flex-1 overflow-hidden">
             {/* Days Columns with smooth drag */}
             <motion.div
-              className={cn("flex", isMobile ? "" : "grid grid-cols-7")}
+              className={cn("flex", getGridColsClass())}
               style={isMobile ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : undefined}
             >
               {visibleDays.map((day) => {

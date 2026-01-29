@@ -40,6 +40,7 @@ export default function Dashboard() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [displayDate, setDisplayDate] = useState(new Date()); // Separate state for month header display
   const [selectedFriend, setSelectedFriend] = useState<User | undefined>(undefined);
+  const [calendarView, setCalendarView] = useState<'day' | '3day' | 'month'>('3day');
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<Date | undefined>(undefined);
@@ -58,6 +59,7 @@ export default function Dashboard() {
   const [selectedAvailableSlot, setSelectedAvailableSlot] = useState<CalendarEntryResponse | null>(null);
   const [isTodayDialogOpen, setIsTodayDialogOpen] = useState(false);
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
+  const [isMobileMonthPickerOpen, setIsMobileMonthPickerOpen] = useState(false);
   const [debouncedUsername, setDebouncedUsername] = useState("");
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [pendingEventId, setPendingEventId] = useState<number | null>(null);
@@ -596,6 +598,38 @@ export default function Dashboard() {
                         </Button>
                       ))}
                     </div>
+                    <div className="border-t pt-3">
+                      <div className="text-xs text-muted-foreground mb-2 font-medium">View</div>
+                      <div className="flex gap-1">
+                        <Button
+                          variant={calendarView === 'day' ? "default" : "outline"}
+                          size="sm"
+                          className="flex-1 h-7 text-xs"
+                          onClick={() => { setCalendarView('day'); setIsMonthPickerOpen(false); }}
+                          data-testid="button-view-day"
+                        >
+                          Day
+                        </Button>
+                        <Button
+                          variant={calendarView === '3day' ? "default" : "outline"}
+                          size="sm"
+                          className="flex-1 h-7 text-xs"
+                          onClick={() => { setCalendarView('3day'); setIsMonthPickerOpen(false); }}
+                          data-testid="button-view-3day"
+                        >
+                          3 Day
+                        </Button>
+                        <Button
+                          variant={calendarView === 'month' ? "default" : "outline"}
+                          size="sm"
+                          className="flex-1 h-7 text-xs"
+                          onClick={() => { setCalendarView('month'); setIsMonthPickerOpen(false); }}
+                          data-testid="button-view-month"
+                        >
+                          Month
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </PopoverContent>
               </Popover>
@@ -682,7 +716,7 @@ export default function Dashboard() {
               "lg:hidden flex items-center bg-gray-100 rounded-lg p-1 border-2",
               selectedFriend ? "border-purple-400" : "border-orange-400"
             )}>
-              <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
+              <Popover open={isMobileMonthPickerOpen} onOpenChange={setIsMobileMonthPickerOpen} modal>
                 <PopoverTrigger asChild>
                   <button 
                     className="px-2 text-xs font-bold w-24 text-center flex items-center justify-center gap-1 hover-elevate rounded py-1 transition-colors"
@@ -724,13 +758,45 @@ export default function Dashboard() {
                             const d = setMonth(currentDate, idx);
                             setCurrentDate(d);
                             setDisplayDate(d);
-                            setIsMonthPickerOpen(false);
+                            setIsMobileMonthPickerOpen(false);
                           }}
                           data-testid={`button-month-mobile-${month.toLowerCase()}`}
                         >
                           {month}
                         </Button>
                       ))}
+                    </div>
+                    <div className="border-t pt-3">
+                      <div className="text-xs text-muted-foreground mb-2 font-medium">View</div>
+                      <div className="flex gap-1">
+                        <Button
+                          variant={calendarView === 'day' ? "default" : "outline"}
+                          size="sm"
+                          className="flex-1 h-7 text-xs"
+                          onClick={() => { setCalendarView('day'); setIsMobileMonthPickerOpen(false); }}
+                          data-testid="button-view-day-mobile"
+                        >
+                          Day
+                        </Button>
+                        <Button
+                          variant={calendarView === '3day' ? "default" : "outline"}
+                          size="sm"
+                          className="flex-1 h-7 text-xs"
+                          onClick={() => { setCalendarView('3day'); setIsMobileMonthPickerOpen(false); }}
+                          data-testid="button-view-3day-mobile"
+                        >
+                          3 Day
+                        </Button>
+                        <Button
+                          variant={calendarView === 'month' ? "default" : "outline"}
+                          size="sm"
+                          className="flex-1 h-7 text-xs"
+                          onClick={() => { setCalendarView('month'); setIsMobileMonthPickerOpen(false); }}
+                          data-testid="button-view-month-mobile"
+                        >
+                          Month
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 </PopoverContent>
@@ -789,6 +855,7 @@ export default function Dashboard() {
               onVisibleDateChange={setDisplayDate}
               isOwner={isOwner}
               isFriendCalendar={!!selectedFriend}
+              viewMode={calendarView}
             />
           </div>
 
