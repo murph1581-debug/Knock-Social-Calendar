@@ -701,33 +701,44 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                       {format(day, 'd')}
                     </div>
                     <div className="flex flex-wrap gap-1 mt-1">
-                      {dayEvents.slice(0, 6).map((event, idx) => {
-                        // Color logic: green=available, red=unavailable, blue=event with attendees, orange=other events
-                        const hasAttendees = event.attendees && event.attendees.length > 0;
-                        const eventColor = event.type === 'available' 
-                          ? 'bg-emerald-500' 
-                          : event.type === 'unavailable' 
-                            ? 'bg-rose-500' 
-                            : hasAttendees
-                              ? 'bg-blue-500'
-                              : 'bg-orange-500';
-                        return (
+                      {(() => {
+                        // Get unique colors - one dot per color type, max 3 dots
+                        const colorMap: Record<string, { color: string; event: typeof dayEvents[0] }> = {};
+                        for (const event of dayEvents) {
+                          const hasAttendees = event.attendees && event.attendees.length > 0;
+                          const colorKey = event.type === 'available' 
+                            ? 'green' 
+                            : event.type === 'unavailable' 
+                              ? 'red' 
+                              : hasAttendees
+                                ? 'blue'
+                                : 'orange';
+                          const colorClass = event.type === 'available' 
+                            ? 'bg-emerald-500' 
+                            : event.type === 'unavailable' 
+                              ? 'bg-rose-500' 
+                              : hasAttendees
+                                ? 'bg-blue-500'
+                                : 'bg-orange-500';
+                          if (!colorMap[colorKey]) {
+                            colorMap[colorKey] = { color: colorClass, event };
+                          }
+                        }
+                        const uniqueColors = Object.values(colorMap).slice(0, 3);
+                        return uniqueColors.map(({ color, event }, idx) => (
                           <button 
-                            key={event.id || idx}
+                            key={idx}
                             type="button"
                             className={cn(
                               "w-3 h-3 rounded-full cursor-pointer hover:scale-125 transition-transform border-0 p-0",
-                              eventColor
+                              color
                             )}
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEventClick(event); }}
                             title={event.title || event.type}
                             data-testid={`month-event-${event.id}`}
                           />
-                        );
-                      })}
-                      {dayEvents.length > 6 && (
-                        <span className="text-[10px] text-muted-foreground">+{dayEvents.length - 6}</span>
-                      )}
+                        ));
+                      })()}
                     </div>
                   </div>
                 );
