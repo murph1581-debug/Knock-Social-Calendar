@@ -41,6 +41,7 @@ export default function Dashboard() {
   const [displayDate, setDisplayDate] = useState(new Date()); // Separate state for month header display
   const [selectedFriend, setSelectedFriend] = useState<User | undefined>(undefined);
   const [calendarView, setCalendarView] = useState<'day' | '3day' | 'month'>('3day');
+  const [previousCalendarView, setPreviousCalendarView] = useState<'day' | '3day'>('3day'); // Track view before switching to month
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<Date | undefined>(undefined);
@@ -623,7 +624,7 @@ export default function Dashboard() {
                           variant={calendarView === 'month' ? "default" : "outline"}
                           size="sm"
                           className="flex-1 h-7 text-xs"
-                          onClick={() => { setCalendarView('month'); setIsMonthPickerOpen(false); }}
+                          onClick={() => { if (calendarView !== 'month') setPreviousCalendarView(calendarView as 'day' | '3day'); setCalendarView('month'); setIsMonthPickerOpen(false); }}
                           data-testid="button-view-month"
                         >
                           Month
@@ -791,7 +792,7 @@ export default function Dashboard() {
                           variant={calendarView === 'month' ? "default" : "outline"}
                           size="sm"
                           className="flex-1 h-7 text-xs"
-                          onClick={() => { setCalendarView('month'); setIsMobileMonthPickerOpen(false); }}
+                          onClick={() => { if (calendarView !== 'month') setPreviousCalendarView(calendarView as 'day' | '3day'); setCalendarView('month'); setIsMobileMonthPickerOpen(false); }}
                           data-testid="button-view-month-mobile"
                         >
                           Month
@@ -853,6 +854,11 @@ export default function Dashboard() {
                 setDisplayDate(date);
               }}
               onVisibleDateChange={setDisplayDate}
+              onMonthDayClick={(day) => {
+                setCurrentDate(day);
+                setDisplayDate(day);
+                setCalendarView(previousCalendarView);
+              }}
               isOwner={isOwner}
               isFriendCalendar={!!selectedFriend}
               viewMode={calendarView}

@@ -16,13 +16,14 @@ type CalendarGridProps = {
   onEventClick: (entry: CalendarEntryResponse) => void;
   onDateChange?: (date: Date) => void;
   onVisibleDateChange?: (date: Date) => void; // For updating month header display only
+  onMonthDayClick?: (date: Date) => void; // For navigating from month view to day/3day view
   viewingUser?: User;
   isOwner: boolean;
   isFriendCalendar?: boolean;
   viewMode?: 'day' | '3day' | 'month';
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day' }: CalendarGridProps) {
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day' }: CalendarGridProps) {
   const START_HOUR = 0;
   const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
@@ -687,8 +688,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                       isTodayDay && (isFriendCalendar ? "bg-purple-50" : "bg-orange-50")
                     )}
                     onClick={() => {
-                      if (isOwner) {
-                        onSlotClick(setHours(setMinutes(day, 0), 9));
+                      if (onMonthDayClick) {
+                        onMonthDayClick(day);
                       }
                     }}
                     data-testid={`month-day-${format(day, 'yyyy-MM-dd')}`}
