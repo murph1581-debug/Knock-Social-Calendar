@@ -205,6 +205,20 @@ export function EventDialog({
   // Read-only if: viewing someone else's event OR it's a past event
   const isReadOnly = (!isOwner && !!existingEvent) || isPastEvent;
 
+  // Watch all form values to detect changes
+  const formValues = form.watch();
+  useEffect(() => {
+    if (!isOpen || !existingEvent) return;
+    // Compare current form values with initial values to detect changes
+    const currentValuesStr = JSON.stringify({
+      ...formValues,
+      visibleToFriendIds: selectedFriendIds
+    });
+    if (initialValuesRef.current && currentValuesStr !== initialValuesRef.current) {
+      setHasUserMadeChanges(true);
+    }
+  }, [formValues, selectedFriendIds, isOpen, existingEvent]);
+
   const handleSubmit = (values: EventFormValues) => {
     const submissionData = {
       ...values,
