@@ -1,5 +1,5 @@
 import { useMemo, useState, useRef, useEffect, useCallback, useLayoutEffect } from "react";
-import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, endOfDay, getHours, setHours, setMinutes, subDays, startOfMonth, endOfMonth, isSameMonth } from "date-fns";
+import { format, startOfWeek, endOfWeek, eachDayOfInterval, addDays, isSameDay, isToday, parseISO, isWithinInterval, addHours, startOfDay, endOfDay, getHours, setHours, setMinutes, subDays, startOfMonth, endOfMonth, isSameMonth, addMonths } from "date-fns";
 import { motion, useMotionValue, animate } from "framer-motion";
 import { Plus, Users, Clock, MapPin, X, ChevronLeft, ChevronRight, Sun } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -638,6 +638,55 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     }
   }, []);
 
+  // Month view touch handling for swipe navigation
+  const monthTouchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const monthAxisLockedRef = useRef<'x' | 'y' | null>(null);
+
+  const handleMonthTouchStart = useCallback((e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    monthTouchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    monthAxisLockedRef.current = null;
+  }, []);
+
+  const handleMonthTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!monthTouchStartRef.current) return;
+    
+    const touch = e.touches[0];
+    const deltaX = touch.clientX - monthTouchStartRef.current.x;
+    const deltaY = touch.clientY - monthTouchStartRef.current.y;
+    
+    // Lock axis after 10px movement
+    if (!monthAxisLockedRef.current && (Math.abs(deltaX) > 10 || Math.abs(deltaY) > 10)) {
+      monthAxisLockedRef.current = Math.abs(deltaX) > Math.abs(deltaY) ? 'x' : 'y';
+    }
+    
+    // Prevent vertical scroll if horizontal swipe detected
+    if (monthAxisLockedRef.current === 'x') {
+      e.preventDefault();
+    }
+  }, []);
+
+  const handleMonthTouchEnd = useCallback((e: React.TouchEvent) => {
+    if (!monthTouchStartRef.current) return;
+    
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - monthTouchStartRef.current.x;
+    
+    // Only navigate if horizontal swipe was detected
+    if (monthAxisLockedRef.current === 'x' && Math.abs(deltaX) > 50) {
+      if (deltaX < 0 && onDateChange) {
+        // Swipe left = next month
+        onDateChange(addMonths(currentDate, 1));
+      } else if (deltaX > 0 && onDateChange) {
+        // Swipe right = previous month
+        onDateChange(addMonths(currentDate, -1));
+      }
+    }
+    
+    monthTouchStartRef.current = null;
+    monthAxisLockedRef.current = null;
+  }, [currentDate, onDateChange]);
+
   // Month view rendering (works on both desktop and mobile)
   if (viewMode === 'month') {
     const monthStart = startOfMonth(currentDate);
@@ -661,7 +710,13 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
 
     return (
-      <div className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden">
+      <div 
+        className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
+        onTouchStart={handleMonthTouchStart}
+        onTouchMove={handleMonthTouchMove}
+        onTouchEnd={handleMonthTouchEnd}
+        style={{ touchAction: 'pan-y pinch-zoom' }}
+      >
         {/* Month view header - day names */}
         <div className={cn("grid grid-cols-7 border-b", getHeaderBgColor())}>
           {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => (
