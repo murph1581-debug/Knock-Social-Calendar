@@ -409,11 +409,8 @@ export default function Dashboard() {
   };
 
   const handleSelectFriend = (friend: User) => {
-    if (selectedFriend?.id === friend.id) {
-      setSelectedFriend(undefined);
-    } else {
-      setSelectedFriend(friend);
-    }
+    // Always select the friend (don't toggle off) - one touch goes directly to calendar
+    setSelectedFriend(friend);
     setIsMobileSidebarOpen(false);
   };
 
@@ -510,61 +507,6 @@ export default function Dashboard() {
                 <Button variant="outline" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 px-4 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" data-testid="button-back-to-me">
                   My Knock
                 </Button>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      className="h-8 px-3 text-xs font-medium bg-purple-50 border-purple-200 text-purple-600 hover:bg-purple-100 shrink-0"
-                      data-testid="button-request-availability"
-                    >
-                      <Hand className="w-4 h-4 mr-1" />
-                      Knock
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-72 p-4 bg-background border shadow-lg" align="start">
-                    <div className="space-y-3">
-                      <p className="text-sm font-medium">
-                        Let {selectedFriend.username || selectedFriend.firstName || "your friend"} know that you would like them to create some available time.
-                      </p>
-                      <Button 
-                        className="w-full bg-purple-600 hover:bg-purple-700"
-                        onClick={() => {
-                          createAvailabilityKnock(selectedFriend.id, {
-                            onSuccess: () => {
-                              toast({
-                                title: "Request sent!",
-                                description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
-                              });
-                            },
-                            onError: (error: Error) => {
-                              // Parse error message from server response
-                              let errorMessage = "Failed to send request";
-                              try {
-                                const errorText = error.message.split(": ").slice(1).join(": ");
-                                const parsed = JSON.parse(errorText);
-                                if (parsed.message) {
-                                  errorMessage = parsed.message;
-                                }
-                              } catch {
-                                // Use default message if parsing fails
-                              }
-                              toast({
-                                title: "Error",
-                                description: errorMessage,
-                                variant: "destructive",
-                              });
-                            },
-                          });
-                        }}
-                        disabled={isCreatingKnock}
-                        data-testid="button-send-availability-request"
-                      >
-                        {isCreatingKnock ? "Sending..." : "Send Request"}
-                      </Button>
-                    </div>
-                  </PopoverContent>
-                </Popover>
               </div>
             )}
           </div>
@@ -682,63 +624,6 @@ export default function Dashboard() {
               >
                 <ArrowLeft className="w-4 h-4" />
               </Button>
-            )}
-
-            {/* Mobile: Knock button when viewing friend's calendar */}
-            {selectedFriend && (
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="icon" 
-                    className="lg:hidden h-8 w-8 bg-purple-50 border-purple-200 text-purple-600 hover:bg-purple-100 shrink-0"
-                    data-testid="button-request-availability-mobile"
-                  >
-                    <Hand className="w-4 h-4" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-72 p-4 bg-background border shadow-lg" align="center">
-                  <div className="space-y-3">
-                    <p className="text-sm font-medium">
-                      Let {selectedFriend.username || selectedFriend.firstName || "your friend"} know that you would like them to create some available time.
-                    </p>
-                    <Button 
-                      className="w-full bg-purple-600 hover:bg-purple-700"
-                      onClick={() => {
-                        createAvailabilityKnock(selectedFriend.id, {
-                          onSuccess: () => {
-                            toast({
-                              title: "Request sent!",
-                              description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
-                            });
-                          },
-                          onError: (error: Error) => {
-                            let errorMessage = "Failed to send request";
-                            try {
-                              const errorText = error.message.split(": ").slice(1).join(": ");
-                              const parsed = JSON.parse(errorText);
-                              if (parsed.message) {
-                                errorMessage = parsed.message;
-                              }
-                            } catch {
-                              // Use default message if parsing fails
-                            }
-                            toast({
-                              title: "Error",
-                              description: errorMessage,
-                              variant: "destructive",
-                            });
-                          },
-                        });
-                      }}
-                      disabled={isCreatingKnock}
-                      data-testid="button-send-availability-request-mobile"
-                    >
-                      {isCreatingKnock ? "Sending..." : "Send Request"}
-                    </Button>
-                  </div>
-                </PopoverContent>
-              </Popover>
             )}
 
             {/* Mobile month picker */}
@@ -1136,12 +1021,68 @@ export default function Dashboard() {
                 </div>
               </div>
               {friendsSinceDate && (
-                <div className="text-center py-3 bg-purple-50 rounded-lg border border-purple-100">
-                  <p className="text-sm text-purple-700 font-medium">
+                <div className="text-center py-3 bg-purple-50 dark:bg-purple-900/30 rounded-lg border border-purple-100 dark:border-purple-800">
+                  <p className="text-sm text-purple-700 dark:text-purple-300 font-medium">
                     Knock friends since {friendsSinceDate}
                   </p>
                 </div>
               )}
+              
+              {/* Knock button - request friend to add available time */}
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button 
+                    variant="outline" 
+                    className="w-full gap-2 bg-purple-50 dark:bg-purple-900/30 border-purple-200 dark:border-purple-700 text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50"
+                    data-testid="button-knock-friend-profile"
+                  >
+                    <Hand className="w-4 h-4" />
+                    Knock for Availability
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-72 p-4 bg-background border shadow-lg" align="center">
+                  <div className="space-y-3">
+                    <p className="text-sm font-medium">
+                      Let {selectedFriend.username || selectedFriend.firstName || "your friend"} know that you would like them to create some available time.
+                    </p>
+                    <Button 
+                      className="w-full bg-purple-600 hover:bg-purple-700"
+                      onClick={() => {
+                        createAvailabilityKnock(selectedFriend.id, {
+                          onSuccess: () => {
+                            toast({
+                              title: "Request sent!",
+                              description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
+                            });
+                            setIsFriendProfileOpen(false);
+                          },
+                          onError: (error: Error) => {
+                            let errorMessage = "Failed to send request";
+                            try {
+                              const errorText = error.message.split(": ").slice(1).join(": ");
+                              const parsed = JSON.parse(errorText);
+                              if (parsed.message) {
+                                errorMessage = parsed.message;
+                              }
+                            } catch {
+                              // Use default message if parsing fails
+                            }
+                            toast({
+                              title: "Error",
+                              description: errorMessage,
+                              variant: "destructive",
+                            });
+                          },
+                        });
+                      }}
+                      disabled={isCreatingKnock}
+                      data-testid="button-send-knock-profile"
+                    >
+                      {isCreatingKnock ? "Sending..." : "Send Request"}
+                    </Button>
+                  </div>
+                </PopoverContent>
+              </Popover>
             </div>
           )}
           <DialogFooter>
