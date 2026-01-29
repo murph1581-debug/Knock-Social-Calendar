@@ -104,9 +104,9 @@ export default function Landing() {
                 <Smartphone className="w-5 h-5 text-primary" />
               </div>
               <div className="text-left">
-                <p className="text-sm font-medium text-foreground">Add to Home Screen</p>
+                <p className="text-sm font-medium text-foreground">Share Knock to Home Screen</p>
                 <p className="text-xs text-muted-foreground">
-                  Install Knock for the best experience
+                  For the best experience
                 </p>
               </div>
             </div>
