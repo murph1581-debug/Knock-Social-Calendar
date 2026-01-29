@@ -632,8 +632,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     }
   }, []);
 
-  // Month view rendering
-  if (viewMode === 'month' && !isMobile) {
+  // Month view rendering (works on both desktop and mobile)
+  if (viewMode === 'month') {
     const monthStart = startOfMonth(currentDate);
     const monthEnd = endOfMonth(currentDate);
     const calendarStart = startOfWeek(monthStart, { weekStartsOn: 1 });
