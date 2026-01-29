@@ -867,24 +867,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     );
   }
 
-  // Determine touch handlers based on view mode
-  const dayViewTouchHandlers = isMobile && viewMode === 'day' ? {
-    onTouchStart: handleViewTouchStart,
-    onTouchMove: handleViewTouchMove,
-    onTouchEnd: handleDayTouchEnd,
-  } : {};
-
   return (
     <div 
-      ref={(node) => {
-        setContainerRefs(node);
-        if (viewMode === 'day' && isMobile && node) {
-          viewContainerRef.current = node;
-        }
-      }}
+      ref={setContainerRefs}
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
-      style={isMobile ? { touchAction: 'pan-y pinch-zoom' } : undefined}
-      {...dayViewTouchHandlers}
     >
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
@@ -948,7 +934,23 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
       
       {/* Grid: Time Slots */}
-      <div className="flex-1 overflow-y-auto relative custom-scrollbar overflow-x-hidden" style={{ scrollbarGutter: 'stable' }} ref={scrollContainerRef}>
+      <div 
+        className="flex-1 overflow-y-auto relative custom-scrollbar overflow-x-hidden" 
+        style={{ scrollbarGutter: 'stable', touchAction: isMobile && viewMode === 'day' ? 'pan-y' : undefined }} 
+        ref={(node) => {
+          if (scrollContainerRef) {
+            Object.assign(scrollContainerRef, { current: node });
+          }
+          if (viewMode === 'day' && isMobile && node) {
+            Object.assign(viewContainerRef, { current: node });
+          }
+        }}
+        {...(isMobile && viewMode === 'day' ? {
+          onTouchStart: handleViewTouchStart,
+          onTouchMove: handleViewTouchMove,
+          onTouchEnd: handleDayTouchEnd,
+        } : {})}
+      >
         <div className={cn("flex relative min-h-[1200px]")}>
           {/* Time Labels Column */}
           <div className={cn("border-r sticky left-0 z-50 shrink-0", getTimeColumnBgColor(), isMobile ? "w-10" : "w-12")}>
