@@ -104,7 +104,7 @@ export default function Landing() {
                 <Smartphone className="w-5 h-5 text-primary" />
               </div>
               <div className="text-left">
-                <p className="text-sm font-medium text-foreground">Share Knock to Home Screen for best experience</p>
+                <p className="text-sm font-semibold text-gray-800">Share Knock to Home Screen for best experience</p>
               </div>
             </div>
           </motion.div>
