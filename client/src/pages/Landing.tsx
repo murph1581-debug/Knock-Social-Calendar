@@ -60,7 +60,7 @@ export default function Landing() {
             <Button 
               size="lg" 
               variant="outline" 
-              className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold"
+              className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-primary/50 text-primary bg-white/80"
               asChild
             >
               <a href="/api/login">
