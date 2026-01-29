@@ -325,11 +325,16 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                 type="button"
                 key={friendship.id}
                 onClick={() => onSelectFriend(friendship.friend)}
+                onTouchEnd={(e) => {
+                  // Prevent double-tap zoom and ensure immediate response on mobile
+                  e.preventDefault();
+                  onSelectFriend(friendship.friend);
+                }}
                 className={`
-                  group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all w-full text-left
+                  group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all w-full text-left touch-manipulation
                   ${selectedFriendId === friendship.friend.id 
                     ? "bg-primary/10 border-primary/20 border shadow-sm" 
-                    : "border border-transparent hover:bg-gray-100"}
+                    : "border border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"}
                 `}
                 data-testid={`friend-${friendship.friend.id}`}
               >

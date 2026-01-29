@@ -619,7 +619,7 @@ export default function Dashboard() {
                 variant="outline" 
                 size="icon" 
                 onClick={() => setSelectedFriend(undefined)} 
-                className="lg:hidden h-8 w-8 bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" 
+                className="lg:hidden h-8 w-8 mr-2 bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" 
                 data-testid="button-back-to-me-mobile"
               >
                 <ArrowLeft className="w-4 h-4" />
