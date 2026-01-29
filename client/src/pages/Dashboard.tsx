@@ -25,7 +25,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
 import { ProfileImageUpload } from "@/components/ProfileImageUpload";
 import { NotificationPermissionPrompt } from "@/components/NotificationPermissionPrompt";
 import { setMonth, setYear, getMonth, getYear } from "date-fns";
@@ -852,46 +853,41 @@ export default function Dashboard() {
                     <Settings className="w-5 h-5" />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border shadow-lg">
-                  <DropdownMenuItem onClick={toggleTheme} className="cursor-pointer" data-testid="button-theme-toggle">
-                    {theme === "light" ? (
-                      <>
-                        <Moon className="w-4 h-4 mr-2" />
-                        Dark Mode
-                      </>
-                    ) : (
-                      <>
-                        <Sun className="w-4 h-4 mr-2" />
-                        Light Mode
-                      </>
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={toggleSound} className="cursor-pointer" data-testid="button-sound-toggle">
-                    {soundEnabled ? (
-                      <>
-                        <VolumeX className="w-4 h-4 mr-2" />
-                        Mute Sounds
-                      </>
-                    ) : (
-                      <>
-                        <Volume2 className="w-4 h-4 mr-2" />
-                        Enable Sounds
-                      </>
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem onClick={toggleBadge} className="cursor-pointer" data-testid="button-badge-toggle">
-                    {badgeEnabled ? (
-                      <>
-                        <BellOff className="w-4 h-4 mr-2" />
-                        Hide Badges
-                      </>
-                    ) : (
-                      <>
-                        <Bell className="w-4 h-4 mr-2" />
-                        Show Badges
-                      </>
-                    )}
-                  </DropdownMenuItem>
+                <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border shadow-lg min-w-[200px]">
+                  <div className="px-3 py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      {theme === "dark" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
+                      <span className="text-sm">Dark Mode</span>
+                    </div>
+                    <Switch 
+                      checked={theme === "dark"} 
+                      onCheckedChange={toggleTheme}
+                      data-testid="switch-theme"
+                    />
+                  </div>
+                  <div className="px-3 py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Volume2 className="w-4 h-4" />
+                      <span className="text-sm">Notification Sounds</span>
+                    </div>
+                    <Switch 
+                      checked={soundEnabled} 
+                      onCheckedChange={toggleSound}
+                      data-testid="switch-sound"
+                    />
+                  </div>
+                  <div className="px-3 py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Bell className="w-4 h-4" />
+                      <span className="text-sm">Push Badges</span>
+                    </div>
+                    <Switch 
+                      checked={badgeEnabled} 
+                      onCheckedChange={toggleBadge}
+                      data-testid="switch-badge"
+                    />
+                  </div>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => logout()} className="text-destructive cursor-pointer" data-testid="button-logout">
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign Out
