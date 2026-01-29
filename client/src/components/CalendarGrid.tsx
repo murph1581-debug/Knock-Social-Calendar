@@ -654,10 +654,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     
     const updateCombined = () => {
       // Base offset is -1/3 of the strip (to center on current day which is the 2nd of 3)
-      // The strip is 300% wide, so 1/3 of container = 100% of visible area = container width
-      const container = viewContainerRef.current;
-      const containerWidth = container?.offsetWidth || window.innerWidth;
-      dayViewBaseOffsetRef.current = -containerWidth; // Offset by one day's width to show middle day
+      // The strip is 300% wide, so 1/3 of container = 100% of visible area = days wrapper width
+      // Use daysWrapperRef to get width excluding time column
+      const daysWrapper = daysWrapperRef.current;
+      const wrapperWidth = daysWrapper?.offsetWidth || window.innerWidth;
+      dayViewBaseOffsetRef.current = -wrapperWidth; // Offset by one day's width to show middle day
       dayViewCombinedOffset.set(dayViewBaseOffsetRef.current + viewDragOffset.get());
     };
     
@@ -705,12 +706,13 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       if (!viewTouchStartRef.current) return;
       
       const offset = viewDragOffset.get();
-      const containerWidth = container.offsetWidth || window.innerWidth;
-      const threshold = containerWidth * 0.2;
+      // Use daysWrapperRef width to match the positioning calculation
+      const wrapperWidth = daysWrapperRef.current?.offsetWidth || window.innerWidth;
+      const threshold = wrapperWidth * 0.2;
       
       if (viewAxisLockedRef.current === 'x' && Math.abs(offset) > threshold) {
         const direction = offset > 0 ? 1 : -1;
-        animate(viewDragOffset, direction * containerWidth, {
+        animate(viewDragOffset, direction * wrapperWidth, {
           type: "tween",
           duration: 0.2,
           ease: "easeOut",
