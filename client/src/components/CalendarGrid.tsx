@@ -588,11 +588,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   };
 
   const getTodayHighlightColor = () => {
-    return isFriendCalendar ? "bg-purple-500" : "bg-primary";
+    return isFriendCalendar ? "bg-purple-500 dark:bg-purple-400" : "bg-primary dark:bg-orange-500";
   };
 
   const getHeaderBgColor = () => {
-    return isFriendCalendar ? "bg-purple-50" : "bg-orange-50";
+    return isFriendCalendar ? "bg-purple-50 dark:bg-purple-900/30" : "bg-orange-50 dark:bg-orange-900/30";
   };
 
   const getTimeColumnBgColor = () => {
@@ -1027,7 +1027,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 </div>
                 <div className={cn(
                   "text-base md:text-lg font-bold w-8 h-8 flex items-center justify-center mx-auto rounded-full",
-                  isToday(day) ? `${getTodayHighlightColor()} text-white shadow-md` : "text-gray-800 dark:text-gray-100"
+                  isToday(day) ? `${getTodayHighlightColor()} text-white dark:text-white shadow-md` : "text-gray-900 dark:text-white"
                 )}>
                   {format(day, "d")}
                 </div>
