@@ -741,28 +741,30 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     viewAxisLockedRef.current = null;
   }, [currentDate, onDateChange, viewDragOffset, getContainerWidth]);
 
+  // Helper function for month view events
+  const getMonthEventsForDay = (day: Date) => {
+    const dayStart = startOfDay(day);
+    const dayEnd = endOfDay(day);
+    return entries.filter(e => {
+      const eventStart = parseISO(e.startTime as unknown as string);
+      const eventEnd = parseISO(e.endTime as unknown as string);
+      return eventStart <= dayEnd && eventEnd >= dayStart;
+    });
+  };
+
+  // Month view data calculations (needed even if we don't render month view to keep hooks consistent)
+  const monthStart = startOfMonth(currentDate);
+  const monthEnd = endOfMonth(currentDate);
+  const calendarStart = startOfWeek(monthStart, { weekStartsOn: 1 });
+  const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
+  const monthDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+  const weeks: Date[][] = [];
+  for (let i = 0; i < monthDays.length; i += 7) {
+    weeks.push(monthDays.slice(i, i + 7));
+  }
+
   // Month view rendering (works on both desktop and mobile)
   if (viewMode === 'month') {
-    const monthStart = startOfMonth(currentDate);
-    const monthEnd = endOfMonth(currentDate);
-    const calendarStart = startOfWeek(monthStart, { weekStartsOn: 1 });
-    const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 1 });
-    const monthDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
-    const weeks: Date[][] = [];
-    for (let i = 0; i < monthDays.length; i += 7) {
-      weeks.push(monthDays.slice(i, i + 7));
-    }
-
-    const getEventsForDay = (day: Date) => {
-      const dayStart = startOfDay(day);
-      const dayEnd = endOfDay(day);
-      return entries.filter(e => {
-        const eventStart = parseISO(e.startTime as unknown as string);
-        const eventEnd = parseISO(e.endTime as unknown as string);
-        return eventStart <= dayEnd && eventEnd >= dayStart;
-      });
-    };
-
     return (
       <div 
         ref={viewContainerRef}
@@ -788,7 +790,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           {weeks.map((week, weekIdx) => (
             <div key={weekIdx} className="grid grid-cols-7 border-b last:border-b-0" style={{ minHeight: '100px' }}>
               {week.map(day => {
-                const dayEvents = getEventsForDay(day);
+                const dayEvents = getMonthEventsForDay(day);
                 const isCurrentMonth = isSameMonth(day, currentDate);
                 const isTodayDay = isToday(day);
                 
@@ -839,14 +841,16 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                         }
                         const uniqueColors = Object.values(colorMap).slice(0, 3);
                         return uniqueColors.map(({ color, event }, idx) => (
-                          <button 
+                          <div 
                             key={idx}
-                            type="button"
+                            role="button"
+                            tabIndex={0}
                             className={cn(
-                              "w-3 h-3 rounded-full cursor-pointer hover:scale-125 transition-transform border-0 p-0",
+                              "w-3 h-3 rounded-full cursor-pointer hover:scale-125 transition-transform",
                               color
                             )}
                             onClick={(e) => { e.preventDefault(); e.stopPropagation(); onEventClick(event); }}
+                            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onEventClick(event); }}}
                             title={event.title || event.type}
                             data-testid={`month-event-${event.id}`}
                           />
