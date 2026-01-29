@@ -108,9 +108,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   // For mobile, pre-render 3-4 weeks of days for smooth scrolling without glitches
   // Uses mobileStartIndex state which triggers re-render when edge refresh happens
   const getVisibleDays = () => {
-    // For mobile with day view, show just the current day
+    // For mobile with day view, show previous, current, and next day for smooth swiping
     if (isMobile && viewMode === 'day') {
-      return [currentDate];
+      return [subDays(currentDate, 1), currentDate, addDays(currentDate, 1)];
     }
     
     // For mobile with 3-day view, use smooth scrolling
@@ -644,6 +644,31 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   const viewAxisLockedRef = useRef<'x' | 'y' | null>(null);
   const viewContainerRef = useRef<HTMLDivElement>(null);
   
+  // Combined offset for day view: base offset (to show middle day) + drag offset
+  const dayViewCombinedOffset = useMotionValue(0);
+  const dayViewBaseOffsetRef = useRef(0);
+  
+  // Update day view combined offset when drag changes
+  useEffect(() => {
+    if (!isMobile || viewMode !== 'day') return;
+    
+    const updateCombined = () => {
+      // Base offset is -1/3 of the strip (to center on current day which is the 2nd of 3)
+      // The strip is 300% wide, so 1/3 of container = 100% of visible area = container width
+      const container = viewContainerRef.current;
+      const containerWidth = container?.offsetWidth || window.innerWidth;
+      dayViewBaseOffsetRef.current = -containerWidth; // Offset by one day's width to show middle day
+      dayViewCombinedOffset.set(dayViewBaseOffsetRef.current + viewDragOffset.get());
+    };
+    
+    // Initial update
+    updateCombined();
+    
+    // Subscribe to drag offset changes
+    const unsubscribe = viewDragOffset.on('change', updateCombined);
+    return () => unsubscribe();
+  }, [isMobile, viewMode, viewDragOffset, dayViewCombinedOffset]);
+  
   // Use non-passive event listeners for day view swipe (allows preventDefault)
   useEffect(() => {
     if (!isMobile || viewMode !== 'day') return;
@@ -981,7 +1006,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         <div ref={daysWrapperRef} className="flex-1 overflow-hidden">
           <motion.div 
             className={cn("flex", getGridColsClass())}
-            style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : isMobile && viewMode === 'day' ? { x: viewDragOffset } : undefined}
+            style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : isMobile && viewMode === 'day' ? { x: dayViewCombinedOffset, width: '300%' } : undefined}
           >
             {visibleDays.map((day, index) => (
               <div 
@@ -990,7 +1015,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   "p-2 md:p-3 text-center border-r last:border-r-0 shrink-0",
                   isToday(day) ? (isFriendCalendar ? "bg-purple-500/5" : "bg-primary/5") : ""
                 )}
-                style={isMobile && viewMode === '3day' ? { flexBasis: `${100 / 49}%` } : isMobile && viewMode === 'day' ? { width: '100%' } : undefined}
+                style={isMobile && viewMode === '3day' ? { flexBasis: `${100 / 49}%` } : isMobile && viewMode === 'day' ? { width: `${100 / 3}%` } : undefined}
               >
                 <div className={cn(
                   "text-xs md:text-sm font-medium uppercase mb-1", 
@@ -1032,7 +1057,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             {/* Days Columns with smooth drag */}
             <motion.div
               className={cn("flex", getGridColsClass())}
-              style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : isMobile && viewMode === 'day' ? { x: viewDragOffset } : undefined}
+              style={isMobile && viewMode === '3day' ? { x: combinedOffset, width: `${(49 / 3) * 100}%` } : isMobile && viewMode === 'day' ? { x: dayViewCombinedOffset, width: '300%' } : undefined}
             >
               {visibleDays.map((day) => {
                 // For entries, check if the event overlaps with this day (handles multi-day events)
@@ -1050,7 +1075,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                   <div 
                     key={day.toString()} 
                     className={cn("relative border-r last:border-r-0 group shrink-0")}
-                    style={isMobile && viewMode === '3day' ? { flexBasis: `${100 / 49}%` } : isMobile && viewMode === 'day' ? { width: '100%' } : undefined}
+                    style={isMobile && viewMode === '3day' ? { flexBasis: `${100 / 49}%` } : isMobile && viewMode === 'day' ? { width: `${100 / 3}%` } : undefined}
                   >
                 {/* Background grid lines */}
                 {hours.map((hour) => (
