@@ -870,17 +870,14 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     onTouchEnd: handleDayTouchEnd,
   } : {};
 
-  // Combine refs for day view (need both container refs)
-  const setAllContainerRefs = useCallback((node: HTMLDivElement | null) => {
-    setContainerRefs(node);
-    if (viewMode === 'day' && isMobile) {
-      Object.assign(viewContainerRef, { current: node });
-    }
-  }, [setContainerRefs, viewMode, isMobile]);
-
   return (
     <div 
-      ref={setAllContainerRefs}
+      ref={(node) => {
+        setContainerRefs(node);
+        if (viewMode === 'day' && isMobile && node) {
+          viewContainerRef.current = node;
+        }
+      }}
       className="flex flex-col h-full bg-white rounded-xl shadow-sm border overflow-hidden"
       style={isMobile ? { touchAction: 'pan-y pinch-zoom' } : undefined}
       {...dayViewTouchHandlers}
