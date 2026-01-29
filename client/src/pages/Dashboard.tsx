@@ -485,7 +485,7 @@ export default function Dashboard() {
             <Sheet open={isMobileSidebarOpen} onOpenChange={setIsMobileSidebarOpen}>
               <SheetTrigger asChild>
                 <Button variant="ghost" className="lg:hidden h-12 w-20 p-1" data-testid="button-mobile-menu">
-                  <Menu className={`w-16 h-10 stroke-[3] ${selectedFriend ? 'text-purple-500' : 'text-orange-500'}`} />
+                  <Menu className={`w-24 h-10 stroke-[3] ${selectedFriend ? 'text-purple-500' : 'text-orange-500'}`} />
                 </Button>
               </SheetTrigger>
               <SheetContent side="left" className="w-80 p-0">
