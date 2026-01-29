@@ -169,14 +169,14 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
           <Button
             variant="ghost"
             size="icon"
-            className="absolute left-4 top-1/2 -translate-y-1/2 text-white bg-white/10 hover:bg-white/30 z-20 h-14 w-14 rounded-full pointer-events-auto"
+            className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 text-white bg-black/50 hover:bg-black/70 border-2 border-white/50 z-20 h-12 w-12 sm:h-14 sm:w-14 rounded-full pointer-events-auto shadow-lg"
             onClick={(e) => {
               e.stopPropagation();
               goToPrevious();
             }}
             data-testid="button-previous-photo"
           >
-            <ChevronLeft className="h-10 w-10" />
+            <ChevronLeft className="h-8 w-8 sm:h-10 sm:w-10" />
           </Button>
         )}
 
@@ -184,14 +184,14 @@ export function PhotoViewer({ photos, initialIndex, isOpen, onClose }: PhotoView
           <Button
             variant="ghost"
             size="icon"
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-white bg-white/10 hover:bg-white/30 z-20 h-14 w-14 rounded-full pointer-events-auto"
+            className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 text-white bg-black/50 hover:bg-black/70 border-2 border-white/50 z-20 h-12 w-12 sm:h-14 sm:w-14 rounded-full pointer-events-auto shadow-lg"
             onClick={(e) => {
               e.stopPropagation();
               goToNext();
             }}
             data-testid="button-next-photo"
           >
-            <ChevronRight className="h-10 w-10" />
+            <ChevronRight className="h-8 w-8 sm:h-10 sm:w-10" />
           </Button>
         )}
 

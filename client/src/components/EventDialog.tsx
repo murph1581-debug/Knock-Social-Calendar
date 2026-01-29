@@ -81,6 +81,8 @@ export function EventDialog({
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
   const [showItineraryDialog, setShowItineraryDialog] = useState(false);
   const [hasUserMadeChanges, setHasUserMadeChanges] = useState(false);
+  const [showFriendPickerDialog, setShowFriendPickerDialog] = useState(false);
+  const [showGroupPickerDialog, setShowGroupPickerDialog] = useState(false);
   const { items: itineraryItems } = useItinerary(existingEvent?.id || null);
   const initialValuesRef = useRef<string>("");
 
@@ -239,7 +241,7 @@ export function EventDialog({
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent 
-        className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto"
+        className="sm:max-w-[550px] max-h-[90vh] overflow-y-auto overflow-x-hidden"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>
@@ -547,48 +549,52 @@ export function EventDialog({
                     </div>
                   )}
 
-                  {/* Specific Friends Selection */}
+                  {/* Specific Friends Selection - Button to open picker dialog */}
                   {watchedVisibility === "specific_friends" && (
-                    <div className="h-32 rounded border p-2 overflow-y-auto">
-                      <div className="space-y-1">
-                        {friends.length === 0 ? (
-                          <p className="text-xs text-muted-foreground italic">No friends yet</p>
-                        ) : (
-                          friends.map(f => {
-                            if (!f?.friend?.id) return null;
-                            const friendId = f.friend.id;
-                            const isChecked = selectedFriendIds.indexOf(friendId) >= 0;
-                            const name = f.friend.username || f.friend.firstName || f.friend.email || "Friend";
+                    <div className="space-y-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full justify-between"
+                        onClick={() => setShowFriendPickerDialog(true)}
+                        disabled={isReadOnly}
+                        data-testid="button-open-friend-picker"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Users className="w-4 h-4" />
+                          {selectedFriendIds.length === 0 
+                            ? "Select friends..." 
+                            : `${selectedFriendIds.length} friend${selectedFriendIds.length === 1 ? '' : 's'} selected`
+                          }
+                        </span>
+                        <UserPlus className="w-4 h-4 opacity-50" />
+                      </Button>
+                      {selectedFriendIds.length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {selectedFriendIds.map(friendId => {
+                            const f = friends.find(fr => fr.friend?.id === friendId);
+                            const name = f?.friend?.username || f?.friend?.firstName || "Friend";
                             return (
-                              <label 
-                                key={friendId}
-                                className={`flex items-center gap-3 p-2 rounded min-h-[44px] ${isReadOnly ? 'opacity-50' : 'hover-elevate cursor-pointer'}`}
-                                data-testid={`friend-visibility-${friendId}`}
-                              >
-                                <input 
-                                  type="checkbox"
-                                  checked={isChecked}
-                                  disabled={isReadOnly}
-                                  onChange={() => {
-                                    setSelectedFriendIds(prev => 
-                                      isChecked 
-                                        ? prev.filter(id => id !== friendId)
-                                        : [...prev, friendId]
-                                    );
-                                    setHasUserMadeChanges(true);
-                                  }}
-                                  className="h-4 w-4"
-                                />
-                                <Avatar className="w-6 h-6">
-                                  <AvatarImage src={f.friend.profileImageUrl || undefined} />
-                                  <AvatarFallback className="text-[10px]">{name[0]?.toUpperCase() || "?"}</AvatarFallback>
-                                </Avatar>
-                                <span className="text-sm">{name}</span>
-                              </label>
+                              <Badge key={friendId} variant="secondary" className="text-xs flex items-center gap-1">
+                                {name}
+                                {!isReadOnly && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setSelectedFriendIds(prev => prev.filter(id => id !== friendId));
+                                      setHasUserMadeChanges(true);
+                                    }}
+                                    className="ml-1 hover:text-destructive"
+                                    data-testid={`button-remove-friend-${friendId}`}
+                                  >
+                                    ×
+                                  </button>
+                                )}
+                              </Badge>
                             );
-                          })
-                        )}
-                      </div>
+                          })}
+                        </div>
+                      )}
                     </div>
                   )}
                   
@@ -973,6 +979,95 @@ export function EventDialog({
         eventTitle={existingEvent?.title || "Event"}
         canEdit={isOwner || (existingEvent?.isAttendee && (existingEvent?.viewerAttendanceStatus === 'going' || existingEvent?.viewerAttendanceStatus === 'maybe')) || false}
       />
+
+      {/* Friend Picker Dialog */}
+      <Dialog open={showFriendPickerDialog} onOpenChange={setShowFriendPickerDialog}>
+        <DialogContent className="sm:max-w-[400px] max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Users className="w-5 h-5" />
+              Select Friends
+            </DialogTitle>
+            <DialogDescription>
+              Choose which friends can see this event
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="flex-1 max-h-[50vh] pr-4">
+            <div className="space-y-1">
+              {friends.length === 0 ? (
+                <p className="text-sm text-muted-foreground italic py-4 text-center">No friends yet</p>
+              ) : (
+                friends.map(f => {
+                  if (!f?.friend?.id) return null;
+                  const friendId = f.friend.id;
+                  const isChecked = selectedFriendIds.indexOf(friendId) >= 0;
+                  const name = f.friend.username || f.friend.firstName || f.friend.email || "Friend";
+                  return (
+                    <label 
+                      key={friendId}
+                      className="flex items-center gap-3 p-3 rounded-lg min-h-[52px] hover-elevate cursor-pointer border"
+                      data-testid={`friend-picker-${friendId}`}
+                    >
+                      <input 
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => {
+                          setSelectedFriendIds(prev => 
+                            isChecked 
+                              ? prev.filter(id => id !== friendId)
+                              : [...prev, friendId]
+                          );
+                          setHasUserMadeChanges(true);
+                        }}
+                        className="h-5 w-5"
+                      />
+                      <Avatar className="w-8 h-8">
+                        <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                        <AvatarFallback className="text-xs">{name[0]?.toUpperCase() || "?"}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{name}</p>
+                        {f.friend.email && f.friend.email !== name && (
+                          <p className="text-xs text-muted-foreground truncate">{f.friend.email}</p>
+                        )}
+                      </div>
+                      {isChecked && <Check className="w-5 h-5 text-primary shrink-0" />}
+                    </label>
+                  );
+                })
+              )}
+            </div>
+          </ScrollArea>
+          <div className="flex items-center justify-between pt-4 border-t mt-4">
+            <p className="text-sm text-muted-foreground">
+              {selectedFriendIds.length} selected
+            </p>
+            <div className="flex gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setSelectedFriendIds([]);
+                  setHasUserMadeChanges(true);
+                }}
+                disabled={selectedFriendIds.length === 0}
+                data-testid="button-clear-friends"
+              >
+                Clear All
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={() => setShowFriendPickerDialog(false)}
+                data-testid="button-done-friends"
+              >
+                Done
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </Dialog>
   );
 }
