@@ -837,7 +837,7 @@ export default function Dashboard() {
             <UnifiedNotifications />
 
             {/* User Section */}
-            <div className="flex items-center gap-1 lg:gap-3 lg:pl-6 lg:border-l">
+            <div className="flex items-center gap-3 lg:gap-3 lg:pl-6 lg:border-l">
               <Avatar 
                 className="h-8 w-8 border border-gray-200 cursor-pointer hover:ring-2 hover:ring-primary/50 transition-all" 
                 onClick={() => selectedFriend ? setIsFriendProfileOpen(true) : setIsProfileDialogOpen(true)}
@@ -849,7 +849,7 @@ export default function Dashboard() {
               <span className="hidden lg:inline text-sm font-medium">{selectedFriend ? friendDisplayName : displayName}</span>
               <DropdownMenu modal>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="text-muted-foreground h-8 w-8" data-testid="button-user-menu">
+                  <Button variant="ghost" size="icon" className="text-muted-foreground h-8 w-8 ml-2" data-testid="button-user-menu">
                     <Settings className="w-5 h-5" />
                   </Button>
                 </DropdownMenuTrigger>
