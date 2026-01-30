@@ -1,6 +1,6 @@
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { format } from "date-fns";
-import { Calendar as CalendarIcon, ChevronUp, ChevronDown } from "lucide-react";
+import { Calendar as CalendarIcon } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -15,54 +15,110 @@ interface DateTimePickerProps {
   minEndDate?: string;
 }
 
-function TimeWheel({ 
+const ITEM_HEIGHT = 40;
+
+function ScrollWheel({ 
   value, 
   onChange, 
-  max, 
+  items,
   label 
 }: { 
   value: number; 
   onChange: (val: number) => void; 
-  max: number;
+  items: number[];
   label: string;
 }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  
-  const increment = () => {
-    onChange((value + 1) % (max + 1));
-  };
-  
-  const decrement = () => {
-    onChange(value === 0 ? max : value - 1);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const [isScrolling, setIsScrolling] = useState(false);
+  const scrollTimeout = useRef<NodeJS.Timeout>();
+
+  const scrollToValue = useCallback((val: number, smooth = true) => {
+    if (scrollRef.current) {
+      const index = items.indexOf(val);
+      if (index !== -1) {
+        scrollRef.current.scrollTo({
+          top: index * ITEM_HEIGHT,
+          behavior: smooth ? 'smooth' : 'auto'
+        });
+      }
+    }
+  }, [items]);
+
+  useEffect(() => {
+    scrollToValue(value, false);
+  }, []);
+
+  useEffect(() => {
+    if (!isScrolling) {
+      scrollToValue(value, false);
+    }
+  }, [value, isScrolling, scrollToValue]);
+
+  const handleScroll = () => {
+    if (!scrollRef.current) return;
+    
+    setIsScrolling(true);
+    
+    if (scrollTimeout.current) {
+      clearTimeout(scrollTimeout.current);
+    }
+    
+    scrollTimeout.current = setTimeout(() => {
+      if (!scrollRef.current) return;
+      
+      const scrollTop = scrollRef.current.scrollTop;
+      const index = Math.round(scrollTop / ITEM_HEIGHT);
+      const clampedIndex = Math.max(0, Math.min(index, items.length - 1));
+      const newValue = items[clampedIndex];
+      
+      scrollRef.current.scrollTo({
+        top: clampedIndex * ITEM_HEIGHT,
+        behavior: 'smooth'
+      });
+      
+      if (newValue !== value) {
+        onChange(newValue);
+      }
+      
+      setIsScrolling(false);
+    }, 100);
   };
 
   return (
     <div className="flex flex-col items-center">
       <span className="text-xs text-muted-foreground mb-1">{label}</span>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={increment}
-        data-testid={`time-wheel-${label.toLowerCase()}-up`}
-      >
-        <ChevronUp className="h-4 w-4" />
-      </Button>
-      <div 
-        ref={containerRef}
-        className="h-10 w-12 flex items-center justify-center text-xl font-semibold"
-      >
-        {value.toString().padStart(2, '0')}
+      <div className="relative h-[120px] w-14 overflow-hidden">
+        <div className="absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-background to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-x-0 top-10 h-10 border-y border-primary/20 pointer-events-none z-10" />
+        <div 
+          ref={scrollRef}
+          className="h-full overflow-y-auto scrollbar-hide scroll-smooth snap-y snap-mandatory"
+          onScroll={handleScroll}
+          style={{ 
+            paddingTop: ITEM_HEIGHT, 
+            paddingBottom: ITEM_HEIGHT,
+            scrollSnapType: 'y mandatory'
+          }}
+          data-testid={`time-wheel-${label.toLowerCase()}`}
+        >
+          {items.map((item) => (
+            <div
+              key={item}
+              className={cn(
+                "h-10 flex items-center justify-center text-lg font-semibold cursor-pointer snap-center transition-all",
+                item === value ? "text-foreground scale-110" : "text-muted-foreground/50"
+              )}
+              onClick={() => {
+                onChange(item);
+                scrollToValue(item);
+              }}
+            >
+              {item.toString().padStart(2, '0')}
+            </div>
+          ))}
+        </div>
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon"
-        onClick={decrement}
-        data-testid={`time-wheel-${label.toLowerCase()}-down`}
-      >
-        <ChevronDown className="h-4 w-4" />
-      </Button>
     </div>
   );
 }
@@ -123,26 +179,26 @@ function TimePicker({
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-4 bg-background border shadow-lg" align="center">
-        <div className="flex items-center gap-2">
-          <TimeWheel
+        <div className="flex items-center gap-1">
+          <ScrollWheel
             value={hour}
             onChange={setHour}
-            max={12}
+            items={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
             label="Hour"
           />
-          <span className="text-2xl font-semibold mt-5">:</span>
-          <TimeWheel
+          <span className="text-2xl font-semibold mt-6">:</span>
+          <ScrollWheel
             value={minute}
             onChange={setMinute}
-            max={59}
+            items={Array.from({ length: 60 }, (_, i) => i)}
             label="Min"
           />
-          <div className="flex flex-col gap-1 ml-2 mt-5">
+          <div className="flex flex-col gap-1 ml-2 mt-6">
             <Button
               type="button"
               variant={!isPM ? "default" : "outline"}
               size="sm"
-              className="h-7 text-xs px-2"
+              className="h-8 text-xs px-3"
               onClick={() => setIsPM(false)}
               data-testid="time-picker-am"
             >
@@ -152,7 +208,7 @@ function TimePicker({
               type="button"
               variant={isPM ? "default" : "outline"}
               size="sm"
-              className="h-7 text-xs px-2"
+              className="h-8 text-xs px-3"
               onClick={() => setIsPM(true)}
               data-testid="time-picker-pm"
             >

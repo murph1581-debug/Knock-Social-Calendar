@@ -96,11 +96,13 @@
     text-wrap: balance;
   }
   
-  .invisible-scrollbar {
+  .invisible-scrollbar,
+  .scrollbar-hide {
     scrollbar-width: none;
     -ms-overflow-style: none;
   }
-  .invisible-scrollbar::-webkit-scrollbar {
+  .invisible-scrollbar::-webkit-scrollbar,
+  .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }
 }
