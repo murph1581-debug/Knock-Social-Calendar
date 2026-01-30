@@ -29,9 +29,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   const [newGroupName, setNewGroupName] = useState("");
   const [isGroupsOpen, setIsGroupsOpen] = useState(true);
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
-  const [selectedGroupForMember, setSelectedGroupForMember] = useState<number | null>(null);
-  const [selectedFriendForGroup, setSelectedFriendForGroup] = useState<string>("");
-
+  
   const toggleGroupExpanded = (groupId: number) => {
     setExpandedGroups(prev => {
       const next = new Set(prev);
@@ -63,13 +61,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
     }
   };
 
-  const handleAddMemberToGroup = () => {
-    if (selectedGroupForMember && selectedFriendForGroup) {
-      addMember({ groupId: selectedGroupForMember, friendId: selectedFriendForGroup });
-      setSelectedFriendForGroup("");
-    }
-  };
-
+  
   return (
     <div className="flex flex-col h-full bg-muted/50 border-r">
       <div className="p-4 border-b bg-background">
@@ -249,64 +241,42 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                   
                   {expandedGroups.has(group.id) && (
                     <div className="px-3 pb-3 space-y-2">
-                      {/* Group Members */}
-                      <div className="space-y-1">
-                        {group.members.map((member) => (
-                          <div key={member.id} className="flex items-center justify-between text-xs py-1 px-2 bg-gray-50 rounded">
-                            <span>{member.username || member.firstName || member.email}</span>
-                            <Button
-                              variant="ghost"
-                              size="icon"
-                              className="h-5 w-5"
-                              onClick={() => removeMember({ groupId: group.id, friendId: member.id })}
-                            >
-                              <X className="w-3 h-3" />
-                            </Button>
-                          </div>
-                        ))}
-                        {group.members.length === 0 && (
-                          <p className="text-xs text-muted-foreground italic">No members yet</p>
+                      {/* All Friends with Checkboxes */}
+                      <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-48 overflow-y-auto space-y-1">
+                        {friends.length === 0 ? (
+                          <p className="text-xs text-muted-foreground italic">No friends to add</p>
+                        ) : (
+                          friends.map(f => {
+                            const isMember = group.members.some(m => m.id === f.friend.id);
+                            return (
+                              <label 
+                                key={f.friend.id} 
+                                className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50 text-foreground"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={isMember}
+                                  onChange={() => {
+                                    if (isMember) {
+                                      removeMember({ groupId: group.id, friendId: f.friend.id });
+                                    } else {
+                                      addMember({ groupId: group.id, friendId: f.friend.id });
+                                    }
+                                  }}
+                                  className="w-4 h-4 rounded border-border accent-primary"
+                                  data-testid={`checkbox-member-${group.id}-${f.friend.id}`}
+                                />
+                                <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
+                              </label>
+                            );
+                          })
                         )}
                       </div>
-
-                      {/* Add Member to Group */}
-                      {friends.length > 0 && (
-                        <div className="flex gap-1">
-                          <Select 
-                            value={selectedGroupForMember === group.id ? selectedFriendForGroup : ""} 
-                            onValueChange={(val) => {
-                              setSelectedGroupForMember(group.id);
-                              setSelectedFriendForGroup(val);
-                            }}
-                          >
-                            <SelectTrigger className="text-xs flex-1" data-testid={`select-add-member-${group.id}`}>
-                              <SelectValue placeholder="Add friend..." />
-                            </SelectTrigger>
-                            <SelectContent className="bg-card border shadow-lg max-h-48 overflow-y-auto">
-                              {friends
-                                .filter(f => !group.members.some(m => m.id === f.friend.id))
-                                .map(f => (
-                                  <SelectItem key={f.friend.id} value={f.friend.id}>
-                                    {f.friend.username || f.friend.firstName || f.friend.email}
-                                  </SelectItem>
-                                ))
-                              }
-                            </SelectContent>
-                          </Select>
-                          <Button 
-                            size="sm"
-                            onClick={() => {
-                              if (selectedGroupForMember === group.id && selectedFriendForGroup) {
-                                addMember({ groupId: group.id, friendId: selectedFriendForGroup });
-                                setSelectedFriendForGroup("");
-                              }
-                            }}
-                            disabled={selectedGroupForMember !== group.id || !selectedFriendForGroup}
-                            data-testid={`button-add-member-${group.id}`}
-                          >
-                            <Plus className="w-3 h-3" />
-                          </Button>
-                        </div>
+                      
+                      {group.members.length > 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          {group.members.length} member{group.members.length === 1 ? '' : 's'} selected
+                        </p>
                       )}
                     </div>
                   )}
