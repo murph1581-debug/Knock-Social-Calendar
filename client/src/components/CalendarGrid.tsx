@@ -975,9 +975,35 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           Object.assign(viewContainerRef, { current: node });
         }
       }}
-      className="flex flex-col h-full bg-background rounded-xl shadow-sm border overflow-hidden"
+      className="flex flex-col h-full bg-background rounded-xl shadow-sm border overflow-hidden relative"
       style={isMobile && viewMode === 'day' ? { touchAction: 'pan-y' } : undefined}
     >
+      {/* Floating Navigation Arrows - stay centered while scrolling */}
+      {!isMobile && onDateChange && (
+        <>
+          <button
+            onClick={() => {
+              const increment = viewMode === 'day' ? 1 : viewMode === '3day' ? 3 : 7;
+              onDateChange(subDays(currentDate, increment));
+            }}
+            className="absolute left-1 top-1/2 -translate-y-1/2 z-[100] w-8 h-16 flex items-center justify-center bg-background/80 hover:bg-muted border-2 border-border rounded-lg shadow-lg backdrop-blur-sm transition-all hover:scale-105"
+            data-testid="button-calendar-nav-left"
+          >
+            <ChevronLeft className="w-5 h-5 text-foreground" />
+          </button>
+          <button
+            onClick={() => {
+              const increment = viewMode === 'day' ? 1 : viewMode === '3day' ? 3 : 7;
+              onDateChange(addDays(currentDate, increment));
+            }}
+            className="absolute right-1 top-1/2 -translate-y-1/2 z-[100] w-8 h-16 flex items-center justify-center bg-background/80 hover:bg-muted border-2 border-border rounded-lg shadow-lg backdrop-blur-sm transition-all hover:scale-105"
+            data-testid="button-calendar-nav-right"
+          >
+            <ChevronRight className="w-5 h-5 text-foreground" />
+          </button>
+        </>
+      )}
+
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
         <div className={cn("shrink-0 p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor(), isMobile ? "w-10" : "w-12")}>
