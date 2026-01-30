@@ -17,7 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw } from "lucide-react";
 import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, addDays, subDays, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
@@ -791,6 +791,15 @@ export default function Dashboard() {
                       data-testid="switch-badge"
                     />
                   </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem 
+                    onClick={() => window.location.reload()} 
+                    className="cursor-pointer" 
+                    data-testid="button-refresh-screen"
+                  >
+                    <RefreshCw className="w-4 h-4 mr-2" />
+                    Refresh Screen
+                  </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => logout()} className="text-destructive dark:text-red-400 cursor-pointer" data-testid="button-logout">
                     <LogOut className="w-4 h-4 mr-2" />
