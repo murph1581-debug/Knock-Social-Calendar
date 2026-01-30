@@ -93,12 +93,14 @@ function ScrollWheel({
         <div className="absolute inset-x-0 top-10 h-10 border-y border-primary/20 pointer-events-none z-10" />
         <div 
           ref={scrollRef}
-          className="h-full overflow-y-auto scrollbar-hide scroll-smooth snap-y snap-mandatory"
+          className="h-full overflow-y-scroll scrollbar-hide"
           onScroll={handleScroll}
           style={{ 
             paddingTop: ITEM_HEIGHT, 
             paddingBottom: ITEM_HEIGHT,
-            scrollSnapType: 'y mandatory'
+            WebkitOverflowScrolling: 'touch',
+            touchAction: 'pan-y',
+            overscrollBehavior: 'contain'
           }}
           data-testid={`time-wheel-${label.toLowerCase()}`}
         >
