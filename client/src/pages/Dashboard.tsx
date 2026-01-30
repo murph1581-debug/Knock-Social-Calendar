@@ -524,8 +524,8 @@ export default function Dashboard() {
               "flex items-center bg-muted rounded-lg p-1 border-2",
               selectedFriend ? "border-purple-400" : "border-orange-400"
             )}>
-              <Button variant="ghost" size="icon" onClick={() => { const d = subWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 shadow-none" data-testid="button-prev-week">
-                <ChevronLeft className="w-4 h-4" />
+              <Button variant="outline" size="icon" onClick={() => { const d = subWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 border-2" data-testid="button-prev-week">
+                <ChevronLeft className="w-5 h-5" />
               </Button>
               <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
                 <PopoverTrigger asChild>
@@ -612,8 +612,8 @@ export default function Dashboard() {
                   </div>
                 </PopoverContent>
               </Popover>
-              <Button variant="ghost" size="icon" onClick={() => { const d = addWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 shadow-none" data-testid="button-next-week">
-                <ChevronRight className="w-4 h-4" />
+              <Button variant="outline" size="icon" onClick={() => { const d = addWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 border-2" data-testid="button-next-week">
+                <ChevronRight className="w-5 h-5" />
               </Button>
             </div>
           </div>
