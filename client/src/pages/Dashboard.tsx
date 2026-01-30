@@ -68,6 +68,7 @@ export default function Dashboard() {
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const [pendingEventId, setPendingEventId] = useState<number | null>(null);
   const [pendingEventUserId, setPendingEventUserId] = useState<string | null>(null);
+  const [pendingEventType, setPendingEventType] = useState<string | null>(null);
   const [isFriendProfileOpen, setIsFriendProfileOpen] = useState(false);
   
   // Notification preferences (stored in localStorage)
@@ -179,11 +180,13 @@ export default function Dashboard() {
       const foundEvent = entries.find((e: CalendarEntryResponse) => e.id === pendingEventId);
       if (foundEvent) {
         // Check if this is an available slot from a friend's calendar (not past)
-        // Use same ownership logic as isOwner: viewing friend's calendar means not owner
+        // Use the stored pendingEventType to determine dialog type reliably
         const isViewingFriendCalendar = selectedFriend && selectedFriend.id !== user?.id;
         const endTime = parseISO(foundEvent.endTime as unknown as string);
         const isPast = endTime < new Date();
-        const isFriendAvailableSlot = isViewingFriendCalendar && foundEvent.type === 'available' && !isPast;
+        // Use pendingEventType if set, otherwise fall back to foundEvent.type
+        const entryType = pendingEventType || foundEvent.type;
+        const isFriendAvailableSlot = isViewingFriendCalendar && entryType === 'available' && !isPast;
         
         if (isFriendAvailableSlot) {
           // Open the HangoutRequestDialog for friend's available slots
@@ -197,9 +200,10 @@ export default function Dashboard() {
         }
         setPendingEventId(null);
         setPendingEventUserId(null);
+        setPendingEventType(null);
       }
     }
-  }, [pendingEventId, entries, user?.id, selectedFriend]);
+  }, [pendingEventId, entries, user?.id, selectedFriend, pendingEventType]);
 
   // Fallback timeout to clear pending event ID if not found after data loads
   useEffect(() => {
@@ -220,6 +224,7 @@ export default function Dashboard() {
             });
             setPendingEventId(null);
             setPendingEventUserId(null);
+            setPendingEventType(null);
           }
         }, 1500); // Shorter timeout since data is already loaded
         return () => clearTimeout(timeout);
@@ -227,11 +232,12 @@ export default function Dashboard() {
     }
   }, [pendingEventId, pendingEventUserId, isLoading, isFriendsLoading, user?.id, selectedFriend]);
 
-  const handleTodayEventClick = (eventId: number, eventDate: Date, eventUserId: string) => {
+  const handleTodayEventClick = (eventId: number, eventDate: Date, eventUserId: string, entryType: string) => {
     // Navigate to the event's date
     setCurrentDate(eventDate);
-    // Store the pending event user ID for friend resolution
+    // Store the pending event user ID and type for friend resolution
     setPendingEventUserId(eventUserId);
+    setPendingEventType(entryType);
     
     // Determine if we need to view a friend's calendar or our own
     if (eventUserId === user?.id) {

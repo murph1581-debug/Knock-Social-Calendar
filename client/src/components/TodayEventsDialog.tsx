@@ -14,7 +14,7 @@ import type { CalendarEntryResponse } from "@shared/schema";
 type TodayEventsDialogProps = {
   isOpen: boolean;
   onClose: () => void;
-  onEventClick?: (eventId: number, eventDate: Date, userId: string) => void;
+  onEventClick?: (eventId: number, eventDate: Date, userId: string, entryType: string) => void;
 };
 
 export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEventsDialogProps) {
@@ -260,7 +260,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                           className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/20"
                           onClick={() => {
                             if (onEventClick) {
-                              onEventClick(event.id, eventStart, event.userId);
+                              onEventClick(event.id, eventStart, event.userId, event.type);
                               onClose();
                             }
                           }}
@@ -305,7 +305,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                           className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer"
                           onClick={() => {
                             if (onEventClick) {
-                              onEventClick(event.id, eventStart, event.userId);
+                              onEventClick(event.id, eventStart, event.userId, event.type);
                               onClose();
                             }
                           }}
@@ -363,7 +363,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                         className="p-3 border border-green-200 bg-green-50 dark:bg-green-950 dark:border-green-800 rounded-lg hover-elevate transition-all cursor-pointer"
                         onClick={() => {
                           if (onEventClick) {
-                            onEventClick(slot.id, slotStart, slot.userId);
+                            onEventClick(slot.id, slotStart, slot.userId, slot.type);
                             onClose();
                           }
                         }}
@@ -460,7 +460,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                           className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer border-orange-200 dark:border-orange-800 bg-orange-50/50 dark:bg-orange-950/20"
                           onClick={() => {
                             if (onEventClick) {
-                              onEventClick(event.id, eventStart, event.userId);
+                              onEventClick(event.id, eventStart, event.userId, event.type);
                               onClose();
                             }
                           }}
@@ -502,7 +502,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                           className="p-3 border rounded-lg hover-elevate transition-all cursor-pointer"
                           onClick={() => {
                             if (onEventClick) {
-                              onEventClick(event.id, eventStart, event.userId);
+                              onEventClick(event.id, eventStart, event.userId, event.type);
                               onClose();
                             }
                           }}

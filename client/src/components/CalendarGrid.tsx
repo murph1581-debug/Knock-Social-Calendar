@@ -540,9 +540,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
   };
 
   const getTypeStyles = (entry: CalendarEntryResponse) => {
-    const { type, openToJoin, isMasked, attendees } = entry;
-    const hasConfirmedAttendees = attendees?.some(a => a.status === 'going') || false;
+    const { type, openToJoin, isMasked, viewerAttendanceStatus } = entry;
     const isPast = isPastEntry(entry);
+    
+    // Check if current viewer is going to this event
+    const isViewerGoing = viewerAttendanceStatus === 'going';
     
     if (isMasked) {
       return "bg-gray-200 dark:bg-gray-700 border-gray-400 dark:border-gray-500 text-gray-600 dark:text-gray-300 opacity-75 cursor-default";
@@ -553,8 +555,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       return "bg-gray-200 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-gray-500 dark:text-gray-400 opacity-60 cursor-pointer";
     }
     
-    // Confirmed hangouts/events with attendees show in blue
-    if (type === 'event' && hasConfirmedAttendees) {
+    // Events where the viewer is going show in blue
+    if (type === 'event' && isViewerGoing) {
       return "bg-blue-100 dark:bg-blue-900 border-blue-300 dark:border-blue-700 text-blue-900 dark:text-blue-100 hover:bg-blue-200 dark:hover:bg-blue-800";
     }
     
@@ -565,9 +567,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         case "unavailable":
           return "bg-rose-100 dark:bg-rose-900 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-100 opacity-80";
         case "event":
-          return openToJoin 
-            ? "bg-purple-100 dark:bg-purple-900 border-purple-300 dark:border-purple-700 text-purple-900 dark:text-purple-100 hover:bg-purple-200 dark:hover:bg-purple-800" 
-            : "bg-purple-50 dark:bg-purple-950 border-purple-200 dark:border-purple-800 text-purple-800 dark:text-purple-200";
+          // Orange for events user is invited to or can see but hasn't accepted
+          return "bg-orange-100 dark:bg-orange-900 border-orange-300 dark:border-orange-700 text-orange-900 dark:text-orange-100 hover:bg-orange-200 dark:hover:bg-orange-800";
         default:
           return "bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100";
       }
