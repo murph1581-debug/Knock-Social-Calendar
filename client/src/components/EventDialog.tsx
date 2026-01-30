@@ -503,8 +503,8 @@ export function EventDialog({
                             disabled={isReadOnly}
                           >
                             <FormControl>
-                              <SelectTrigger data-testid="select-group" className="border-2 border-border bg-muted/50">
-                                <SelectValue placeholder="Select a group" />
+                              <SelectTrigger data-testid="select-group" className="border-2 border-border bg-muted/50 text-foreground font-medium [&>span]:text-foreground">
+                                <SelectValue placeholder="Select a group..." />
                               </SelectTrigger>
                             </FormControl>
                             <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
