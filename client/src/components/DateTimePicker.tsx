@@ -15,26 +15,50 @@ interface DateTimePickerProps {
   minEndDate?: string;
 }
 
-const ITEM_HEIGHT = 36;
+const ITEM_HEIGHT = 34;
+const VISIBLE_ITEMS = 7;
 
 function ScrollWheel({ 
   value, 
   onChange, 
   items,
-  label 
+  label,
+  loop = false,
+  displayMap
 }: { 
   value: number; 
   onChange: (val: number) => void; 
   items: number[];
-  label: string;
+  label?: string;
+  loop?: boolean;
+  displayMap?: Record<number, string>;
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const touchStartY = useRef(0);
   const currentIndex = items.indexOf(value);
 
-  const selectByIndex = (index: number) => {
-    const clampedIndex = Math.max(0, Math.min(index, items.length - 1));
-    onChange(items[clampedIndex]);
+  const getItemAtOffset = (offset: number): number | null => {
+    const targetIndex = currentIndex + offset;
+    if (loop) {
+      const wrappedIndex = ((targetIndex % items.length) + items.length) % items.length;
+      return items[wrappedIndex];
+    } else {
+      if (targetIndex >= 0 && targetIndex < items.length) {
+        return items[targetIndex];
+      }
+      return null;
+    }
+  };
+
+  const selectByOffset = (offset: number) => {
+    const targetIndex = currentIndex + offset;
+    if (loop) {
+      const wrappedIndex = ((targetIndex % items.length) + items.length) % items.length;
+      onChange(items[wrappedIndex]);
+    } else {
+      const clampedIndex = Math.max(0, Math.min(targetIndex, items.length - 1));
+      onChange(items[clampedIndex]);
+    }
   };
 
   const handleTouchStart = (e: React.TouchEvent) => {
@@ -45,9 +69,9 @@ function ScrollWheel({
     e.preventDefault();
     const deltaY = touchStartY.current - e.touches[0].clientY;
     
-    if (Math.abs(deltaY) > 15) {
+    if (Math.abs(deltaY) > 12) {
       const direction = deltaY > 0 ? 1 : -1;
-      selectByIndex(currentIndex + direction);
+      selectByOffset(direction);
       touchStartY.current = e.touches[0].clientY;
     }
   };
@@ -55,52 +79,63 @@ function ScrollWheel({
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
     const direction = e.deltaY > 0 ? 1 : -1;
-    selectByIndex(currentIndex + direction);
+    selectByOffset(direction);
   };
 
   const visibleItems = [];
-  for (let i = -2; i <= 2; i++) {
-    const idx = currentIndex + i;
-    if (idx >= 0 && idx < items.length) {
-      visibleItems.push({ item: items[idx], offset: i });
-    } else {
-      visibleItems.push({ item: null, offset: i });
-    }
+  const halfVisible = Math.floor(VISIBLE_ITEMS / 2);
+  for (let i = -halfVisible; i <= halfVisible; i++) {
+    visibleItems.push({ item: getItemAtOffset(i), offset: i });
   }
 
   return (
     <div className="flex flex-col items-center">
-      <span className="text-xs text-muted-foreground mb-1">{label}</span>
+      {label && <span className="text-xs text-muted-foreground mb-1">{label}</span>}
       <div 
         ref={containerRef}
-        className="relative h-[180px] w-16 select-none overflow-hidden"
+        className="relative select-none overflow-hidden"
+        style={{ height: ITEM_HEIGHT * VISIBLE_ITEMS }}
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onWheel={handleWheel}
-        data-testid={`time-wheel-${label.toLowerCase()}`}
+        data-testid={label ? `time-wheel-${label.toLowerCase()}` : undefined}
       >
-        <div className="absolute inset-x-0 top-0 h-[72px] bg-gradient-to-b from-background via-background/80 to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-x-0 bottom-0 h-[72px] bg-gradient-to-t from-background via-background/80 to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-x-0 top-[72px] h-9 border-y border-primary/30 pointer-events-none z-10 bg-primary/5 rounded" />
+        <div 
+          className="absolute inset-x-0 top-0 bg-gradient-to-b from-background via-background/70 to-transparent z-10 pointer-events-none" 
+          style={{ height: ITEM_HEIGHT * 3 }}
+        />
+        <div 
+          className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background via-background/70 to-transparent z-10 pointer-events-none" 
+          style={{ height: ITEM_HEIGHT * 3 }}
+        />
+        <div 
+          className="absolute inset-x-0 border-y border-muted-foreground/20 pointer-events-none z-10" 
+          style={{ top: ITEM_HEIGHT * 3, height: ITEM_HEIGHT }}
+        />
         
-        <div className="h-full flex flex-col justify-center">
-          {visibleItems.map(({ item, offset }, idx) => (
-            <div
-              key={idx}
-              className={cn(
-                "h-9 flex items-center justify-center font-semibold transition-all duration-150",
-                offset === 0 
-                  ? "text-xl text-foreground" 
-                  : Math.abs(offset) === 1
-                    ? "text-base text-muted-foreground/60"
-                    : "text-sm text-muted-foreground/30",
-                item !== null && "cursor-pointer"
-              )}
-              onClick={() => item !== null && onChange(item)}
-            >
-              {item !== null ? item.toString().padStart(2, '0') : ''}
-            </div>
-          ))}
+        <div className="h-full flex flex-col">
+          {visibleItems.map(({ item, offset }, idx) => {
+            const distance = Math.abs(offset);
+            return (
+              <div
+                key={idx}
+                className={cn(
+                  "flex items-center justify-center font-medium transition-all duration-100 cursor-pointer",
+                  offset === 0 
+                    ? "text-foreground" 
+                    : "text-muted-foreground"
+                )}
+                style={{
+                  height: ITEM_HEIGHT,
+                  fontSize: offset === 0 ? '22px' : distance === 1 ? '18px' : distance === 2 ? '15px' : '13px',
+                  opacity: offset === 0 ? 1 : distance === 1 ? 0.5 : distance === 2 ? 0.3 : 0.15,
+                }}
+                onClick={() => item !== null && selectByOffset(offset)}
+              >
+                {item !== null ? (displayMap && displayMap[item] !== undefined ? displayMap[item] : item.toString().padStart(2, '0')) : ''}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
@@ -163,41 +198,30 @@ function TimePicker({
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-4 bg-background border shadow-lg" align="center">
-        <div className="flex items-center gap-1">
-          <ScrollWheel
-            value={hour}
-            onChange={setHour}
-            items={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
-            label="Hour"
-          />
-          <span className="text-2xl font-semibold mt-6">:</span>
-          <ScrollWheel
-            value={minute}
-            onChange={setMinute}
-            items={Array.from({ length: 60 }, (_, i) => i)}
-            label="Min"
-          />
-          <div className="flex flex-col gap-1 ml-2 mt-6">
-            <Button
-              type="button"
-              variant={!isPM ? "default" : "outline"}
-              size="sm"
-              className="h-8 text-xs px-3"
-              onClick={() => setIsPM(false)}
-              data-testid="time-picker-am"
-            >
-              AM
-            </Button>
-            <Button
-              type="button"
-              variant={isPM ? "default" : "outline"}
-              size="sm"
-              className="h-8 text-xs px-3"
-              onClick={() => setIsPM(true)}
-              data-testid="time-picker-pm"
-            >
-              PM
-            </Button>
+        <div className="flex items-start gap-0">
+          <div className="w-14">
+            <ScrollWheel
+              value={hour}
+              onChange={setHour}
+              items={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]}
+              loop
+            />
+          </div>
+          <div className="w-14">
+            <ScrollWheel
+              value={minute}
+              onChange={setMinute}
+              items={Array.from({ length: 60 }, (_, i) => i)}
+              loop
+            />
+          </div>
+          <div className="w-14">
+            <ScrollWheel
+              value={isPM ? 1 : 0}
+              onChange={(v) => setIsPM(v === 1)}
+              items={[0, 1]}
+              displayMap={{ 0: 'AM', 1: 'PM' }}
+            />
           </div>
         </div>
         <Button 
