@@ -134,7 +134,7 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Calendar className="w-5 h-5 text-green-600" />
@@ -182,26 +182,30 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
                 onValueChange={(v) => handleTimeOptionChange(v as "full" | "custom")}
                 className="space-y-2"
               >
-                <div className="flex items-center space-x-2 p-3 rounded-lg border hover-elevate cursor-pointer"
-                     onClick={() => handleTimeOptionChange("full")}>
+                <label 
+                  htmlFor="full"
+                  className={`flex items-center space-x-2 p-3 rounded-lg border hover-elevate cursor-pointer ${timeOption === "full" ? "border-primary bg-primary/5" : ""}`}
+                >
                   <RadioGroupItem value="full" id="full" data-testid="radio-full-time" />
-                  <Label htmlFor="full" className="flex-1 cursor-pointer">
+                  <div className="flex-1">
                     <div className="font-medium">Full time slot</div>
                     <div className="text-xs text-muted-foreground">
                       {format(slotStart, "h:mm a")} - {format(slotEnd, "h:mm a")}
                     </div>
-                  </Label>
-                </div>
-                <div className="flex items-center space-x-2 p-3 rounded-lg border hover-elevate cursor-pointer"
-                     onClick={() => handleTimeOptionChange("custom")}>
+                  </div>
+                </label>
+                <label 
+                  htmlFor="custom"
+                  className={`flex items-center space-x-2 p-3 rounded-lg border hover-elevate cursor-pointer ${timeOption === "custom" ? "border-primary bg-primary/5" : ""}`}
+                >
                   <RadioGroupItem value="custom" id="custom" data-testid="radio-custom-time" />
-                  <Label htmlFor="custom" className="flex-1 cursor-pointer">
+                  <div className="flex-1">
                     <div className="font-medium">Custom time</div>
                     <div className="text-xs text-muted-foreground">
                       Choose a specific time within this slot
                     </div>
-                  </Label>
-                </div>
+                  </div>
+                </label>
               </RadioGroup>
             </div>
 
