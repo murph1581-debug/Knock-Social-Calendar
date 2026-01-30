@@ -964,20 +964,26 @@ export function EventDialog({
 
               {!isOwner && existingEvent && (
                 <>
-                  {existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe') ? (
-                    <Button type="button" variant="destructive" onClick={onLeave} disabled={isProcessing} data-testid="button-leave-event">
-                      Leave Event
-                    </Button>
-                  ) : existingEvent.openToJoin ? (
-                    <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
-                      Join Event
-                    </Button>
+                  {isPastEvent ? (
+                    <Button type="button" variant="outline" onClick={onClose} data-testid="button-close">Close</Button>
                   ) : (
-                    <div className="text-sm text-muted-foreground italic flex items-center">
-                      This event is private.
-                    </div>
+                    <>
+                      {existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe') ? (
+                        <Button type="button" variant="destructive" onClick={onLeave} disabled={isProcessing} data-testid="button-leave-event">
+                          Leave Event
+                        </Button>
+                      ) : existingEvent.openToJoin ? (
+                        <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
+                          Join Event
+                        </Button>
+                      ) : (
+                        <div className="text-sm text-muted-foreground italic flex items-center">
+                          This event is private.
+                        </div>
+                      )}
+                      <Button type="button" variant="outline" onClick={onClose} className="ml-2" data-testid="button-close">Close</Button>
+                    </>
                   )}
-                  <Button type="button" variant="outline" onClick={onClose} className="ml-2" data-testid="button-close">Close</Button>
                 </>
               )}
             </DialogFooter>
