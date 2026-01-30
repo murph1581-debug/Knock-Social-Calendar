@@ -1,0 +1,324 @@
+import { useState, useRef, useEffect } from "react";
+import { format } from "date-fns";
+import { Calendar as CalendarIcon, ChevronUp, ChevronDown } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+interface DateTimePickerProps {
+  startValue: string;
+  endValue: string;
+  onStartChange: (value: string) => void;
+  onEndChange: (value: string) => void;
+  disabled?: boolean;
+  minEndDate?: string;
+}
+
+function TimeWheel({ 
+  value, 
+  onChange, 
+  max, 
+  label 
+}: { 
+  value: number; 
+  onChange: (val: number) => void; 
+  max: number;
+  label: string;
+}) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  
+  const increment = () => {
+    onChange((value + 1) % (max + 1));
+  };
+  
+  const decrement = () => {
+    onChange(value === 0 ? max : value - 1);
+  };
+
+  return (
+    <div className="flex flex-col items-center">
+      <span className="text-xs text-muted-foreground mb-1">{label}</span>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={increment}
+        data-testid={`time-wheel-${label.toLowerCase()}-up`}
+      >
+        <ChevronUp className="h-4 w-4" />
+      </Button>
+      <div 
+        ref={containerRef}
+        className="h-10 w-12 flex items-center justify-center text-xl font-semibold"
+      >
+        {value.toString().padStart(2, '0')}
+      </div>
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={decrement}
+        data-testid={`time-wheel-${label.toLowerCase()}-down`}
+      >
+        <ChevronDown className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+function TimePicker({ 
+  value, 
+  onChange,
+  open,
+  onOpenChange,
+  disabled 
+}: { 
+  value: Date; 
+  onChange: (date: Date) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  disabled?: boolean;
+}) {
+  const [hour, setHour] = useState(() => {
+    const h = value.getHours();
+    return h === 0 ? 12 : h > 12 ? h - 12 : h;
+  });
+  const [minute, setMinute] = useState(value.getMinutes());
+  const [isPM, setIsPM] = useState(value.getHours() >= 12);
+
+  useEffect(() => {
+    const h = value.getHours();
+    setHour(h === 0 ? 12 : h > 12 ? h - 12 : h);
+    setMinute(value.getMinutes());
+    setIsPM(h >= 12);
+  }, [value]);
+
+  const applyTime = () => {
+    const newDate = new Date(value);
+    let hour24 = hour;
+    if (isPM && hour !== 12) {
+      hour24 = hour + 12;
+    } else if (!isPM && hour === 12) {
+      hour24 = 0;
+    }
+    newDate.setHours(hour24, minute, 0, 0);
+    onChange(newDate);
+    onOpenChange(false);
+  };
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          className={cn(
+            "text-lg font-semibold text-foreground hover:text-primary transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed",
+            "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1"
+          )}
+          data-testid="time-picker-trigger"
+        >
+          {format(value, "h:mm a")}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-4" align="center">
+        <div className="flex items-center gap-2">
+          <TimeWheel
+            value={hour}
+            onChange={setHour}
+            max={12}
+            label="Hour"
+          />
+          <span className="text-2xl font-semibold mt-5">:</span>
+          <TimeWheel
+            value={minute}
+            onChange={setMinute}
+            max={59}
+            label="Min"
+          />
+          <div className="flex flex-col gap-1 ml-2 mt-5">
+            <Button
+              type="button"
+              variant={!isPM ? "default" : "outline"}
+              size="sm"
+              className="h-7 text-xs px-2"
+              onClick={() => setIsPM(false)}
+              data-testid="time-picker-am"
+            >
+              AM
+            </Button>
+            <Button
+              type="button"
+              variant={isPM ? "default" : "outline"}
+              size="sm"
+              className="h-7 text-xs px-2"
+              onClick={() => setIsPM(true)}
+              data-testid="time-picker-pm"
+            >
+              PM
+            </Button>
+          </div>
+        </div>
+        <Button 
+          type="button"
+          className="w-full mt-3" 
+          size="sm"
+          onClick={applyTime}
+          data-testid="time-picker-done"
+        >
+          Done
+        </Button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function DatePicker({
+  value,
+  onChange,
+  open,
+  onOpenChange,
+  disabled,
+  minDate
+}: {
+  value: Date;
+  onChange: (date: Date) => void;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  disabled?: boolean;
+  minDate?: Date;
+}) {
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          disabled={disabled}
+          className={cn(
+            "text-sm font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1",
+            "focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 rounded px-1"
+          )}
+          data-testid="date-picker-trigger"
+        >
+          <CalendarIcon className="h-3.5 w-3.5" />
+          {format(value, "EEE, MMM d")}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-auto p-0" align="start">
+        <Calendar
+          mode="single"
+          selected={value}
+          onSelect={(date) => {
+            if (date) {
+              const newDate = new Date(value);
+              newDate.setFullYear(date.getFullYear(), date.getMonth(), date.getDate());
+              onChange(newDate);
+              onOpenChange(false);
+            }
+          }}
+          disabled={minDate ? (date) => date < minDate : undefined}
+          initialFocus
+        />
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export function DateTimePicker({
+  startValue,
+  endValue,
+  onStartChange,
+  onEndChange,
+  disabled = false,
+  minEndDate
+}: DateTimePickerProps) {
+  const [startDateOpen, setStartDateOpen] = useState(false);
+  const [startTimeOpen, setStartTimeOpen] = useState(false);
+  const [endDateOpen, setEndDateOpen] = useState(false);
+  const [endTimeOpen, setEndTimeOpen] = useState(false);
+
+  // Parse dates with fallback for invalid values
+  const parseDate = (value: string, fallback: Date): Date => {
+    if (!value) return fallback;
+    const parsed = new Date(value);
+    return isNaN(parsed.getTime()) ? fallback : parsed;
+  };
+
+  const now = new Date();
+  const defaultStart = new Date(now);
+  defaultStart.setMinutes(0, 0, 0);
+  const defaultEnd = new Date(defaultStart);
+  defaultEnd.setHours(defaultEnd.getHours() + 1);
+
+  const startDate = parseDate(startValue, defaultStart);
+  const endDate = parseDate(endValue, defaultEnd);
+  const minEnd = minEndDate ? parseDate(minEndDate, defaultStart) : undefined;
+
+  const handleStartDateChange = (newDate: Date) => {
+    const formatted = format(newDate, "yyyy-MM-dd'T'HH:mm");
+    onStartChange(formatted);
+  };
+
+  const handleStartTimeChange = (newDate: Date) => {
+    const formatted = format(newDate, "yyyy-MM-dd'T'HH:mm");
+    onStartChange(formatted);
+  };
+
+  const handleEndDateChange = (newDate: Date) => {
+    const formatted = format(newDate, "yyyy-MM-dd'T'HH:mm");
+    onEndChange(formatted);
+  };
+
+  const handleEndTimeChange = (newDate: Date) => {
+    const formatted = format(newDate, "yyyy-MM-dd'T'HH:mm");
+    onEndChange(formatted);
+  };
+
+  return (
+    <div className="flex items-stretch justify-between gap-4 py-3">
+      <div className="flex-1 text-center">
+        <div className="space-y-1">
+          <DatePicker
+            value={startDate}
+            onChange={handleStartDateChange}
+            open={startDateOpen}
+            onOpenChange={setStartDateOpen}
+            disabled={disabled}
+          />
+          <TimePicker
+            value={startDate}
+            onChange={handleStartTimeChange}
+            open={startTimeOpen}
+            onOpenChange={setStartTimeOpen}
+            disabled={disabled}
+          />
+        </div>
+      </div>
+
+      <div className="flex items-center text-muted-foreground">
+        <span className="text-sm">to</span>
+      </div>
+
+      <div className="flex-1 text-center">
+        <div className="space-y-1">
+          <DatePicker
+            value={endDate}
+            onChange={handleEndDateChange}
+            open={endDateOpen}
+            onOpenChange={setEndDateOpen}
+            disabled={disabled}
+            minDate={minEnd}
+          />
+          <TimePicker
+            value={endDate}
+            onChange={handleEndTimeChange}
+            open={endTimeOpen}
+            onOpenChange={setEndTimeOpen}
+            disabled={disabled}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}

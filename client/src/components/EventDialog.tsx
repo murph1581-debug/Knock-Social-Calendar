@@ -6,6 +6,7 @@ import { format, addHours, addMonths, startOfHour, parseISO } from "date-fns";
 import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin, List } from "lucide-react";
 import { ItineraryDialog } from "./ItineraryDialog";
 import { useItinerary } from "@/hooks/use-itinerary";
+import { DateTimePicker } from "./DateTimePicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
@@ -120,6 +121,7 @@ export function EventDialog({
   const watchedVisibility = currentVisibility;
   const watchedType = currentType;
   const watchedStartTime = form.getValues("startTime") || "";
+  const watchedEndTime = form.getValues("endTime") || "";
   const watchedRecurrenceType = currentRecurrenceType;
 
   useEffect(() => {
@@ -405,57 +407,23 @@ export function EventDialog({
                 )}
               </div>
             ) : (
-              <div className="space-y-3">
-                <FormField
-                  control={form.control}
-                  name="startTime"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Start</FormLabel>
-                      <FormControl>
-                        <Input 
-                          type="datetime-local" 
-                          {...field}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            if (!endTimeManuallySet && e.target.value) {
-                              const newStartTime = new Date(e.target.value);
-                              const newEndTime = addHours(newStartTime, 1);
-                              form.setValue("endTime", format(newEndTime, "yyyy-MM-dd'T'HH:mm"));
-                            }
-                          }}
-                          disabled={isReadOnly} 
-                          data-testid="input-start-time" 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="endTime"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>End</FormLabel>
-                      <FormControl>
-                        <Input 
-                          type="datetime-local" 
-                          {...field}
-                          onChange={(e) => {
-                            field.onChange(e);
-                            setEndTimeManuallySet(true);
-                          }} 
-                          disabled={isReadOnly}
-                          min={watchedStartTime}
-                          data-testid="input-end-time" 
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
+              <DateTimePicker
+                startValue={watchedStartTime}
+                endValue={watchedEndTime}
+                onStartChange={(value) => {
+                  form.setValue("startTime", value);
+                  if (!endTimeManuallySet && value) {
+                    const newStartTime = new Date(value);
+                    const newEndTime = addHours(newStartTime, 1);
+                    form.setValue("endTime", format(newEndTime, "yyyy-MM-dd'T'HH:mm"));
+                  }
+                }}
+                onEndChange={(value) => {
+                  form.setValue("endTime", value);
+                  setEndTimeManuallySet(true);
+                }}
+                disabled={isReadOnly}
+              />
             )}
 
             {isOwner && (
