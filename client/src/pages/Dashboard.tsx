@@ -180,13 +180,14 @@ export default function Dashboard() {
       const foundEvent = entries.find((e: CalendarEntryResponse) => e.id === pendingEventId);
       if (foundEvent) {
         // Check if this is an available slot from a friend's calendar (not past)
-        // Use the stored pendingEventType to determine dialog type reliably
-        const isViewingFriendCalendar = selectedFriend && selectedFriend.id !== user?.id;
+        // Use pendingEventUserId to reliably detect if this is a friend's event
+        // (selectedFriend may not be set yet due to state timing)
+        const isFriendEvent = pendingEventUserId && pendingEventUserId !== user?.id;
         const endTime = parseISO(foundEvent.endTime as unknown as string);
         const isPast = endTime < new Date();
         // Use pendingEventType if set, otherwise fall back to foundEvent.type
         const entryType = pendingEventType || foundEvent.type;
-        const isFriendAvailableSlot = isViewingFriendCalendar && entryType === 'available' && !isPast;
+        const isFriendAvailableSlot = isFriendEvent && entryType === 'available' && !isPast;
         
         if (isFriendAvailableSlot) {
           // Open the HangoutRequestDialog for friend's available slots
@@ -203,7 +204,7 @@ export default function Dashboard() {
         setPendingEventType(null);
       }
     }
-  }, [pendingEventId, entries, user?.id, selectedFriend, pendingEventType]);
+  }, [pendingEventId, pendingEventUserId, entries, user?.id, pendingEventType]);
 
   // Fallback timeout to clear pending event ID if not found after data loads
   useEffect(() => {
