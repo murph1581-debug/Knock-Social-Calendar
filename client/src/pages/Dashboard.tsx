@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff } from "lucide-react";
 import { parseISO } from "date-fns";
-import { addWeeks, subWeeks, format } from "date-fns";
+import { addWeeks, subWeeks, addDays, subDays, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -524,7 +524,12 @@ export default function Dashboard() {
               "flex items-center bg-muted rounded-lg p-1 border-2",
               selectedFriend ? "border-purple-400" : "border-orange-400"
             )}>
-              <Button variant="outline" size="icon" onClick={() => { const d = subWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 border-2" data-testid="button-prev-week">
+              <Button variant="outline" size="icon" onClick={() => { 
+                  const increment = calendarView === 'day' ? 1 : calendarView === '3day' ? 3 : 7;
+                  const d = subDays(currentDate, increment); 
+                  setCurrentDate(d); 
+                  setDisplayDate(d); 
+                }} className="h-8 w-8 border-2" data-testid="button-prev-week">
                 <ChevronLeft className="w-5 h-5" />
               </Button>
               <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
@@ -612,7 +617,12 @@ export default function Dashboard() {
                   </div>
                 </PopoverContent>
               </Popover>
-              <Button variant="outline" size="icon" onClick={() => { const d = addWeeks(currentDate, 1); setCurrentDate(d); setDisplayDate(d); }} className="h-8 w-8 border-2" data-testid="button-next-week">
+              <Button variant="outline" size="icon" onClick={() => { 
+                  const increment = calendarView === 'day' ? 1 : calendarView === '3day' ? 3 : 7;
+                  const d = addDays(currentDate, increment); 
+                  setCurrentDate(d); 
+                  setDisplayDate(d); 
+                }} className="h-8 w-8 border-2" data-testid="button-next-week">
                 <ChevronRight className="w-5 h-5" />
               </Button>
             </div>
