@@ -122,7 +122,7 @@ function TimePicker({
           {format(value, "h:mm a")}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-4 bg-popover border shadow-lg" align="center">
+      <PopoverContent className="w-auto p-4 bg-background border shadow-lg" align="center">
         <div className="flex items-center gap-2">
           <TimeWheel
             value={hour}
@@ -205,7 +205,7 @@ function DatePicker({
           {format(value, "EEE, MMM d")}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0 bg-popover border shadow-lg" align="start">
+      <PopoverContent className="w-auto p-0 bg-background border shadow-lg" align="start">
         <Calendar
           mode="single"
           selected={value}
