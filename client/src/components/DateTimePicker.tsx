@@ -15,7 +15,7 @@ interface DateTimePickerProps {
   minEndDate?: string;
 }
 
-const ITEM_HEIGHT = 44;
+const ITEM_HEIGHT = 36;
 
 function ScrollWheel({ 
   value, 
@@ -45,7 +45,7 @@ function ScrollWheel({
     e.preventDefault();
     const deltaY = touchStartY.current - e.touches[0].clientY;
     
-    if (Math.abs(deltaY) > 20) {
+    if (Math.abs(deltaY) > 15) {
       const direction = deltaY > 0 ? 1 : -1;
       selectByIndex(currentIndex + direction);
       touchStartY.current = e.touches[0].clientY;
@@ -59,7 +59,7 @@ function ScrollWheel({
   };
 
   const visibleItems = [];
-  for (let i = -1; i <= 1; i++) {
+  for (let i = -2; i <= 2; i++) {
     const idx = currentIndex + i;
     if (idx >= 0 && idx < items.length) {
       visibleItems.push({ item: items[idx], offset: i });
@@ -73,25 +73,27 @@ function ScrollWheel({
       <span className="text-xs text-muted-foreground mb-1">{label}</span>
       <div 
         ref={containerRef}
-        className="relative h-[132px] w-16 select-none"
+        className="relative h-[180px] w-16 select-none overflow-hidden"
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onWheel={handleWheel}
         data-testid={`time-wheel-${label.toLowerCase()}`}
       >
-        <div className="absolute inset-x-0 top-0 h-11 bg-gradient-to-b from-background to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-background to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-x-0 top-11 h-11 border-y border-primary/30 pointer-events-none z-10" />
+        <div className="absolute inset-x-0 top-0 h-[72px] bg-gradient-to-b from-background via-background/80 to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-[72px] bg-gradient-to-t from-background via-background/80 to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-x-0 top-[72px] h-9 border-y border-primary/30 pointer-events-none z-10 bg-primary/5 rounded" />
         
-        <div className="h-full flex flex-col">
+        <div className="h-full flex flex-col justify-center">
           {visibleItems.map(({ item, offset }, idx) => (
             <div
               key={idx}
               className={cn(
-                "h-11 flex items-center justify-center text-lg font-semibold transition-all",
+                "h-9 flex items-center justify-center font-semibold transition-all duration-150",
                 offset === 0 
-                  ? "text-foreground scale-110" 
-                  : "text-muted-foreground/40 scale-90",
+                  ? "text-xl text-foreground" 
+                  : Math.abs(offset) === 1
+                    ? "text-base text-muted-foreground/60"
+                    : "text-sm text-muted-foreground/30",
                 item !== null && "cursor-pointer"
               )}
               onClick={() => item !== null && onChange(item)}
