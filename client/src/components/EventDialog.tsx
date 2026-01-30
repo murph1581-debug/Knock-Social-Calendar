@@ -537,7 +537,7 @@ export function EventDialog({
                       <Button
                         type="button"
                         variant="outline"
-                        className="w-full justify-between"
+                        className="w-full justify-between border-muted-foreground/30"
                         onClick={() => setShowFriendPickerDialog(true)}
                         disabled={isReadOnly}
                         data-testid="button-open-friend-picker"
