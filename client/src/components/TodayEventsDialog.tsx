@@ -249,7 +249,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md max-h-[85vh] flex flex-col">
+      <DialogContent className="max-w-md max-h-[85vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Star className="w-5 h-5 text-yellow-500" />
@@ -260,7 +260,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
           </DialogDescription>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 -mx-6 px-6">
+        <ScrollArea className="flex-1 min-h-0 -mx-6 px-6">
           {isLoading ? (
             <div className="p-6 text-center text-muted-foreground">
               <Calendar className="w-8 h-8 mx-auto mb-2 animate-pulse" />
