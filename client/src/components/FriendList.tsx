@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar, Sun } from "lucide-react";
 import { useFriends } from "@/hooks/use-friends";
 import { useGroups } from "@/hooks/use-groups";
@@ -31,6 +31,33 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
   const [addingToGroupId, setAddingToGroupId] = useState<number | null>(null);
   const [removingMember, setRemovingMember] = useState<{ groupId: number; friendId: string; friendName: string } | null>(null);
+  
+  // Track if touch was a scroll to prevent accidental clicks
+  const touchStartY = useRef<number | null>(null);
+  const wasScrolling = useRef(false);
+  
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartY.current = e.touches[0].clientY;
+    wasScrolling.current = false;
+  };
+  
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (touchStartY.current !== null) {
+      const deltaY = Math.abs(e.touches[0].clientY - touchStartY.current);
+      if (deltaY > 10) {
+        wasScrolling.current = true;
+      }
+    }
+  };
+  
+  const handleTouchEnd = (callback: () => void) => (e: React.TouchEvent) => {
+    e.preventDefault(); // Prevent double-tap zoom
+    if (!wasScrolling.current) {
+      callback();
+    }
+    touchStartY.current = null;
+    wasScrolling.current = false;
+  };
   
   const toggleGroupExpanded = (groupId: number) => {
     setExpandedGroups(prev => {
@@ -300,11 +327,9 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                 type="button"
                 key={friendship.id}
                 onClick={() => onSelectFriend(friendship.friend)}
-                onTouchEnd={(e) => {
-                  // Prevent double-tap zoom and ensure immediate response on mobile
-                  e.preventDefault();
-                  onSelectFriend(friendship.friend);
-                }}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+                onTouchEnd={handleTouchEnd(() => onSelectFriend(friendship.friend))}
                 className={`
                   group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all w-full text-left touch-manipulation
                   ${selectedFriendId === friendship.friend.id 
