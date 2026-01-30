@@ -542,7 +542,7 @@ export default function Dashboard() {
                     <ChevronDown className="w-3 h-3 stroke-[2.5]" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 p-3 bg-card border shadow-lg" align="center">
+                <PopoverContent className="w-64 p-3 bg-white dark:bg-gray-900 border shadow-lg" align="center">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <Button 
@@ -658,7 +658,7 @@ export default function Dashboard() {
                     <ChevronDown className="w-3 h-3 stroke-[2.5]" />
                   </button>
                 </PopoverTrigger>
-                <PopoverContent className="w-64 p-3 bg-card border shadow-lg" align="center">
+                <PopoverContent className="w-64 p-3 bg-white dark:bg-gray-900 border shadow-lg" align="center">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between">
                       <Button 
