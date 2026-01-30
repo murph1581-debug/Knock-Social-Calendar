@@ -29,6 +29,8 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   const [newGroupName, setNewGroupName] = useState("");
   const [isGroupsOpen, setIsGroupsOpen] = useState(true);
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
+  const [addingToGroupId, setAddingToGroupId] = useState<number | null>(null);
+  const [removingMember, setRemovingMember] = useState<{ groupId: number; friendId: string; friendName: string } | null>(null);
   
   const toggleGroupExpanded = (groupId: number) => {
     setExpandedGroups(prev => {
@@ -241,43 +243,46 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                   
                   {expandedGroups.has(group.id) && (
                     <div className="px-3 pb-3 space-y-2">
-                      {/* All Friends with Checkboxes */}
-                      <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-48 overflow-y-auto space-y-1">
-                        {friends.length === 0 ? (
-                          <p className="text-xs text-muted-foreground italic">No friends to add</p>
-                        ) : (
-                          friends.map(f => {
-                            const isMember = group.members.some(m => m.id === f.friend.id);
-                            return (
-                              <label 
-                                key={f.friend.id} 
-                                className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50 text-foreground"
+                      {/* Group Members List */}
+                      {group.members.length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic py-2">No members yet. Click + to add friends.</p>
+                      ) : (
+                        <div className="space-y-1">
+                          {group.members.map(member => (
+                            <div 
+                              key={member.id} 
+                              className="flex items-center justify-between text-sm py-1.5 px-2 rounded bg-muted/30 text-foreground"
+                            >
+                              <span>{member.username || member.firstName || member.email}</span>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                                onClick={() => setRemovingMember({ 
+                                  groupId: group.id, 
+                                  friendId: member.id, 
+                                  friendName: member.username || member.firstName || member.email || 'this friend'
+                                })}
+                                data-testid={`button-remove-member-${group.id}-${member.id}`}
                               >
-                                <input
-                                  type="checkbox"
-                                  checked={isMember}
-                                  onChange={() => {
-                                    if (isMember) {
-                                      removeMember({ groupId: group.id, friendId: f.friend.id });
-                                    } else {
-                                      addMember({ groupId: group.id, friendId: f.friend.id });
-                                    }
-                                  }}
-                                  className="w-4 h-4 rounded border-border accent-primary"
-                                  data-testid={`checkbox-member-${group.id}-${f.friend.id}`}
-                                />
-                                <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
-                              </label>
-                            );
-                          })
-                        )}
-                      </div>
-                      
-                      {group.members.length > 0 && (
-                        <p className="text-xs text-muted-foreground">
-                          {group.members.length} member{group.members.length === 1 ? '' : 's'} selected
-                        </p>
+                                <X className="w-4 h-4" />
+                              </Button>
+                            </div>
+                          ))}
+                        </div>
                       )}
+                      
+                      {/* Add Members Button */}
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-full text-xs"
+                        onClick={() => setAddingToGroupId(group.id)}
+                        data-testid={`button-add-to-group-${group.id}`}
+                      >
+                        <Plus className="w-3 h-3 mr-1" />
+                        Add Friends
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -346,6 +351,81 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
           </div>
         </div>
       </ScrollArea>
+
+      {/* Add Friends to Group Dialog */}
+      <Dialog open={addingToGroupId !== null} onOpenChange={(open) => !open && setAddingToGroupId(null)}>
+        <DialogContent className="sm:max-w-[350px]">
+          <DialogHeader>
+            <DialogTitle>Add Friends to Group</DialogTitle>
+            <DialogDescription>
+              Select friends to add to this group
+            </DialogDescription>
+          </DialogHeader>
+          <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-64 overflow-y-auto space-y-1">
+            {(() => {
+              const group = groups.find(g => g.id === addingToGroupId);
+              const availableFriends = friends.filter(f => !group?.members.some(m => m.id === f.friend.id));
+              
+              if (availableFriends.length === 0) {
+                return <p className="text-sm text-muted-foreground italic py-2 text-center">All friends are already in this group</p>;
+              }
+              
+              return availableFriends.map(f => (
+                <label 
+                  key={f.friend.id} 
+                  className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50 text-foreground"
+                >
+                  <input
+                    type="checkbox"
+                    onChange={(e) => {
+                      if (e.target.checked && addingToGroupId) {
+                        addMember({ groupId: addingToGroupId, friendId: f.friend.id });
+                      }
+                    }}
+                    className="w-4 h-4 rounded border-border accent-primary"
+                    data-testid={`checkbox-add-${f.friend.id}`}
+                  />
+                  <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
+                </label>
+              ));
+            })()}
+          </div>
+          <DialogFooter>
+            <Button onClick={() => setAddingToGroupId(null)} data-testid="button-done-adding">
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Remove Member Confirmation Dialog */}
+      <Dialog open={removingMember !== null} onOpenChange={(open) => !open && setRemovingMember(null)}>
+        <DialogContent className="sm:max-w-[350px]">
+          <DialogHeader>
+            <DialogTitle>Remove from Group?</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to remove {removingMember?.friendName} from this group?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setRemovingMember(null)} data-testid="button-cancel-remove">
+              Cancel
+            </Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => {
+                if (removingMember) {
+                  removeMember({ groupId: removingMember.groupId, friendId: removingMember.friendId });
+                  setRemovingMember(null);
+                }
+              }}
+              data-testid="button-confirm-remove"
+            >
+              Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
