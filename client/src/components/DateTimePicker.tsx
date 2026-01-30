@@ -15,7 +15,7 @@ interface DateTimePickerProps {
   minEndDate?: string;
 }
 
-const ITEM_HEIGHT = 40;
+const ITEM_HEIGHT = 44;
 
 function ScrollWheel({ 
   value, 
@@ -28,95 +28,75 @@ function ScrollWheel({
   items: number[];
   label: string;
 }) {
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const [isScrolling, setIsScrolling] = useState(false);
-  const scrollTimeout = useRef<NodeJS.Timeout>();
+  const containerRef = useRef<HTMLDivElement>(null);
+  const touchStartY = useRef(0);
+  const currentIndex = items.indexOf(value);
 
-  const scrollToValue = useCallback((val: number, smooth = true) => {
-    if (scrollRef.current) {
-      const index = items.indexOf(val);
-      if (index !== -1) {
-        scrollRef.current.scrollTo({
-          top: index * ITEM_HEIGHT,
-          behavior: smooth ? 'smooth' : 'auto'
-        });
-      }
-    }
-  }, [items]);
-
-  useEffect(() => {
-    scrollToValue(value, false);
-  }, []);
-
-  useEffect(() => {
-    if (!isScrolling) {
-      scrollToValue(value, false);
-    }
-  }, [value, isScrolling, scrollToValue]);
-
-  const handleScroll = () => {
-    if (!scrollRef.current) return;
-    
-    setIsScrolling(true);
-    
-    if (scrollTimeout.current) {
-      clearTimeout(scrollTimeout.current);
-    }
-    
-    scrollTimeout.current = setTimeout(() => {
-      if (!scrollRef.current) return;
-      
-      const scrollTop = scrollRef.current.scrollTop;
-      const index = Math.round(scrollTop / ITEM_HEIGHT);
-      const clampedIndex = Math.max(0, Math.min(index, items.length - 1));
-      const newValue = items[clampedIndex];
-      
-      scrollRef.current.scrollTo({
-        top: clampedIndex * ITEM_HEIGHT,
-        behavior: 'smooth'
-      });
-      
-      if (newValue !== value) {
-        onChange(newValue);
-      }
-      
-      setIsScrolling(false);
-    }, 100);
+  const selectByIndex = (index: number) => {
+    const clampedIndex = Math.max(0, Math.min(index, items.length - 1));
+    onChange(items[clampedIndex]);
   };
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartY.current = e.touches[0].clientY;
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    e.preventDefault();
+    const deltaY = touchStartY.current - e.touches[0].clientY;
+    
+    if (Math.abs(deltaY) > 20) {
+      const direction = deltaY > 0 ? 1 : -1;
+      selectByIndex(currentIndex + direction);
+      touchStartY.current = e.touches[0].clientY;
+    }
+  };
+
+  const handleWheel = (e: React.WheelEvent) => {
+    e.preventDefault();
+    const direction = e.deltaY > 0 ? 1 : -1;
+    selectByIndex(currentIndex + direction);
+  };
+
+  const visibleItems = [];
+  for (let i = -1; i <= 1; i++) {
+    const idx = currentIndex + i;
+    if (idx >= 0 && idx < items.length) {
+      visibleItems.push({ item: items[idx], offset: i });
+    } else {
+      visibleItems.push({ item: null, offset: i });
+    }
+  }
 
   return (
     <div className="flex flex-col items-center">
       <span className="text-xs text-muted-foreground mb-1">{label}</span>
-      <div className="relative h-[120px] w-14 overflow-hidden">
-        <div className="absolute inset-x-0 top-0 h-10 bg-gradient-to-b from-background to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-background to-transparent z-10 pointer-events-none" />
-        <div className="absolute inset-x-0 top-10 h-10 border-y border-primary/20 pointer-events-none z-10" />
-        <div 
-          ref={scrollRef}
-          className="h-full overflow-y-scroll scrollbar-hide"
-          onScroll={handleScroll}
-          style={{ 
-            paddingTop: ITEM_HEIGHT, 
-            paddingBottom: ITEM_HEIGHT,
-            WebkitOverflowScrolling: 'touch',
-            touchAction: 'pan-y',
-            overscrollBehavior: 'contain'
-          }}
-          data-testid={`time-wheel-${label.toLowerCase()}`}
-        >
-          {items.map((item) => (
+      <div 
+        ref={containerRef}
+        className="relative h-[132px] w-16 select-none"
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onWheel={handleWheel}
+        data-testid={`time-wheel-${label.toLowerCase()}`}
+      >
+        <div className="absolute inset-x-0 top-0 h-11 bg-gradient-to-b from-background to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-x-0 bottom-0 h-11 bg-gradient-to-t from-background to-transparent z-10 pointer-events-none" />
+        <div className="absolute inset-x-0 top-11 h-11 border-y border-primary/30 pointer-events-none z-10" />
+        
+        <div className="h-full flex flex-col">
+          {visibleItems.map(({ item, offset }, idx) => (
             <div
-              key={item}
+              key={idx}
               className={cn(
-                "h-10 flex items-center justify-center text-lg font-semibold cursor-pointer snap-center transition-all",
-                item === value ? "text-foreground scale-110" : "text-muted-foreground/50"
+                "h-11 flex items-center justify-center text-lg font-semibold transition-all",
+                offset === 0 
+                  ? "text-foreground scale-110" 
+                  : "text-muted-foreground/40 scale-90",
+                item !== null && "cursor-pointer"
               )}
-              onClick={() => {
-                onChange(item);
-                scrollToValue(item);
-              }}
+              onClick={() => item !== null && onChange(item)}
             >
-              {item.toString().padStart(2, '0')}
+              {item !== null ? item.toString().padStart(2, '0') : ''}
             </div>
           ))}
         </div>
