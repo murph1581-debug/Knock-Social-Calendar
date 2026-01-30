@@ -36,8 +36,13 @@ function ScrollWheel({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [dragOffset, setDragOffset] = useState(0);
+  const [isAnimating, setIsAnimating] = useState(false);
   const touchStartY = useRef(0);
+  const lastTouchY = useRef(0);
+  const lastTouchTime = useRef(0);
+  const velocity = useRef(0);
   const isDragging = useRef(false);
+  const animationRef = useRef<number | null>(null);
   const baseIndex = items.indexOf(value);
 
   const getWrappedIndex = (index: number): number => {
@@ -47,8 +52,21 @@ function ScrollWheel({
     return Math.max(0, Math.min(index, items.length - 1));
   };
 
+  const stopAnimation = () => {
+    if (animationRef.current) {
+      cancelAnimationFrame(animationRef.current);
+      animationRef.current = null;
+    }
+    setIsAnimating(false);
+  };
+
   const handleTouchStart = (e: React.TouchEvent) => {
-    touchStartY.current = e.touches[0].clientY;
+    stopAnimation();
+    const touchY = e.touches[0].clientY;
+    touchStartY.current = touchY;
+    lastTouchY.current = touchY;
+    lastTouchTime.current = Date.now();
+    velocity.current = 0;
     isDragging.current = true;
     setDragOffset(0);
   };
@@ -56,7 +74,19 @@ function ScrollWheel({
   const handleTouchMove = (e: React.TouchEvent) => {
     if (!isDragging.current) return;
     e.preventDefault();
-    const deltaY = touchStartY.current - e.touches[0].clientY;
+    
+    const touchY = e.touches[0].clientY;
+    const now = Date.now();
+    const dt = now - lastTouchTime.current;
+    
+    if (dt > 0) {
+      velocity.current = (lastTouchY.current - touchY) / dt * 16;
+    }
+    
+    lastTouchY.current = touchY;
+    lastTouchTime.current = now;
+    
+    const deltaY = touchStartY.current - touchY;
     setDragOffset(deltaY);
   };
 
@@ -64,13 +94,45 @@ function ScrollWheel({
     if (!isDragging.current) return;
     isDragging.current = false;
     
-    const indexOffset = Math.round(dragOffset / ITEM_HEIGHT);
-    if (indexOffset !== 0) {
-      const newIndex = getWrappedIndex(baseIndex + indexOffset);
-      onChange(items[newIndex]);
+    const currentVelocity = velocity.current;
+    
+    if (Math.abs(currentVelocity) > 2) {
+      setIsAnimating(true);
+      let currentOffset = dragOffset;
+      let vel = currentVelocity;
+      const friction = 0.92;
+      
+      const animate = () => {
+        vel *= friction;
+        currentOffset += vel;
+        
+        if (Math.abs(vel) < 0.5) {
+          const indexOffset = Math.round(currentOffset / ITEM_HEIGHT);
+          const newIndex = getWrappedIndex(baseIndex + indexOffset);
+          onChange(items[newIndex]);
+          setDragOffset(0);
+          setIsAnimating(false);
+          return;
+        }
+        
+        setDragOffset(currentOffset);
+        animationRef.current = requestAnimationFrame(animate);
+      };
+      
+      animationRef.current = requestAnimationFrame(animate);
+    } else {
+      const indexOffset = Math.round(dragOffset / ITEM_HEIGHT);
+      if (indexOffset !== 0) {
+        const newIndex = getWrappedIndex(baseIndex + indexOffset);
+        onChange(items[newIndex]);
+      }
+      setDragOffset(0);
     }
-    setDragOffset(0);
   };
+  
+  useEffect(() => {
+    return () => stopAnimation();
+  }, []);
 
   const handleWheel = (e: React.WheelEvent) => {
     e.preventDefault();
@@ -90,7 +152,11 @@ function ScrollWheel({
   const renderItems = [];
   const extraItems = 2;
   for (let i = -CENTER_OFFSET - extraItems; i <= CENTER_OFFSET + extraItems; i++) {
-    const itemIndex = getWrappedIndex(baseIndex + i);
+    const rawIndex = baseIndex + i;
+    
+    if (!loop && (rawIndex < 0 || rawIndex >= items.length)) continue;
+    
+    const itemIndex = getWrappedIndex(rawIndex);
     const item = items[itemIndex];
     
     const visualOffset = i - currentIndexOffset;
@@ -133,7 +199,7 @@ function ScrollWheel({
           top: yPosition,
           fontSize: `${fontSize}px`,
           opacity,
-          transition: isDragging.current ? 'none' : 'all 0.15s ease-out',
+          transition: (isDragging.current || isAnimating) ? 'none' : 'all 0.15s ease-out',
         }}
         onClick={() => handleClick(i)}
       >
