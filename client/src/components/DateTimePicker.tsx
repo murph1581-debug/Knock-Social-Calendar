@@ -19,6 +19,66 @@ const ITEM_HEIGHT = 40;
 const VISIBLE_ITEMS = 7;
 const CENTER_OFFSET = Math.floor(VISIBLE_ITEMS / 2);
 
+function AmPmToggle({ 
+  isPM, 
+  onChange 
+}: { 
+  isPM: boolean; 
+  onChange: (isPM: boolean) => void;
+}) {
+  const touchStartY = useRef(0);
+  
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartY.current = e.touches[0].clientY;
+  };
+  
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    const deltaY = touchStartY.current - e.changedTouches[0].clientY;
+    if (Math.abs(deltaY) > 20) {
+      onChange(deltaY > 0);
+    }
+  };
+
+  return (
+    <div 
+      className="relative select-none touch-none flex flex-col items-center justify-center"
+      style={{ height: ITEM_HEIGHT * VISIBLE_ITEMS, width: '100%' }}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
+      <div 
+        className="absolute inset-x-0 top-0 bg-gradient-to-b from-background to-transparent z-10 pointer-events-none" 
+        style={{ height: ITEM_HEIGHT * 2.5 }}
+      />
+      <div 
+        className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background to-transparent z-10 pointer-events-none" 
+        style={{ height: ITEM_HEIGHT * 2.5 }}
+      />
+      
+      <div 
+        className="text-muted-foreground/30 cursor-pointer text-lg"
+        style={{ height: ITEM_HEIGHT }}
+        onClick={() => onChange(false)}
+      >
+        {isPM ? 'AM' : ''}
+      </div>
+      <div 
+        className="text-foreground font-medium text-2xl flex items-center justify-center"
+        style={{ height: ITEM_HEIGHT }}
+      >
+        {isPM ? 'PM' : 'AM'}
+      </div>
+      <div 
+        className="text-muted-foreground/30 cursor-pointer text-lg"
+        style={{ height: ITEM_HEIGHT }}
+        onClick={() => onChange(true)}
+      >
+        {isPM ? '' : 'PM'}
+      </div>
+    </div>
+  );
+}
+
 function ScrollWheel({ 
   value, 
   onChange, 
@@ -98,24 +158,34 @@ function ScrollWheel({
     
     if (Math.abs(currentVelocity) > 2) {
       setIsAnimating(true);
-      let currentOffset = dragOffset;
       let vel = currentVelocity;
-      const friction = 0.92;
+      let accumulatedOffset = dragOffset;
+      let currentBaseIndex = baseIndex;
+      const friction = 0.94;
       
       const animate = () => {
         vel *= friction;
-        currentOffset += vel;
+        accumulatedOffset += vel;
         
-        if (Math.abs(vel) < 0.5) {
-          const indexOffset = Math.round(currentOffset / ITEM_HEIGHT);
-          const newIndex = getWrappedIndex(baseIndex + indexOffset);
-          onChange(items[newIndex]);
+        const indexesMoved = Math.floor(accumulatedOffset / ITEM_HEIGHT);
+        if (indexesMoved !== 0) {
+          currentBaseIndex = getWrappedIndex(currentBaseIndex + indexesMoved);
+          onChange(items[currentBaseIndex]);
+          accumulatedOffset -= indexesMoved * ITEM_HEIGHT;
+        }
+        
+        if (Math.abs(vel) < 0.3) {
+          const finalSnap = Math.round(accumulatedOffset / ITEM_HEIGHT);
+          if (finalSnap !== 0) {
+            const newIndex = getWrappedIndex(currentBaseIndex + finalSnap);
+            onChange(items[newIndex]);
+          }
           setDragOffset(0);
           setIsAnimating(false);
           return;
         }
         
-        setDragOffset(currentOffset);
+        setDragOffset(accumulatedOffset);
         animationRef.current = requestAnimationFrame(animate);
       };
       
@@ -317,11 +387,9 @@ function TimePicker({
               />
             </div>
             <div className="w-14">
-              <ScrollWheel
-                value={isPM ? 1 : 0}
-                onChange={(v) => setIsPM(v === 1)}
-                items={[0, 1]}
-                displayMap={{ 0: 'AM', 1: 'PM' }}
+              <AmPmToggle
+                isPM={isPM}
+                onChange={setIsPM}
               />
             </div>
           </div>
