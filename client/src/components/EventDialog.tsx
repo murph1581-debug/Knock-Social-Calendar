@@ -980,7 +980,10 @@ export function EventDialog({
               Choose which friends can see this event
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="flex-1 max-h-[50vh] pr-4">
+          <div 
+            className="flex-1 max-h-[50vh] overflow-y-auto pr-4" 
+            style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}
+          >
             <div className="space-y-1">
               {friends.length === 0 ? (
                 <p className="text-sm text-muted-foreground italic py-4 text-center">No friends yet</p>
@@ -993,7 +996,7 @@ export function EventDialog({
                   return (
                     <label 
                       key={friendId}
-                      className="flex items-center gap-3 p-3 rounded-lg min-h-[52px] hover-elevate cursor-pointer border"
+                      className="flex items-center gap-3 p-3 rounded-lg min-h-[52px] hover-elevate cursor-pointer border touch-manipulation"
                       data-testid={`friend-picker-${friendId}`}
                     >
                       <input 
@@ -1025,7 +1028,7 @@ export function EventDialog({
                 })
               )}
             </div>
-          </ScrollArea>
+          </div>
           <div className="flex items-center justify-between pt-4 border-t mt-4">
             <p className="text-sm text-muted-foreground">
               {selectedFriendIds.length} selected
