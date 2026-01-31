@@ -170,6 +170,29 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteFriendship(id: number): Promise<void> {
+    // First, get the friendship to find both users
+    const [friendship] = await db.select().from(friendships).where(eq(friendships.id, id));
+    if (friendship) {
+      // Get all groups belonging to both users
+      const requesterGroups = await db.select().from(friendGroups).where(eq(friendGroups.userId, friendship.requesterId));
+      const receiverGroups = await db.select().from(friendGroups).where(eq(friendGroups.userId, friendship.receiverId));
+      
+      // Remove the friend from all groups of the requester
+      for (const group of requesterGroups) {
+        await db.delete(friendGroupMembers).where(
+          and(eq(friendGroupMembers.groupId, group.id), eq(friendGroupMembers.friendId, friendship.receiverId))
+        );
+      }
+      
+      // Remove the friend from all groups of the receiver
+      for (const group of receiverGroups) {
+        await db.delete(friendGroupMembers).where(
+          and(eq(friendGroupMembers.groupId, group.id), eq(friendGroupMembers.friendId, friendship.requesterId))
+        );
+      }
+    }
+    
+    // Delete the friendship
     await db.delete(friendships).where(eq(friendships.id, id));
   }
 
