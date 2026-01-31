@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useCallback } from "react";
 import { format } from "date-fns";
-import { Calendar as CalendarIcon } from "lucide-react";
+import { Calendar as CalendarIcon, ChevronUp, ChevronDown } from "lucide-react";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
@@ -278,10 +278,20 @@ function ScrollWheel({
     );
   }
 
+  const handleIncrement = () => {
+    const newIndex = getWrappedIndex(baseIndex + 1);
+    onChange(items[newIndex]);
+  };
+
+  const handleDecrement = () => {
+    const newIndex = getWrappedIndex(baseIndex - 1);
+    onChange(items[newIndex]);
+  };
+
   return (
     <div 
       ref={containerRef}
-      className="relative select-none overflow-hidden touch-none"
+      className="relative select-none overflow-hidden touch-none group"
       style={{ height: ITEM_HEIGHT * VISIBLE_ITEMS, width: '100%' }}
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
@@ -296,6 +306,26 @@ function ScrollWheel({
         className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-background to-transparent z-10 pointer-events-none" 
         style={{ height: ITEM_HEIGHT * 2.5 }}
       />
+      
+      {/* Up arrow button - visible on hover for desktop */}
+      <button
+        type="button"
+        onClick={handleDecrement}
+        className="absolute top-1 left-1/2 -translate-x-1/2 z-20 p-1 rounded-full bg-muted/80 hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity hidden lg:block"
+        aria-label="Previous value"
+      >
+        <ChevronUp className="w-4 h-4" />
+      </button>
+      
+      {/* Down arrow button - visible on hover for desktop */}
+      <button
+        type="button"
+        onClick={handleIncrement}
+        className="absolute bottom-1 left-1/2 -translate-x-1/2 z-20 p-1 rounded-full bg-muted/80 hover:bg-muted opacity-0 group-hover:opacity-100 transition-opacity hidden lg:block"
+        aria-label="Next value"
+      >
+        <ChevronDown className="w-4 h-4" />
+      </button>
       
       <div className="relative h-full">
         {renderItems}
