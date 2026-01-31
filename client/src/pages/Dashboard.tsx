@@ -521,12 +521,12 @@ export default function Dashboard() {
           {/* Center section - Month picker (desktop only) */}
           <div className="hidden lg:flex flex-1 justify-center">
             <div className="flex items-center bg-muted rounded-lg p-1">
-              <Button variant="outline" size="icon" onClick={() => { 
+              <Button variant="ghost" size="icon" onClick={() => { 
                   const increment = calendarView === 'day' ? 1 : calendarView === '3day' ? 3 : 7;
                   const d = subDays(currentDate, increment); 
                   setCurrentDate(d); 
                   setDisplayDate(d); 
-                }} className="h-8 w-8 border-2" data-testid="button-prev-week">
+                }} className="h-8 w-8" data-testid="button-prev-week">
                 <ChevronLeft className="w-5 h-5" />
               </Button>
               <Popover open={isMonthPickerOpen} onOpenChange={setIsMonthPickerOpen} modal>
@@ -614,12 +614,12 @@ export default function Dashboard() {
                   </div>
                 </PopoverContent>
               </Popover>
-              <Button variant="outline" size="icon" onClick={() => { 
+              <Button variant="ghost" size="icon" onClick={() => { 
                   const increment = calendarView === 'day' ? 1 : calendarView === '3day' ? 3 : 7;
                   const d = addDays(currentDate, increment); 
                   setCurrentDate(d); 
                   setDisplayDate(d); 
-                }} className="h-8 w-8 border-2" data-testid="button-next-week">
+                }} className="h-8 w-8" data-testid="button-next-week">
                 <ChevronRight className="w-5 h-5" />
               </Button>
             </div>
