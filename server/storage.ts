@@ -339,8 +339,9 @@ export class DatabaseStorage implements IStorage {
       const hasAnyAttendees = attendees.length > 0;
       
       // If event has attendees and viewer is not host/attendee, hide it completely
+      // UNLESS the event is open to join - then friends can see it
       // Events are only visible to specific attendees, not shown as "Busy" to non-invitees
-      if (!isHost && !isAttendee && hasAnyAttendees && entry.type === 'event') {
+      if (!isHost && !isAttendee && hasAnyAttendees && entry.type === 'event' && !entry.openToJoin) {
         continue; // Skip this event
       }
       
