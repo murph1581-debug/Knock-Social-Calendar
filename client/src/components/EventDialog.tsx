@@ -453,8 +453,8 @@ export function EventDialog({
                 )}
 
                 {/* Visibility Section */}
-                <div className="space-y-3 p-3 bg-gray-50 rounded-lg border">
-                  <div className="flex items-center gap-2 text-sm font-medium">
+                <div className="space-y-3 p-3 bg-muted/50 rounded-lg border">
+                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                     <Users className="w-4 h-4" />
                     Who can see this?
                   </div>
@@ -477,7 +477,7 @@ export function EventDialog({
                           disabled={isReadOnly}
                         >
                           <FormControl>
-                            <SelectTrigger data-testid="select-visibility">
+                            <SelectTrigger data-testid="select-visibility" className="bg-background text-foreground border-2">
                               <SelectValue placeholder="Select visibility" />
                             </SelectTrigger>
                           </FormControl>
@@ -611,8 +611,8 @@ export function EventDialog({
                 </div>
 
                 {/* Recurrence Section */}
-                <div className="space-y-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                  <div className="flex items-center gap-2 text-sm font-medium">
+                <div className="space-y-3 p-3 bg-muted/50 rounded-lg border">
+                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                     <Repeat className="w-4 h-4" />
                     Repeat
                   </div>
@@ -624,7 +624,7 @@ export function EventDialog({
                       <FormItem>
                         <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
                           <FormControl>
-                            <SelectTrigger data-testid="select-recurrence">
+                            <SelectTrigger data-testid="select-recurrence" className="bg-background text-foreground border-2">
                               <SelectValue placeholder="Does not repeat" />
                             </SelectTrigger>
                           </FormControl>
