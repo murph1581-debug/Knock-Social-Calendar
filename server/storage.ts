@@ -197,6 +197,11 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteGroup(id: number): Promise<void> {
+    // First, update any calendar entries that reference this group
+    await db.update(calendarEntries)
+      .set({ visibleToGroupId: null, visibility: 'all_friends' })
+      .where(eq(calendarEntries.visibleToGroupId, id));
+    // Then delete group members and the group itself
     await db.delete(friendGroupMembers).where(eq(friendGroupMembers.groupId, id));
     await db.delete(friendGroups).where(eq(friendGroups.id, id));
   }
