@@ -256,7 +256,10 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
           </DialogTitle>
         </DialogHeader>
 
-        <ScrollArea className="flex-1 min-h-0 -mx-6 px-6">
+        <div 
+          className="flex-1 min-h-0 -mx-6 px-6 overflow-y-auto" 
+          style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}
+        >
           {isLoading ? (
             <div className="p-6 text-center text-muted-foreground">
               <Calendar className="w-8 h-8 mx-auto mb-2 animate-pulse" />
@@ -730,7 +733,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
               )}
             </div>
           )}
-        </ScrollArea>
+        </div>
       </DialogContent>
     </Dialog>
   );
