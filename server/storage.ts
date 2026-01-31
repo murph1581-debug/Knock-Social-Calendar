@@ -346,6 +346,22 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
+    // Get accepted hangout requests for available slots to subtract taken time
+    const availableSlotIds = entries.filter(e => e.type === 'available').map(e => e.id);
+    let acceptedHangouts: { availableSlotId: number; proposedStartTime: Date; proposedEndTime: Date }[] = [];
+    if (availableSlotIds.length > 0) {
+      acceptedHangouts = await db.select({
+        availableSlotId: hangoutRequests.availableSlotId,
+        proposedStartTime: hangoutRequests.proposedStartTime,
+        proposedEndTime: hangoutRequests.proposedEndTime
+      })
+        .from(hangoutRequests)
+        .where(and(
+          inArray(hangoutRequests.availableSlotId, availableSlotIds),
+          eq(hangoutRequests.status, "accepted")
+        ));
+    }
+
     // Process all entries
     const processedEntries: CalendarEntryResponse[] = [];
     
@@ -371,6 +387,60 @@ export class DatabaseStorage implements IStorage {
       // Events are only visible to specific attendees, not shown as "Busy" to non-invitees
       if (!isHost && !isAttendee && hasAnyAttendees && entry.type === 'event' && !entry.openToJoin) {
         continue; // Skip this event
+      }
+      
+      // For available slots viewed by someone other than the owner, subtract accepted hangout times
+      if (entry.type === 'available' && userId !== viewerId) {
+        const slotHangouts = acceptedHangouts.filter(h => h.availableSlotId === entry.id);
+        if (slotHangouts.length > 0) {
+          // Sort hangouts by start time
+          slotHangouts.sort((a, b) => new Date(a.proposedStartTime).getTime() - new Date(b.proposedStartTime).getTime());
+          
+          // Create remaining time segments
+          const slotStart = new Date(entry.startTime as unknown as string);
+          const slotEnd = new Date(entry.endTime as unknown as string);
+          let currentStart = slotStart;
+          
+          for (const hangout of slotHangouts) {
+            const hangoutStart = new Date(hangout.proposedStartTime);
+            const hangoutEnd = new Date(hangout.proposedEndTime);
+            
+            // If there's a gap before this hangout, add it as an available segment
+            if (currentStart < hangoutStart) {
+              const segmentEntry = {
+                ...entry,
+                id: entry.id * 1000 + processedEntries.length, // Generate unique ID for segment
+                startTime: currentStart,
+                endTime: hangoutStart,
+                host: host!,
+                attendees: attendeesWithUsers,
+                isAttendee,
+                viewerAttendanceStatus,
+                isMasked: false
+              };
+              processedEntries.push(segmentEntry as CalendarEntryResponse);
+            }
+            currentStart = hangoutEnd > currentStart ? hangoutEnd : currentStart;
+          }
+          
+          // Add remaining time after all hangouts
+          if (currentStart < slotEnd) {
+            const segmentEntry = {
+              ...entry,
+              id: entry.id * 1000 + processedEntries.length, // Generate unique ID for segment
+              startTime: currentStart,
+              endTime: slotEnd,
+              host: host!,
+              attendees: attendeesWithUsers,
+              isAttendee,
+              viewerAttendanceStatus,
+              isMasked: false
+            };
+            processedEntries.push(segmentEntry as CalendarEntryResponse);
+          }
+          
+          continue; // Don't add the original slot
+        }
       }
       
       processedEntries.push({ ...entry, host: host!, attendees: attendeesWithUsers, isAttendee, viewerAttendanceStatus, isMasked: false });
