@@ -251,13 +251,9 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-md max-h-[85vh] flex flex-col overflow-hidden">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Star className="w-5 h-5 text-yellow-500" />
-            On the Docket
+          <DialogTitle className="text-lg font-bold">
+            Today
           </DialogTitle>
-          <DialogDescription>
-            Friends' events, local happenings, and what's coming up this week.
-          </DialogDescription>
         </DialogHeader>
 
         <ScrollArea className="flex-1 min-h-0 -mx-6 px-6">
