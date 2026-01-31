@@ -520,10 +520,7 @@ export default function Dashboard() {
 
           {/* Center section - Month picker (desktop only) */}
           <div className="hidden lg:flex flex-1 justify-center">
-            <div className={cn(
-              "flex items-center bg-muted rounded-lg p-1 border-2",
-              selectedFriend ? "border-purple-400" : "border-orange-400"
-            )}>
+            <div className="flex items-center bg-muted rounded-lg p-1">
               <Button variant="outline" size="icon" onClick={() => { 
                   const increment = calendarView === 'day' ? 1 : calendarView === '3day' ? 3 : 7;
                   const d = subDays(currentDate, increment); 
@@ -644,10 +641,7 @@ export default function Dashboard() {
             )}
 
             {/* Mobile month picker */}
-            <div className={cn(
-              "lg:hidden flex items-center bg-muted rounded-lg p-1 border-2",
-              selectedFriend ? "border-purple-400" : "border-orange-400"
-            )}>
+            <div className="lg:hidden flex items-center bg-muted rounded-lg p-1">
               <Popover open={isMobileMonthPickerOpen} onOpenChange={setIsMobileMonthPickerOpen} modal>
                 <PopoverTrigger asChild>
                   <button 
