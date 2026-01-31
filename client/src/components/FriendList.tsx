@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar, Sun } from "lucide-react";
+import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar, Sun, Share2, Copy } from "lucide-react";
 import { useFriends } from "@/hooks/use-friends";
 import { useGroups } from "@/hooks/use-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -9,6 +9,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useToast } from "@/hooks/use-toast";
 import type { User, FriendGroupResponse } from "@shared/schema";
 
 type FriendListProps = {
@@ -22,6 +23,7 @@ type FriendListProps = {
 export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick, isViewingOwnCalendar, onTodayEventsClick }: FriendListProps) {
   const { friends, pendingRequests, searchUsers, sendRequest, respondToRequest, removeFriend } = useFriends();
   const { groups, createGroup, deleteGroup, addMember, removeMember } = useGroups();
+  const { toast } = useToast();
   
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<User[]>([]);
@@ -169,6 +171,39 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                     </Button>
                   </div>
                 ))}
+              </div>
+              
+              {/* Invite Friend Section */}
+              <div className="mt-6 pt-4 border-t">
+                <div className="flex items-center gap-2 mb-2">
+                  <Share2 className="w-4 h-4 text-muted-foreground" />
+                  <span className="text-sm font-medium">Friend not on Knock yet?</span>
+                </div>
+                <p className="text-xs text-muted-foreground mb-3">
+                  Share this link to invite them to join!
+                </p>
+                <div className="flex gap-2">
+                  <Input 
+                    readOnly
+                    value={window.location.origin}
+                    className="text-xs bg-muted"
+                    data-testid="input-invite-link"
+                  />
+                  <Button 
+                    variant="outline" 
+                    size="icon"
+                    onClick={() => {
+                      navigator.clipboard.writeText(window.location.origin);
+                      toast({
+                        title: "Link copied!",
+                        description: "Share it with your friend to invite them to Knock.",
+                      });
+                    }}
+                    data-testid="button-copy-invite-link"
+                  >
+                    <Copy className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
             </DialogContent>
           </Dialog>
