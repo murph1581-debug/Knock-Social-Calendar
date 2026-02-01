@@ -183,9 +183,22 @@ export async function registerRoutes(
         }
       }
       
-      // Invite each friend with 'invited' status
+      // Get host info for notifications
+      const host = await storage.getUser(userId);
+      const hostName = host?.username || host?.firstName || 'Someone';
+      
+      // Invite each friend with 'invited' status and send push notification
       for (const friendId of friendsToInvite) {
         await storage.inviteToEvent(entry.id, friendId);
+        
+        // Send push notification to invited friend
+        sendPushNotification(friendId, {
+          type: 'rsvp_invite',
+          title: 'Event Invitation',
+          body: `${hostName} invited you to: ${body.title}`,
+          tag: `rsvp-${entry.id}-${friendId}`,
+          data: { eventId: entry.id }
+        }).catch(console.error);
       }
     }
     
@@ -236,6 +249,19 @@ export async function registerRoutes(
           newStartTime || oldStartTime,
           newEndTime || oldEndTime
         );
+        
+        // Send push notifications to attendees about time change
+        const host = await storage.getUser(userId);
+        const hostName = host?.username || host?.firstName || 'Someone';
+        for (const attendeeUserId of attendeeUserIds) {
+          sendPushNotification(attendeeUserId, {
+            type: 'event_change',
+            title: 'Event Time Changed',
+            body: `${hostName} updated the time for: ${existing.title}`,
+            tag: `event-change-${id}`,
+            data: { eventId: Number(id) }
+          }).catch(console.error);
+        }
       }
     }
 
