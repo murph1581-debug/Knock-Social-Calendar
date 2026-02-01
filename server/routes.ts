@@ -49,6 +49,24 @@ export async function registerRoutes(
     }
 
     const friendship = await storage.createFriendRequest(userId, receiverId);
+    
+    // Send push notification to the receiver about the friend request
+    const sender = await storage.getUser(userId);
+    if (sender) {
+      const senderName = sender.username || sender.firstName || 'Someone';
+      await sendPushNotification(receiverId, {
+        type: 'friend_request',
+        title: 'New Friend Request',
+        body: `${senderName} wants to be your friend on Knock!`,
+        data: {
+          friendshipId: friendship.id,
+          senderId: userId,
+          senderName,
+        },
+        tag: `friend-request-${friendship.id}`,
+      });
+    }
+    
     res.status(201).json(friendship);
   });
 

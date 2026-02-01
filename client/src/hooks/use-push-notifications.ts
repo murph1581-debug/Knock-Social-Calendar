@@ -32,13 +32,16 @@ export function usePushNotifications() {
     }
   }, []);
 
-  const checkSubscription = async () => {
+  const checkSubscription = async (): Promise<boolean> => {
     try {
       const registration = await navigator.serviceWorker.ready;
       const subscription = await registration.pushManager.getSubscription();
-      setIsSubscribed(!!subscription);
+      const hasSubscription = !!subscription;
+      setIsSubscribed(hasSubscription);
+      return hasSubscription;
     } catch (e) {
       console.error('Error checking subscription:', e);
+      return false;
     }
   };
 

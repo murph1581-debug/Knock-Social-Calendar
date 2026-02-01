@@ -14,6 +14,7 @@ if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
 }
 
 export type PushNotificationType = 
+  | 'friend_request'
   | 'hangout_request'
   | 'hangout_accepted'
   | 'rsvp_invite'

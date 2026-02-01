@@ -26,6 +26,8 @@ export function NotificationPermissionPrompt() {
     }
   }, [isSubscribed]);
 
+  // Don't show if: not logged in, not supported, already subscribed, permission denied, or user dismissed
+  // Note: If permission is 'granted' but not subscribed, we still show the prompt to allow re-subscribing with user gesture
   if (!user || !isSupported || isSubscribed || permission === 'denied' || dismissed) {
     return null;
   }
@@ -79,9 +81,13 @@ export function NotificationPermissionPrompt() {
           <Bell className="h-5 w-5 text-primary" />
         </div>
         <div className="flex-1 min-w-0">
-          <h3 className="font-semibold text-sm">Enable Notifications</h3>
+          <h3 className="font-semibold text-sm">
+            {permission === 'granted' ? 'Reconnect Notifications' : 'Enable Notifications'}
+          </h3>
           <p className="text-sm text-muted-foreground mt-1">
-            Get notified when friends want to hang out, even when you're not using the app.
+            {permission === 'granted' 
+              ? 'Your notifications need to be reconnected. Tap to restore alerts.'
+              : 'Get notified when friends want to hang out, even when you\'re not using the app.'}
           </p>
           <div className="flex gap-2 mt-3">
             <Button
@@ -90,7 +96,7 @@ export function NotificationPermissionPrompt() {
               disabled={isLoading}
               data-testid="button-enable-notifications"
             >
-              {isLoading ? 'Enabling...' : 'Enable'}
+              {isLoading ? 'Enabling...' : permission === 'granted' ? 'Reconnect' : 'Enable'}
             </Button>
             <Button
               size="sm"
