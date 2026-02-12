@@ -21,8 +21,14 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
   const { todayEvents, isLoading } = useTodayEvents();
   const { user } = useAuth();
   
-  const [location, setLocation] = useState<{ lat: number; lng: number; city?: string } | null>(null);
-  const [locationError, setLocationError] = useState<string | null>(null);
+  const [location, setLocation] = useState<{ lat: number; lng: number; city?: string } | null>(() => {
+    try {
+      const saved = localStorage.getItem('knock_location');
+      if (saved) return JSON.parse(saved);
+    } catch {}
+    return null;
+  });
+  const [locationDenied, setLocationDenied] = useState(false);
   const [isLoadingLocation, setIsLoadingLocation] = useState(false);
 
   const today = new Date();
@@ -60,29 +66,47 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     enabled: !!location,
   });
 
-  useEffect(() => {
-    if (isOpen && !location && !locationError) {
-      setIsLoadingLocation(true);
-      if ("geolocation" in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          async (position) => {
-            const { latitude, longitude } = position.coords;
-            setLocation({ lat: latitude, lng: longitude });
-            setIsLoadingLocation(false);
-          },
-          (error) => {
-            console.error("Geolocation error:", error);
-            setLocationError("Location access denied. Enable location to see local events.");
-            setIsLoadingLocation(false);
-          },
-          { enableHighAccuracy: false, timeout: 10000 }
-        );
-      } else {
-        setLocationError("Geolocation not supported");
+  const requestLocation = () => {
+    if (!("geolocation" in navigator)) {
+      setLocationDenied(true);
+      setIsLoadingLocation(false);
+      return;
+    }
+    setIsLoadingLocation(true);
+    setLocationDenied(false);
+    navigator.geolocation.getCurrentPosition(
+      (position) => {
+        const { latitude, longitude } = position.coords;
+        const loc = { lat: latitude, lng: longitude };
+        setLocation(loc);
+        try { localStorage.setItem('knock_location', JSON.stringify(loc)); } catch {}
         setIsLoadingLocation(false);
+      },
+      () => {
+        setLocationDenied(true);
+        setIsLoadingLocation(false);
+      },
+      { enableHighAccuracy: false, timeout: 10000 }
+    );
+  };
+
+  useEffect(() => {
+    if (isOpen && !location && !locationDenied) {
+      if ("permissions" in navigator) {
+        navigator.permissions.query({ name: "geolocation" }).then((result) => {
+          if (result.state === "granted") {
+            requestLocation();
+          } else if (result.state === "denied") {
+            setLocationDenied(true);
+          } else {
+            requestLocation();
+          }
+        }).catch(() => requestLocation());
+      } else {
+        requestLocation();
       }
     }
-  }, [isOpen, location, locationError]);
+  }, [isOpen, location, locationDenied]);
 
   // Helper: check if date is today
   const isToday = (date: Date) => {
@@ -425,20 +449,20 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                     <Loader2 className="w-5 h-5 mx-auto mb-2 animate-spin" />
                     <p className="text-xs">Finding local events...</p>
                   </div>
-                ) : locationError ? (
-                  <div className="p-3 text-center text-muted-foreground bg-gray-50 dark:bg-gray-900 rounded-lg">
-                    <MapPinned className="w-5 h-5 mx-auto mb-1 opacity-50" />
-                    <p className="text-xs">{locationError}</p>
+                ) : locationDenied || (!location && !isLoadingLocation) ? (
+                  <div className="p-4 text-center rounded-lg border border-dashed border-pink-300 dark:border-pink-700 bg-pink-50/50 dark:bg-pink-950/20">
+                    <MapPinned className="w-6 h-6 mx-auto mb-2 text-pink-400" />
+                    <p className="text-sm font-medium text-foreground mb-1">Discover events near you</p>
+                    <p className="text-xs text-muted-foreground mb-3">Share your location to see what's happening in your area</p>
                     <Button 
-                      variant="ghost" 
-                      size="sm" 
-                      className="text-xs h-auto mt-1"
-                      onClick={() => {
-                        setLocationError(null);
-                        setIsLoadingLocation(true);
-                      }}
+                      variant="outline"
+                      size="sm"
+                      className="gap-2"
+                      onClick={requestLocation}
+                      data-testid="button-share-location"
                     >
-                      Try again
+                      <MapPin className="w-4 h-4" />
+                      Share Location
                     </Button>
                   </div>
                 ) : todayLocalEvents.length === 0 ? (
@@ -689,9 +713,21 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                       <Loader2 className="w-5 h-5 mx-auto animate-spin" />
                     </div>
                   ) : !location ? (
-                    <p className="text-xs text-muted-foreground text-center py-2">
-                      Enable location to see nearby events
-                    </p>
+                    <div className="p-4 text-center rounded-lg border border-dashed border-pink-300 dark:border-pink-700 bg-pink-50/50 dark:bg-pink-950/20">
+                      <MapPinned className="w-6 h-6 mx-auto mb-2 text-pink-400" />
+                      <p className="text-sm font-medium text-foreground mb-1">Discover events near you</p>
+                      <p className="text-xs text-muted-foreground mb-3">Share your location to see what's happening nearby</p>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="gap-2"
+                        onClick={requestLocation}
+                        data-testid="button-share-location-upcoming"
+                      >
+                        <MapPin className="w-4 h-4" />
+                        Share Location
+                      </Button>
+                    </div>
                   ) : upcomingLocalEvents.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-2">
                       No upcoming events found nearby
@@ -724,7 +760,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
               </div>
 
               {/* Empty state */}
-              {yourTodayEvents.length === 0 && friendsTodayEvents.length === 0 && sortedFriendAvailability.length === 0 && todayLocalEvents.length === 0 && yourUpcomingEvents.length === 0 && upcomingFriendEvents.length === 0 && !isLoadingLocation && !locationError && (
+              {yourTodayEvents.length === 0 && friendsTodayEvents.length === 0 && sortedFriendAvailability.length === 0 && todayLocalEvents.length === 0 && yourUpcomingEvents.length === 0 && upcomingFriendEvents.length === 0 && !isLoadingLocation && !locationDenied && (
                 <div className="p-6 text-center text-muted-foreground">
                   <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
                   <p className="text-sm">Nothing on the docket yet</p>
