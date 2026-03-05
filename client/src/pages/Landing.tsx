@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { Calendar, Users, Bell, Eye, Clock, Lock, ArrowRight, Smartphone } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import knockIcon from "@assets/generated_images/orange_door_opening_icon.png";
 
@@ -18,7 +18,7 @@ export default function Landing() {
           className="w-full max-w-md text-center"
         >
           {/* Logo & Branding */}
-          <div className="flex flex-col items-center mb-8">
+          <div className="flex flex-col items-center mb-6">
             <motion.img 
               src={knockIcon} 
               alt="Knock" 
@@ -34,24 +34,13 @@ export default function Landing() {
             </h1>
           </div>
 
-          {/* Tagline */}
-          <div className="mb-8 space-y-4">
-            <p className="text-lg text-muted-foreground leading-relaxed">
-              Share your availability with the friends or groups you choose, see what people are doing today, browse social calendars, host private events with RSVPs, and knock on someone's door when they're free.
-            </p>
-            <p className="text-sm font-medium text-foreground/80 bg-gradient-to-r from-orange-100 to-purple-100 rounded-full py-2 px-4 inline-block">
-              <span className="text-primary">Your calendar glows orange.</span>
-              {" "}
-              <span className="text-purple-600">Friends' calendars glow purple.</span>
-            </p>
-          </div>
-
           {/* Login/Signup Buttons */}
-          <div className="space-y-4 mb-10">
+          <div className="space-y-4 mb-8" data-testid="auth-buttons">
             <Button 
               size="lg" 
               className="w-full h-14 text-lg rounded-full shadow-xl shadow-primary/20 hover:scale-[1.02] transition-transform font-semibold"
               asChild
+              data-testid="button-get-started"
             >
               <a href="/api/login">
                 Get Started <ArrowRight className="ml-2 w-5 h-5" />
@@ -62,6 +51,7 @@ export default function Landing() {
               variant="outline" 
               className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-primary/50 text-primary bg-white/80"
               asChild
+              data-testid="button-login"
             >
               <a href="/api/login">
                 Log In
@@ -69,45 +59,17 @@ export default function Landing() {
             </Button>
           </div>
 
-          {/* Feature List */}
-          <div className="grid grid-cols-2 gap-3 mb-10">
-            {[
-              { icon: <Calendar className="w-5 h-5" />, text: "Social calendars" },
-              { icon: <Clock className="w-5 h-5" />, text: "Share availability" },
-              { icon: <Bell className="w-5 h-5" />, text: "Knock requests" },
-              { icon: <Eye className="w-5 h-5" />, text: "Happening today" },
-              { icon: <Lock className="w-5 h-5" />, text: "Private events" },
-              { icon: <Users className="w-5 h-5" />, text: "RSVPs & groups" },
-            ].map((feature, i) => (
-              <motion.div
-                key={i}
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 + i * 0.05 }}
-                className="flex items-center gap-2 text-sm text-muted-foreground bg-white/60 rounded-xl py-2.5 px-3 border border-border/50"
-              >
-                <span className="text-primary">{feature.icon}</span>
-                <span>{feature.text}</span>
-              </motion.div>
-            ))}
+          {/* Description */}
+          <div className="space-y-4">
+            <p className="text-lg text-muted-foreground leading-relaxed" data-testid="text-description">
+              Share your availability with the friends or groups you choose, see what people are doing today, browse social calendars, host private events with RSVPs, and knock on someone's door when they're free.
+            </p>
+            <p className="text-sm font-medium text-foreground/80 bg-gradient-to-r from-orange-100 to-purple-100 rounded-full py-2 px-4 inline-block" data-testid="text-color-info">
+              <span className="text-primary">Your calendar glows orange.</span>
+              {" "}
+              <span className="text-purple-600">Friends' calendars glow purple.</span>
+            </p>
           </div>
-
-          {/* Add to Home Screen Prompt */}
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.6 }}
-            className="bg-white/80 backdrop-blur-sm rounded-2xl p-4 border border-border/50 shadow-sm"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-primary/10 rounded-xl flex items-center justify-center shrink-0">
-                <Smartphone className="w-5 h-5 text-primary" />
-              </div>
-              <div className="text-left">
-                <p className="text-sm font-semibold text-gray-800">Share Knock to Home Screen for best experience</p>
-              </div>
-            </div>
-          </motion.div>
         </motion.div>
       </main>
 
