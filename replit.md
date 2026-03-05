@@ -129,12 +129,24 @@ The `shared/` directory contains code used by both frontend and backend:
 - **drizzle-kit** - Database migrations via `npm run db:push`
 
 ### Authentication
-- **Replit Auth** - OpenID Connect authentication
+- **Replit Auth** - OpenID Connect authentication (primary web login)
+- **OTP Email Auth** - Email-based one-time password login (for mobile/Expo WebView)
+  - `POST /auth/send-otp` - Sends 6-digit code via Resend email (5-min expiry)
+  - `POST /auth/verify-otp` - Verifies code, returns JWT token (7-day expiry)
+  - `GET /mobile?token=XYZ` - Verifies JWT and redirects to app (for WebView entry)
+  - OTP codes stored in-memory (Map), not persisted to database
+  - Uses Resend integration for email delivery
 - **Required Environment Variables**:
   - `DATABASE_URL` - PostgreSQL connection string
   - `SESSION_SECRET` - Secret for session signing
+  - `JWT_SECRET` - Secret for signing OTP JWT tokens
   - `ISSUER_URL` - Replit OIDC issuer (defaults to https://replit.com/oidc)
   - `REPL_ID` - Automatically set by Replit
+
+### Email
+- **Resend** - Transactional email service (via Replit integration)
+- Used for sending OTP login codes
+- Client module: `server/resendClient.ts` (uses Replit connector for API key)
 
 ### UI Component Library
 - **shadcn/ui** - Pre-built accessible components using Radix UI primitives
