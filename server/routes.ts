@@ -6,6 +6,7 @@ import { z } from "zod";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
+import { registerOtpRoutes } from "./otpAuth";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -15,6 +16,9 @@ export async function registerRoutes(
   // Setup Auth FIRST
   await setupAuth(app);
   registerAuthRoutes(app);
+  
+  // Register OTP authentication routes
+  registerOtpRoutes(app);
   
   // Register Object Storage routes for file uploads
   registerObjectStorageRoutes(app);
