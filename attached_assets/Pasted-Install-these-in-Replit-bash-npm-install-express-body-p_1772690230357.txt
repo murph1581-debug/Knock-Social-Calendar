@@ -1,0 +1,117 @@
+Install these in Replit:
+
+bash
+npm install express body-parser jsonwebtoken resend
+1. Send OTP endpoint
+This generates a 6‑digit code, stores it temporarily, and emails it using Resend.
+
+js
+// server.js
+import express from "express";
+import bodyParser from "body-parser";
+import { Resend } from "resend";
+
+const app = express();
+app.use(bodyParser.json());
+
+const resend = new Resend(process.env.RESEND_API_KEY);
+
+// Temporary in-memory store (fine for early stage)
+const otpStore = new Map();
+
+function generateCode() {
+  return String(Math.floor(100000 + Math.random() * 900000));
+}
+
+app.post("/auth/send-otp", async (req, res) => {
+  const { email } = req.body;
+  if (!email) return res.status(400).json({ error: "Email required" });
+
+  const code = generateCode();
+  const expiresAt = Date.now() + 5 * 60 * 1000; // 5 minutes
+
+  otpStore.set(email.toLowerCase(), { code, expiresAt });
+
+  try {
+    await resend.emails.send({
+      from: "support@knockcalendar.com",
+      to: email,
+      subject: "Your Knock login code",
+      text: `Your Knock login code is: ${code}\n\nIt expires in 5 minutes.`,
+    });
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error("Resend error:", err);
+    res.status(500).json({ error: "Failed to send code" });
+  }
+});
+2. Verify OTP endpoint
+This checks the code, deletes it, and returns a JWT token for the app.
+
+js
+import jwt from "jsonwebtoken";
+
+const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
+
+app.post("/auth/verify-otp", (req, res) => {
+  const { email, code } = req.body;
+  if (!email || !code) {
+    return res.status(400).json({ error: "Email and code required" });
+  }
+
+  const record = otpStore.get(email.toLowerCase());
+  if (!record) return res.status(400).json({ error: "Code not found" });
+
+  const { code: storedCode, expiresAt } = record;
+
+  if (Date.now() > expiresAt) {
+    otpStore.delete(email.toLowerCase());
+    return res.status(400).json({ error: "Code expired" });
+  }
+
+  if (code !== storedCode) {
+    return res.status(400).json({ error: "Invalid code" });
+  }
+
+  otpStore.delete(email.toLowerCase());
+
+  const token = jwt.sign(
+    { email: email.toLowerCase(), type: "otp" },
+    JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+
+  res.json({ token });
+});
+3. WebView entry route
+Your Expo app will load this URL with the token:
+
+Code
+https://your-replit-url/mobile?token=XYZ
+This route verifies the token and then redirects into your authenticated app.
+
+js
+app.get("/mobile", (req, res) => {
+  const { token } = req.query;
+  if (!token) return res.status(400).send("Missing token");
+
+  try {
+    const payload = jwt.verify(token, JWT_SECRET);
+
+    // TODO: create a session cookie here if you want persistent web sessions
+    // Example:
+    // res.cookie("session", token, { httpOnly: true, secure: true });
+
+    res.redirect("/app"); // or whatever your main route is
+  } catch (err) {
+    console.error("Invalid mobile token:", err);
+    res.status(400).send("Invalid or expired token");
+  }
+});
+4. Start the server
+js
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log("Server running on port", PORT);
+});
