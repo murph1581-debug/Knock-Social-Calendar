@@ -195,9 +195,9 @@ export default function Landing() {
                 size="lg" 
                 className="w-full h-14 text-lg rounded-full shadow-xl shadow-primary/20 hover:scale-[1.02] transition-transform font-semibold"
                 onClick={() => setStep("email")}
-                data-testid="button-get-started"
+                data-testid="button-login"
               >
-                Get Started <ArrowRight className="ml-2 w-5 h-5" />
+                Log In
               </Button>
               <GoogleSignInButton onCredential={handleGoogleCredential} />
               <Button 
@@ -205,9 +205,9 @@ export default function Landing() {
                 variant="outline" 
                 className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-primary/50 text-primary bg-white/80"
                 onClick={() => setStep("email")}
-                data-testid="button-login"
+                data-testid="button-get-started"
               >
-                Log In
+                Get Started <ArrowRight className="ml-2 w-5 h-5" />
               </Button>
             </div>
           )}
