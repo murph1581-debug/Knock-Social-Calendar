@@ -467,7 +467,7 @@ export default function Dashboard() {
     : undefined;
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden">
+    <div className="flex h-screen bg-background overflow-hidden" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       {/* Sidebar: Friends List - Desktop */}
       <div className="w-80 border-r bg-background hidden lg:block shadow-xl z-20">
         <FriendList 
@@ -844,9 +844,10 @@ export default function Dashboard() {
           <button 
             onClick={() => setIsFriendProfileOpen(true)}
             className={cn(
-              "fixed bottom-0 left-0 right-0 lg:left-80 h-10 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-purple-200 transition-colors",
+              "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-purple-200 transition-colors",
               "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
             )}
+            style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', minHeight: '2.5rem' }}
             data-testid="bar-calendar-owner"
           >
             <div className="flex items-center gap-2">
@@ -860,9 +861,10 @@ export default function Dashboard() {
         ) : (
           <div 
             className={cn(
-              "fixed bottom-0 left-0 right-0 lg:left-80 h-10 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20",
+              "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20",
               "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
             )}
+            style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', minHeight: '2.5rem' }}
             data-testid="bar-calendar-owner"
           >
             <span>{displayName}'s Knockboard</span>
