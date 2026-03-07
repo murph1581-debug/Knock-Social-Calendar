@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import jwt from "jsonwebtoken";
 import { OAuth2Client } from "google-auth-library";
+import appleSignin from "apple-signin-auth";
 import { getUncachableResendClient } from "./resendClient";
 import { db } from "./db";
 import { users } from "@shared/models/auth";
@@ -122,6 +123,50 @@ export function registerOtpRoutes(app: Express) {
     } catch (err) {
       console.error("Google auth error:", err);
       return res.status(401).json({ error: "Invalid or expired Google token" });
+    }
+  });
+
+  app.post("/auth/apple-mobile", async (req, res) => {
+    const { identityToken, fullName } = req.body;
+    if (!identityToken) {
+      return res.status(400).json({ error: "identityToken required" });
+    }
+
+    try {
+      const payload = await appleSignin.verifyIdToken(identityToken, {
+        audience: "com.knock.app2026",
+        ignoreExpiration: false,
+      });
+
+      const appleId = payload.sub;
+      const email = (payload.email || `${appleId}@privaterelay.appleid.com`).toLowerCase();
+      const firstName = fullName?.givenName || "";
+      const lastName = fullName?.familyName || "";
+
+      let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+      if (!user) {
+        [user] = await db
+          .insert(users)
+          .values({
+            id: `apple-${appleId}`,
+            email,
+            firstName,
+            lastName,
+          })
+          .returning();
+      }
+
+      const token = jwt.sign(
+        { email, type: "apple" },
+        JWT_SECRET,
+        { expiresIn: "7d" }
+      );
+
+      res.json({ token, user });
+    } catch (err) {
+      console.error("Apple auth error:", err);
+      return res.status(401).json({ error: "Invalid or expired Apple token" });
     }
   });
 
