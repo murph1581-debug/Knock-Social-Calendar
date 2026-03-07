@@ -1,6 +1,9 @@
 import type { Express } from "express";
 import jwt from "jsonwebtoken";
 import { getUncachableResendClient } from "./resendClient";
+import { db } from "./db";
+import { users } from "@shared/models/auth";
+import { eq } from "drizzle-orm";
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
 
@@ -65,6 +68,28 @@ export function registerOtpRoutes(app: Express) {
     );
 
     res.json({ token });
+  });
+
+  app.get("/api/auth/mobile-user", async (req, res) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ error: "Missing or invalid Authorization header" });
+    }
+
+    const token = authHeader.slice(7);
+
+    try {
+      const payload = jwt.verify(token, JWT_SECRET) as { email: string; type: string };
+
+      const [user] = await db.select().from(users).where(eq(users.email, payload.email)).limit(1);
+      if (!user) {
+        return res.status(401).json({ error: "User not found" });
+      }
+
+      res.json(user);
+    } catch (err) {
+      return res.status(401).json({ error: "Invalid or expired token" });
+    }
   });
 
   app.get("/mobile", (req, res) => {
