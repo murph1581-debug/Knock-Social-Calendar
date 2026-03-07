@@ -21,12 +21,15 @@ type CalendarGridProps = {
   isOwner: boolean;
   isFriendCalendar?: boolean;
   viewMode?: 'day' | '3day' | 'month';
+  condensed?: boolean;
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day' }: CalendarGridProps) {
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day', condensed = false }: CalendarGridProps) {
   const START_HOUR = 0;
   const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
+  const HOUR_HEIGHT = condensed ? 25 : 50;
+  const GRID_HEIGHT = HOURS_COUNT * HOUR_HEIGHT;
 
   const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 });
   const weekEnd = endOfWeek(currentDate, { weekStartsOn: 1 });
@@ -1071,11 +1074,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
         style={{ scrollbarGutter: 'stable' }} 
         ref={scrollContainerRef}
       >
-        <div className={cn("flex relative min-h-[1200px]")}>
+        <div className={cn("flex relative")} style={{ minHeight: `${GRID_HEIGHT}px` }}>
           {/* Time Labels Column */}
           <div className={cn("border-r sticky left-0 z-50 shrink-0", getTimeColumnBgColor(), isMobile ? "w-10" : "w-12")}>
             {hours.map((hour) => (
-              <div key={hour} className={cn("h-[50px] border-b border-gray-200 dark:border-gray-700 text-xs md:text-sm font-semibold pl-1 pr-1 md:pl-1 md:pr-2 text-right relative", isFriendCalendar ? "text-gray-500 dark:text-purple-400" : "text-gray-500 dark:text-orange-400")}>
+              <div key={hour} className={cn("border-b border-gray-200 dark:border-gray-700 text-xs font-semibold pl-1 pr-1 md:pl-1 md:pr-2 text-right relative", condensed ? "" : "md:text-sm", isFriendCalendar ? "text-gray-500 dark:text-purple-400" : "text-gray-500 dark:text-orange-400")} style={{ height: `${HOUR_HEIGHT}px` }}>
                 <span className={cn("-top-2 relative px-0.5 dark:bg-gray-900", isFriendCalendar ? "bg-purple-50" : "bg-orange-50")}>{format(setHours(new Date(), hour), "ha")}</span>
               </div>
             ))}
@@ -1110,7 +1113,8 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 {hours.map((hour) => (
                   <div 
                     key={`${day}-${hour}`}
-                    className="h-[50px] border-b cursor-pointer hover-elevate"
+                    className="border-b cursor-pointer hover-elevate"
+                    style={{ height: `${HOUR_HEIGHT}px` }}
                     data-testid={`slot-${format(day, 'yyyy-MM-dd')}-${hour}`}
                     onClick={() => {
                       if (isOwner) {

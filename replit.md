@@ -25,6 +25,7 @@ Knock is a social calendar application that enables users to coordinate schedule
 - **Backend Route**: `/api/calendar/:id/rsvp` handles RSVP responses with authorization checks
 
 ### Calendar Display
+- **Compact Hours Mode**: Toggle in settings to halve hour row heights (25px vs 50px), showing double the hours in the same viewport. Persisted in localStorage (`knockCondensedView`)
 - Weekly grid view showing all 24 hours
 - Mobile shows 3 days with smooth drag navigation (slow drag = 1 day, quick swipe = 3 days)
 - Axis locking: detects horizontal vs vertical touch intent and locks to one axis

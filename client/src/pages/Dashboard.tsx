@@ -17,7 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw, Rows3 } from "lucide-react";
 import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, addDays, subDays, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
@@ -70,6 +70,17 @@ export default function Dashboard() {
   const [pendingEventUserId, setPendingEventUserId] = useState<string | null>(null);
   const [pendingEventType, setPendingEventType] = useState<string | null>(null);
   const [isFriendProfileOpen, setIsFriendProfileOpen] = useState(false);
+  
+  const [condensedView, setCondensedView] = useState(() => {
+    return localStorage.getItem("knockCondensedView") === "true";
+  });
+  const toggleCondensedView = () => {
+    setCondensedView(prev => {
+      const next = !prev;
+      localStorage.setItem("knockCondensedView", next.toString());
+      return next;
+    });
+  };
   
   // Notification preferences (stored in localStorage)
   const [soundEnabled, setSoundEnabled] = useState(() => {
@@ -784,6 +795,17 @@ export default function Dashboard() {
                       data-testid="switch-badge"
                     />
                   </div>
+                  <div className="px-3 py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Rows3 className="w-4 h-4" />
+                      <span className="text-sm">Compact Hours</span>
+                    </div>
+                    <Switch 
+                      checked={condensedView} 
+                      onCheckedChange={toggleCondensedView}
+                      data-testid="switch-compact-view"
+                    />
+                  </div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem 
                     onClick={() => window.location.reload()} 
@@ -831,11 +853,12 @@ export default function Dashboard() {
               isOwner={isOwner}
               isFriendCalendar={!!selectedFriend}
               viewMode={calendarView}
+              condensed={condensedView}
             />
           </div>
 
           {/* Spacer for fixed bottom bar */}
-          <div className="h-10 flex-shrink-0" />
+          <div className="h-14 flex-shrink-0" />
         </div>
 
         {/* Fixed Bottom Bar - Calendar Owner Name */}
@@ -846,7 +869,7 @@ export default function Dashboard() {
               "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-purple-200 transition-colors",
               "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
             )}
-            style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', minHeight: '2.5rem' }}
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', minHeight: '2.5rem', paddingTop: '8px' }}
             data-testid="bar-calendar-owner"
           >
             <div className="flex items-center gap-2">
@@ -858,22 +881,23 @@ export default function Dashboard() {
             </div>
           </button>
         ) : (
-          <div 
+          <button 
+            onClick={() => setIsProfileDialogOpen(true)}
             className={cn(
-              "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20",
+              "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-orange-300 dark:hover:bg-orange-900/50 transition-colors",
               "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
             )}
-            style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)', minHeight: '2.5rem' }}
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', minHeight: '2.5rem', paddingTop: '8px' }}
             data-testid="bar-calendar-owner"
           >
-            <span>{displayName}'s Knockboard</span>
-          </div>
+            <span>My Knockboard</span>
+          </button>
         )}
 
         {/* Floating Add Button */}
         {isOwner && (
           <Button
-            className="fixed bottom-14 right-6 h-14 w-14 rounded-full shadow-lg z-30"
+            className="fixed bottom-16 right-6 h-14 w-14 rounded-full shadow-lg z-30"
             size="icon"
             onClick={handleAddEvent}
             data-testid="button-add-event-fab"
