@@ -319,6 +319,43 @@ export function EventDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+            {isOwner && !existingEvent && (
+              <div className="flex items-center space-x-2 p-3 bg-green-50 dark:bg-green-950 rounded-lg border border-green-200 dark:border-green-800">
+                <Checkbox
+                  id="availableTimeSlot"
+                  checked={watchedType === "available"}
+                  onCheckedChange={(checked) => {
+                    if (checked) {
+                      form.setValue("type", "available");
+                      form.setValue("title", "Available");
+                      form.setValue("openToJoin", true);
+                      setCurrentType("available");
+                    } else {
+                      form.setValue("type", "event");
+                      form.setValue("title", "");
+                      form.setValue("openToJoin", true);
+                      setCurrentType("event");
+                    }
+                  }}
+                  data-testid="checkbox-available-time-slot"
+                />
+                <label
+                  htmlFor="availableTimeSlot"
+                  className="text-sm font-medium leading-none cursor-pointer"
+                >
+                  Set an availability window
+                </label>
+              </div>
+            )}
+
+            {isOwner && !existingEvent && watchedType !== "available" && (
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-border" />
+                <span className="text-xs text-muted-foreground font-medium uppercase">or</span>
+                <div className="flex-1 h-px bg-border" />
+              </div>
+            )}
+
             {/* Show title field only for non-available types */}
             {watchedType !== "available" && (
               <FormField
@@ -334,36 +371,6 @@ export function EventDialog({
                   </FormItem>
                 )}
               />
-            )}
-
-            {isOwner && !existingEvent && (
-              <div className="flex items-center space-x-2 p-3 bg-green-50 dark:bg-green-950 rounded-lg border border-green-200 dark:border-green-800">
-                <Checkbox
-                  id="availableTimeSlot"
-                  checked={watchedType === "available"}
-                  onCheckedChange={(checked) => {
-                    if (checked) {
-                      form.setValue("type", "available");
-                      form.setValue("title", "Available");
-                      form.setValue("openToJoin", true);
-                      setCurrentType("available");
-                    } else {
-                      form.setValue("type", "event");
-                      form.setValue("title", "");
-                      // Keep openToJoin true for events (default is all_friends)
-                      form.setValue("openToJoin", true);
-                      setCurrentType("event");
-                    }
-                  }}
-                  data-testid="checkbox-available-time-slot"
-                />
-                <label
-                  htmlFor="availableTimeSlot"
-                  className="text-sm font-medium leading-none cursor-pointer"
-                >
-                  Set an availability window
-                </label>
-              </div>
             )}
 
             {/* Time section - editable for owner, read-only display for non-owner */}
