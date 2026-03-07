@@ -98,7 +98,7 @@ export function registerOtpRoutes(app: Express) {
 
     try {
       jwt.verify(token as string, JWT_SECRET);
-      res.redirect("/");
+      res.redirect(`/?token=${encodeURIComponent(token as string)}`);
     } catch (err) {
       console.error("Invalid mobile token:", err);
       res.status(400).send("Invalid or expired token");
