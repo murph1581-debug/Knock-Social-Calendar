@@ -1,9 +1,13 @@
 import type { Express } from "express";
 import jwt from "jsonwebtoken";
+import { OAuth2Client } from "google-auth-library";
 import { getUncachableResendClient } from "./resendClient";
 import { db } from "./db";
 import { users } from "@shared/models/auth";
 import { eq } from "drizzle-orm";
+
+const GOOGLE_WEB_CLIENT_ID = "370005939818-afv7j4fh3hc6rv10u1fpgofq88nvtgb1.apps.googleusercontent.com";
+const googleClient = new OAuth2Client(GOOGLE_WEB_CLIENT_ID);
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
 
@@ -68,6 +72,57 @@ export function registerOtpRoutes(app: Express) {
     );
 
     res.json({ token });
+  });
+
+  app.post("/auth/google-mobile", async (req, res) => {
+    const { idToken } = req.body;
+    if (!idToken) {
+      return res.status(400).json({ error: "idToken required" });
+    }
+
+    try {
+      const ticket = await googleClient.verifyIdToken({
+        idToken,
+        audience: GOOGLE_WEB_CLIENT_ID,
+      });
+
+      const payload = ticket.getPayload();
+      if (!payload || !payload.email) {
+        return res.status(400).json({ error: "Invalid Google token" });
+      }
+
+      const email = payload.email.toLowerCase();
+      const googleId = payload.sub;
+      const firstName = payload.given_name || "";
+      const lastName = payload.family_name || "";
+      const profileImageUrl = payload.picture || "";
+
+      let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+      if (!user) {
+        [user] = await db
+          .insert(users)
+          .values({
+            id: `google-${googleId}`,
+            email,
+            firstName,
+            lastName,
+            profileImageUrl,
+          })
+          .returning();
+      }
+
+      const token = jwt.sign(
+        { email, type: "google" },
+        JWT_SECRET,
+        { expiresIn: "7d" }
+      );
+
+      res.json({ token, user });
+    } catch (err) {
+      console.error("Google auth error:", err);
+      return res.status(401).json({ error: "Invalid or expired Google token" });
+    }
   });
 
   app.get("/api/auth/mobile-user", async (req, res) => {
