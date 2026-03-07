@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Mail, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -6,15 +6,114 @@ import { Input } from "@/components/ui/input";
 import knockIcon from "@assets/generated_images/orange_door_opening_icon.png";
 import { useQueryClient } from "@tanstack/react-query";
 
+declare global {
+  interface Window {
+    google?: {
+      accounts: {
+        id: {
+          initialize: (config: any) => void;
+          renderButton: (element: HTMLElement, config: any) => void;
+          prompt: (callback?: (notification: any) => void) => void;
+        };
+      };
+    };
+  }
+}
+
+const GOOGLE_CLIENT_ID = "370005939818-afv7j4fh3hc6rv10u1fpgofq88nvtgb1.apps.googleusercontent.com";
+
 type AuthStep = "initial" | "email" | "otp";
+
+function GoogleSignInButton({ onCredential }: { onCredential: (credential: string) => void }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    const render = () => {
+      if (window.google?.accounts?.id && containerRef.current) {
+        window.google.accounts.id.initialize({
+          client_id: GOOGLE_CLIENT_ID,
+          callback: (response: { credential: string }) => onCredential(response.credential),
+        });
+        window.google.accounts.id.renderButton(containerRef.current, {
+          type: "standard",
+          shape: "pill",
+          size: "large",
+          width: containerRef.current.offsetWidth,
+          text: "continue_with",
+          theme: "outline",
+        });
+        setReady(true);
+      }
+    };
+
+    if (window.google?.accounts?.id) {
+      render();
+    } else {
+      const interval = setInterval(() => {
+        if (window.google?.accounts?.id) {
+          render();
+          clearInterval(interval);
+        }
+      }, 200);
+      return () => clearInterval(interval);
+    }
+  }, [onCredential]);
+
+  return (
+    <div data-testid="button-google-signin" className="w-full">
+      <div
+        ref={containerRef}
+        className="w-full flex items-center justify-center [&>div]:!w-full [&_iframe]:!w-full"
+        style={{ minHeight: 44 }}
+      />
+      {!ready && (
+        <Button
+          type="button"
+          size="lg"
+          variant="outline"
+          className="w-full h-14 text-lg rounded-full border-2 border-orange-200 bg-white text-gray-400 cursor-wait"
+          disabled
+        >
+          <Loader2 className="w-5 h-5 animate-spin mr-3" />
+          Loading Google...
+        </Button>
+      )}
+    </div>
+  );
+}
 
 export default function Landing() {
   const [step, setStep] = useState<AuthStep>("initial");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
+
+  const handleGoogleCredential = useCallback(async (credential: string) => {
+    setIsGoogleLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/auth/google-mobile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken: credential }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Google sign-in failed");
+        return;
+      }
+      localStorage.setItem("mobile_jwt", data.token);
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+    } catch {
+      setError("Something went wrong with Google sign-in.");
+    } finally {
+      setIsGoogleLoading(false);
+    }
+  }, [queryClient]);
 
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
@@ -100,6 +199,7 @@ export default function Landing() {
               >
                 Get Started <ArrowRight className="ml-2 w-5 h-5" />
               </Button>
+              <GoogleSignInButton onCredential={handleGoogleCredential} />
               <Button 
                 size="lg" 
                 variant="outline" 
@@ -131,6 +231,12 @@ export default function Landing() {
                   autoFocus
                   data-testid="input-email"
                 />
+              </div>
+              <GoogleSignInButton onCredential={handleGoogleCredential} />
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-orange-200/60" />
+                <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">or</span>
+                <div className="flex-1 h-px bg-orange-200/60" />
               </div>
               {error && <p className="text-sm text-red-500" data-testid="text-error">{error}</p>}
               <Button 
