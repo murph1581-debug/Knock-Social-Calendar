@@ -1,6 +1,6 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse } from "@shared/schema";
-import { queryClient, apiRequest } from "@/lib/queryClient";
+import { queryClient, apiRequest, authFetch } from "@/lib/queryClient";
 import { api, buildUrl } from "@shared/routes";
 
 export type NotificationsData = {
@@ -151,9 +151,7 @@ export function useTodayEvents() {
   const { data: todayEvents = [], isLoading, refetch } = useQuery<CalendarEntryResponse[]>({
     queryKey: ["/api/notifications/today", tzOffset],
     queryFn: async () => {
-      const res = await fetch(`/api/notifications/today?tzOffset=${tzOffset}`, {
-        credentials: "include",
-      });
+      const res = await authFetch(`/api/notifications/today?tzOffset=${tzOffset}`);
       if (!res.ok) throw new Error("Failed to fetch today's events");
       return res.json();
     },
@@ -176,7 +174,7 @@ export function useUpcomingFriendsEvents({ start, end, enabled = true }: { start
       if (start) params.append("start", start);
       if (end) params.append("end", end);
       const url = `/api/friends/upcoming-events${params.toString() ? `?${params.toString()}` : ''}`;
-      const res = await fetch(url, { credentials: "include" });
+      const res = await authFetch(url);
       if (!res.ok) throw new Error("Failed to fetch friends' upcoming events");
       return res.json();
     },
@@ -230,9 +228,7 @@ export function useLocalEvents(options: {
   const { data, isLoading, error, refetch } = useQuery<LocalEventsResponse>({
     queryKey: ["/api/local-events", lat, lng, city, startDate, endDate],
     queryFn: async () => {
-      const res = await fetch(`/api/local-events?${queryParams.toString()}`, {
-        credentials: "include",
-      });
+      const res = await authFetch(`/api/local-events?${queryParams.toString()}`);
       if (!res.ok) throw new Error("Failed to fetch local events");
       return res.json();
     },

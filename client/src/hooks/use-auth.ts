@@ -19,21 +19,16 @@ extractAndStoreToken();
 
 async function fetchUser(): Promise<User | null> {
   const jwt = localStorage.getItem("mobile_jwt");
-  if (jwt) {
-    const mobileResponse = await fetch("/api/auth/mobile-user", {
-      headers: { Authorization: `Bearer ${jwt}` },
-    });
-    if (mobileResponse.ok) {
-      return mobileResponse.json();
-    }
-    localStorage.removeItem("mobile_jwt");
+  if (!jwt) {
+    return null;
   }
 
   const response = await fetch("/api/auth/user", {
-    credentials: "include",
+    headers: { Authorization: `Bearer ${jwt}` },
   });
 
   if (response.status === 401) {
+    localStorage.removeItem("mobile_jwt");
     return null;
   }
 
@@ -46,7 +41,7 @@ async function fetchUser(): Promise<User | null> {
 
 async function logout(): Promise<void> {
   localStorage.removeItem("mobile_jwt");
-  window.location.href = "/api/logout";
+  window.location.href = "/";
 }
 
 type ProfileUpdate = {

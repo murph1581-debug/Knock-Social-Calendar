@@ -1,4 +1,4 @@
-import { Switch, Route, Redirect } from "wouter";
+import { Switch, Route } from "wouter";
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -26,10 +26,6 @@ function Router() {
     <Switch>
       <Route path="/">
         {user ? <Dashboard /> : <Landing />}
-      </Route>
-      <Route path="/api/login">
-        {/* Redirect logic handled by backend, but if user lands here client-side, redirect to home */}
-        <Redirect to="/" />
       </Route>
       <Route component={NotFound} />
     </Switch>

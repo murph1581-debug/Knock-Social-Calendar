@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
+import { authFetch } from "@/lib/queryClient";
 import type { FriendshipResponse, User } from "@shared/schema";
 
 type FriendsResponse = {
@@ -15,11 +16,11 @@ export function useFriends() {
   const { data, isLoading } = useQuery<FriendsResponse>({
     queryKey: [api.friends.list.path],
     queryFn: async () => {
-      const res = await fetch(api.friends.list.path, { credentials: "include" });
+      const res = await authFetch(api.friends.list.path);
       if (!res.ok) throw new Error("Failed to fetch friends");
       return res.json();
     },
-    refetchInterval: 30000, // Refresh every 30 seconds for real-time updates
+    refetchInterval: 30000,
     refetchIntervalInBackground: true,
   });
 
@@ -29,18 +30,17 @@ export function useFriends() {
   const searchUsers = async (query: string): Promise<User[]> => {
     if (!query) return [];
     const url = buildUrl(api.friends.search.path) + `?query=${encodeURIComponent(query)}`;
-    const res = await fetch(url, { credentials: "include" });
+    const res = await authFetch(url);
     if (!res.ok) throw new Error("Search failed");
     return res.json();
   };
 
   const requestMutation = useMutation({
     mutationFn: async (receiverId: string) => {
-      const res = await fetch(api.friends.request.path, {
+      const res = await authFetch(api.friends.request.path, {
         method: api.friends.request.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ receiverId }),
-        credentials: "include",
       });
       if (!res.ok) {
         if (res.status === 400) throw new Error("Request already sent or invalid");
@@ -60,11 +60,10 @@ export function useFriends() {
   const respondMutation = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: "accepted" | "rejected" }) => {
       const url = buildUrl(api.friends.respond.path, { id });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.friends.respond.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to respond to request");
       return res.json();
@@ -81,9 +80,8 @@ export function useFriends() {
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
       const url = buildUrl(api.friends.delete.path, { id });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.friends.delete.method,
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to remove friend");
     },

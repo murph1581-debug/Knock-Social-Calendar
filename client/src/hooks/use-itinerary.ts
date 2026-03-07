@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { apiRequest, queryClient } from "@/lib/queryClient";
+import { apiRequest, queryClient, authFetch } from "@/lib/queryClient";
 import { buildUrl, api } from "@shared/routes";
 import type { EventItineraryItemResponse } from "@shared/schema";
 
@@ -9,7 +9,7 @@ export function useItinerary(entryId: number | null) {
     queryFn: async () => {
       if (!entryId) return [];
       const url = buildUrl(api.itinerary.list.path, { entryId });
-      const res = await fetch(url, { credentials: 'include' });
+      const res = await authFetch(url);
       if (!res.ok) {
         if (res.status === 403 || res.status === 404) return [];
         throw new Error('Failed to fetch itinerary');

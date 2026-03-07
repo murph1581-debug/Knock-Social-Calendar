@@ -2,7 +2,7 @@
 
 ## Overview
 
-Knock is a social calendar application that enables users to coordinate schedules with friends. Users can create calendar entries (available times, unavailable periods, or events), manage friendships, organize friends into groups, and join or invite others to events. The app uses Replit Auth for authentication and provides a weekly calendar grid view with real-time friend status visibility.
+Knock is a social calendar application that enables users to coordinate schedules with friends. Users can create calendar entries (available times, unavailable periods, or events), manage friendships, organize friends into groups, and join or invite others to events. The app uses JWT-based authentication (OTP email, Google Sign-In, Apple Sign-In) and provides a weekly calendar grid view with real-time friend status visibility.
 
 ## Key Features
 
@@ -93,21 +93,22 @@ The frontend follows a component-based architecture with:
 ### Backend Architecture
 - **Framework**: Express.js with TypeScript
 - **Database ORM**: Drizzle ORM with PostgreSQL
-- **Authentication**: Replit Auth via OpenID Connect (passport.js strategy)
-- **Session Storage**: PostgreSQL-backed sessions via connect-pg-simple
+- **Authentication**: JWT-based auth (OTP email, Google Sign-In, Apple Sign-In)
+- **Auth Middleware**: `server/authMiddleware.ts` - Bearer token validation, user lookup by email
+- **Auth Routes**: `server/otpAuth.ts` - OTP send/verify, Google/Apple mobile auth, `/api/auth/user`
 - **API Design**: RESTful endpoints defined in `shared/routes.ts` with Zod schemas
 
 Key server files:
 - `server/index.ts` - Express app setup and middleware
 - `server/routes.ts` - API route definitions
+- `server/authMiddleware.ts` - JWT auth middleware (isAuthenticated)
+- `server/otpAuth.ts` - Authentication routes (OTP, Google, Apple, user lookup)
 - `server/storage.ts` - Database operations (IStorage interface)
 - `server/db.ts` - Drizzle database connection
-- `server/replit_integrations/auth/` - Replit Auth integration
 
 ### Data Model
 Defined in `shared/schema.ts`:
-- **users** - User accounts (managed by Replit Auth)
-- **sessions** - Session storage for authentication
+- **users** - User accounts (created via OTP/Google/Apple auth)
 - **friendships** - Friend connections with status (pending/accepted)
 - **friendGroups** - Named groups of friends per user
 - **friendGroupMembers** - Group membership assignments
@@ -119,7 +120,7 @@ Defined in `shared/schema.ts`:
 The `shared/` directory contains code used by both frontend and backend:
 - `shared/schema.ts` - Drizzle table definitions and Zod schemas
 - `shared/routes.ts` - API contract with paths, methods, and input/output schemas
-- `shared/models/auth.ts` - User and session table definitions for Replit Auth
+- `shared/models/auth.ts` - User table definitions
 
 ## External Dependencies
 
@@ -129,19 +130,21 @@ The `shared/` directory contains code used by both frontend and backend:
 - **drizzle-kit** - Database migrations via `npm run db:push`
 
 ### Authentication
-- **Replit Auth** - OpenID Connect authentication (primary web login)
-- **OTP Email Auth** - Email-based one-time password login (for mobile/Expo WebView)
+- **JWT-based Auth** - All authentication uses JWT tokens (Bearer tokens in Authorization header)
+- **OTP Email Auth** - Email-based one-time password login
   - `POST /auth/send-otp` - Sends 6-digit code via Resend email (5-min expiry)
-  - `POST /auth/verify-otp` - Verifies code, returns JWT token (7-day expiry)
+  - `POST /auth/verify-otp` - Verifies code, creates user if needed, returns JWT token (7-day expiry)
   - `GET /mobile?token=XYZ` - Verifies JWT and redirects to app (for WebView entry)
   - OTP codes stored in-memory (Map), not persisted to database
   - Uses Resend integration for email delivery
+- **Google Sign-In**: `POST /auth/google-mobile` - Verifies Google ID token, upserts user
+- **Apple Sign-In**: `POST /auth/apple-mobile` - Verifies Apple identity token, upserts user
+- **User Endpoint**: `GET /api/auth/user` - Returns authenticated user from Bearer token
+- **Auth Middleware**: `server/authMiddleware.ts` - Validates Bearer JWT, looks up user by email, sets `req.user`
+- **Frontend Auth**: JWT stored in `localStorage.mobile_jwt`, sent via `authFetch()` helper and `getAuthHeaders()`
 - **Required Environment Variables**:
   - `DATABASE_URL` - PostgreSQL connection string
-  - `SESSION_SECRET` - Secret for session signing
-  - `JWT_SECRET` - Secret for signing OTP JWT tokens
-  - `ISSUER_URL` - Replit OIDC issuer (defaults to https://replit.com/oidc)
-  - `REPL_ID` - Automatically set by Replit
+  - `JWT_SECRET` - Secret for signing JWT tokens
 
 ### Email
 - **Resend** - Transactional email service (via Replit integration)

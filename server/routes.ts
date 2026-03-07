@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
-import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
+import { isAuthenticated } from "./authMiddleware";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
 import { registerOtpRoutes } from "./otpAuth";
@@ -13,11 +13,7 @@ export async function registerRoutes(
   app: Express
 ): Promise<Server> {
   
-  // Setup Auth FIRST
-  await setupAuth(app);
-  registerAuthRoutes(app);
-  
-  // Register OTP authentication routes
+  // Register OTP/Google/Apple authentication routes
   registerOtpRoutes(app);
   
   // Register Object Storage routes for file uploads
@@ -26,8 +22,7 @@ export async function registerRoutes(
   // --- Friendships ---
 
   app.get(api.friends.list.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const friends = await storage.getFriendships(userId);
     const pending = await storage.getPendingFriendRequests(userId);
     res.json({ friends, pending });
@@ -35,8 +30,7 @@ export async function registerRoutes(
 
   app.get(api.friends.search.path, isAuthenticated, async (req, res) => {
     const query = req.query.query as string;
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     if (!query || query.length < 2) return res.json([]);
     
     const users = await storage.searchUsers(query, userId);
@@ -44,8 +38,7 @@ export async function registerRoutes(
   });
 
   app.post(api.friends.request.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { receiverId } = api.friends.request.input.parse(req.body);
     
     if (receiverId === userId) {
@@ -95,15 +88,13 @@ export async function registerRoutes(
   // --- Groups ---
 
   app.get(api.groups.list.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const groups = await storage.getGroups(userId);
     res.json(groups);
   });
 
   app.post(api.groups.create.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { name } = api.groups.create.input.parse(req.body);
     const group = await storage.createGroup(userId, name);
     res.status(201).json(group);
@@ -139,8 +130,7 @@ export async function registerRoutes(
   // --- Calendar ---
 
   app.get(api.calendar.list.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const currentUserId = req.user.claims.sub;
+    const currentUserId = (req as any).user.id;
     const targetUserId = req.query.userId as string || currentUserId;
     
     const entries = await storage.getCalendarEntries(targetUserId, currentUserId);
@@ -154,8 +144,7 @@ export async function registerRoutes(
   });
 
   app.post(api.calendar.create.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const body = api.calendar.create.input.parse(req.body);
     
     // Validate end time is after start time
@@ -212,8 +201,7 @@ export async function registerRoutes(
   });
 
   app.put(api.calendar.update.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     
     const existing = await storage.getCalendarEntry(Number(id));
@@ -273,8 +261,7 @@ export async function registerRoutes(
   });
 
   app.delete(api.calendar.delete.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     const body = api.calendar.delete.input?.parse(req.body) || {};
     const { deleteFutureRecurrences } = body;
@@ -294,8 +281,7 @@ export async function registerRoutes(
   });
 
   app.post(api.calendar.join.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     const { status } = api.calendar.join.input.parse(req.body);
     
@@ -327,8 +313,7 @@ export async function registerRoutes(
   });
 
   app.post(api.calendar.leave.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     
     await storage.leaveEvent(Number(id), userId);
@@ -336,8 +321,7 @@ export async function registerRoutes(
   });
 
   app.post(api.calendar.invite.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     const { friendId } = api.calendar.invite.input.parse(req.body);
     
@@ -364,8 +348,7 @@ export async function registerRoutes(
 
   // RSVP Response - allows invited users to respond with going/maybe/declined
   app.post(api.calendar.respondRsvp.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     const { status } = api.calendar.respondRsvp.input.parse(req.body);
     
@@ -385,8 +368,7 @@ export async function registerRoutes(
   // --- Profile ---
   
   app.get(api.profile.checkUsername.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const username = req.query.username as string;
     
     if (!username || username.length < 2 || username.length > 20) {
@@ -403,8 +385,7 @@ export async function registerRoutes(
   });
   
   app.patch(api.profile.update.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const updates = api.profile.update.input.parse(req.body);
     
     // Normalize username to lowercase
@@ -426,15 +407,13 @@ export async function registerRoutes(
   // --- Hangout Requests ---
 
   app.get(api.hangouts.list.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const requests = await storage.getHangoutRequests(userId);
     res.json(requests);
   });
 
   app.post(api.hangouts.create.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const body = api.hangouts.create.input.parse(req.body);
     
     // Verify the available slot exists and is of type 'available'
@@ -471,8 +450,7 @@ export async function registerRoutes(
 
   app.patch(api.hangouts.respond.path, isAuthenticated, async (req, res) => {
     try {
-      // @ts-ignore
-      const userId = req.user.claims.sub;
+      const userId = (req as any).user.id;
       const { id } = req.params;
       const { status, openToOthers } = api.hangouts.respond.input.parse(req.body);
 
@@ -562,8 +540,7 @@ export async function registerRoutes(
 
   // --- Notifications ---
   app.get(api.notifications.list.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     
     // Get hangout requests (pending requests for the user's available slots)
     const hangoutRequests = await storage.getHangoutRequests(userId);
@@ -594,8 +571,7 @@ export async function registerRoutes(
   });
 
   app.get(api.notifications.today.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const tzOffset = req.query.tzOffset ? Number(req.query.tzOffset) : 0;
     
     const events = await storage.getTodayEvents(userId, tzOffset);
@@ -604,8 +580,7 @@ export async function registerRoutes(
 
   // Get upcoming friends' events for the docket
   app.get("/api/friends/upcoming-events", isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const startDate = req.query.start ? new Date(req.query.start as string) : new Date();
     const endDate = req.query.end ? new Date(req.query.end as string) : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
     
@@ -622,8 +597,7 @@ export async function registerRoutes(
 
   // Mark hangout request as notified (requester saw the acceptance)
   app.post(api.notifications.markHangoutNotified.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     const hangoutId = Number(id);
     
@@ -644,8 +618,7 @@ export async function registerRoutes(
 
   // Mark event join notification as read
   app.post(api.notifications.markEventJoinRead.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     
     // Note: We could add authorization check here to ensure userId matches hostId
@@ -656,16 +629,14 @@ export async function registerRoutes(
 
   // Mark all notifications as read
   app.post(api.notifications.markAllRead.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     await storage.markAllNotificationsRead(userId);
     res.json({ success: true });
   });
 
   // Delete event join notification (only if user is the host)
   app.delete(api.notifications.deleteEventJoin.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     const deleted = await storage.deleteEventJoinNotification(Number(id), userId);
     if (!deleted) {
@@ -676,8 +647,7 @@ export async function registerRoutes(
 
   // Delete event change notification (only if user owns it)
   app.delete(api.notifications.deleteEventChange.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     const deleted = await storage.deleteEventChangeNotification(Number(id), userId);
     if (!deleted) {
@@ -688,8 +658,7 @@ export async function registerRoutes(
 
   // Delete availability knock notification (only if user is the receiver)
   app.delete(api.notifications.deleteAvailabilityKnock.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { id } = req.params;
     const deleted = await storage.deleteAvailabilityKnock(Number(id), userId);
     if (!deleted) {
@@ -700,8 +669,7 @@ export async function registerRoutes(
 
   // --- Availability Knocks ---
   app.post(api.availabilityKnocks.create.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { receiverId } = api.availabilityKnocks.create.input.parse(req.body);
     
     if (receiverId === userId) {
@@ -815,8 +783,7 @@ export async function registerRoutes(
   
   // Get itinerary items for an event
   app.get(api.itinerary.list.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { entryId } = req.params;
     
     // Parse the entry ID, handling virtual occurrence IDs (e.g., "17-2026-01-21")
@@ -846,8 +813,7 @@ export async function registerRoutes(
 
   // Create itinerary item (host or attendee)
   app.post(api.itinerary.create.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { entryId } = req.params;
     const data = api.itinerary.create.input.parse(req.body);
     
@@ -870,8 +836,7 @@ export async function registerRoutes(
   
   // Update itinerary item (host or attendee)
   app.put(api.itinerary.update.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { entryId, id } = req.params;
     const data = api.itinerary.update.input.parse(req.body);
     
@@ -898,8 +863,7 @@ export async function registerRoutes(
   
   // Delete itinerary item (host or attendee)
   app.delete(api.itinerary.delete.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { entryId, id } = req.params;
     
     const numericEntryId = parseEntryId(entryId);
@@ -932,8 +896,7 @@ export async function registerRoutes(
   
   // Subscribe to push notifications
   app.post(api.push.subscribe.path, isAuthenticated, async (req, res) => {
-    // @ts-ignore
-    const userId = req.user.claims.sub;
+    const userId = (req as any).user.id;
     const { endpoint, keys } = api.push.subscribe.input.parse(req.body);
     
     await storage.savePushSubscription(userId, endpoint, keys.p256dh, keys.auth);

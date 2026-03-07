@@ -142,9 +142,8 @@ export default function Dashboard() {
   const { data: usernameAvailability, isLoading: isCheckingUsername } = useQuery<{ available: boolean }>({
     queryKey: ['/api/profile/check-username', debouncedUsername],
     queryFn: async () => {
-      const res = await fetch(`/api/profile/check-username?username=${encodeURIComponent(debouncedUsername)}`, {
-        credentials: 'include'
-      });
+      const { authFetch } = await import("@/lib/queryClient");
+      const res = await authFetch(`/api/profile/check-username?username=${encodeURIComponent(debouncedUsername)}`);
       if (!res.ok) throw new Error('Failed to check username');
       return res.json();
     },

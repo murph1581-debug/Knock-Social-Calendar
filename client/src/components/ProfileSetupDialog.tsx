@@ -29,9 +29,8 @@ export function ProfileSetupDialog({ isOpen, onClose }: ProfileSetupDialogProps)
   const { data: availabilityData, isLoading: isCheckingAvailability } = useQuery<{ available: boolean; username: string }>({
     queryKey: ['/api/profile/check-username', debouncedUsername],
     queryFn: async () => {
-      const res = await fetch(`/api/profile/check-username?username=${encodeURIComponent(debouncedUsername)}`, {
-        credentials: 'include'
-      });
+      const { authFetch } = await import("@/lib/queryClient");
+      const res = await authFetch(`/api/profile/check-username?username=${encodeURIComponent(debouncedUsername)}`);
       if (!res.ok) throw new Error('Failed to check username');
       return res.json();
     },

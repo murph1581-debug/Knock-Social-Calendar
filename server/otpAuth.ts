@@ -44,19 +44,20 @@ export function registerOtpRoutes(app: Express) {
     }
   });
 
-  app.post("/auth/verify-otp", (req, res) => {
+  app.post("/auth/verify-otp", async (req, res) => {
     const { email, code } = req.body;
     if (!email || !code) {
       return res.status(400).json({ error: "Email and code required" });
     }
 
-    const record = otpStore.get(email.toLowerCase());
+    const normalizedEmail = email.toLowerCase();
+    const record = otpStore.get(normalizedEmail);
     if (!record) return res.status(400).json({ error: "Code not found" });
 
     const { code: storedCode, expiresAt } = record;
 
     if (Date.now() > expiresAt) {
-      otpStore.delete(email.toLowerCase());
+      otpStore.delete(normalizedEmail);
       return res.status(400).json({ error: "Code expired" });
     }
 
@@ -64,10 +65,23 @@ export function registerOtpRoutes(app: Express) {
       return res.status(400).json({ error: "Invalid code" });
     }
 
-    otpStore.delete(email.toLowerCase());
+    otpStore.delete(normalizedEmail);
+
+    let [user] = await db.select().from(users).where(eq(users.email, normalizedEmail)).limit(1);
+
+    if (!user) {
+      const { nanoid } = await import("nanoid");
+      [user] = await db
+        .insert(users)
+        .values({
+          id: `otp-${nanoid(12)}`,
+          email: normalizedEmail,
+        })
+        .returning();
+    }
 
     const token = jwt.sign(
-      { email: email.toLowerCase(), type: "otp" },
+      { email: normalizedEmail, type: "otp" },
       JWT_SECRET,
       { expiresIn: "7d" }
     );
@@ -170,6 +184,28 @@ export function registerOtpRoutes(app: Express) {
     }
   });
 
+  app.get("/api/auth/user", async (req, res) => {
+    const authHeader = req.headers.authorization;
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+
+    const token = authHeader.slice(7);
+
+    try {
+      const payload = jwt.verify(token, JWT_SECRET) as { email: string; type: string };
+
+      const [user] = await db.select().from(users).where(eq(users.email, payload.email)).limit(1);
+      if (!user) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      res.json(user);
+    } catch (err) {
+      return res.status(401).json({ message: "Unauthorized" });
+    }
+  });
+
   app.get("/api/auth/mobile-user", async (req, res) => {
     const authHeader = req.headers.authorization;
     if (!authHeader || !authHeader.startsWith("Bearer ")) {
@@ -190,6 +226,10 @@ export function registerOtpRoutes(app: Express) {
     } catch (err) {
       return res.status(401).json({ error: "Invalid or expired token" });
     }
+  });
+
+  app.get("/api/logout", (_req, res) => {
+    res.json({ success: true });
   });
 
   app.get("/mobile", (req, res) => {

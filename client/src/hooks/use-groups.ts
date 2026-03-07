@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
+import { authFetch } from "@/lib/queryClient";
 import type { FriendGroupResponse } from "@shared/schema";
 
 export function useGroups() {
@@ -10,7 +11,7 @@ export function useGroups() {
   const { data: groups = [], isLoading } = useQuery<FriendGroupResponse[]>({
     queryKey: [api.groups.list.path],
     queryFn: async () => {
-      const res = await fetch(api.groups.list.path, { credentials: "include" });
+      const res = await authFetch(api.groups.list.path);
       if (!res.ok) throw new Error("Failed to fetch groups");
       return res.json();
     },
@@ -18,11 +19,10 @@ export function useGroups() {
 
   const createMutation = useMutation({
     mutationFn: async (name: string) => {
-      const res = await fetch(api.groups.create.path, {
+      const res = await authFetch(api.groups.create.path, {
         method: api.groups.create.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name }),
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to create group");
       return res.json();
@@ -36,9 +36,8 @@ export function useGroups() {
   const deleteMutation = useMutation({
     mutationFn: async (id: number) => {
       const url = buildUrl(api.groups.delete.path, { id });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.groups.delete.method,
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to delete group");
     },
@@ -51,11 +50,10 @@ export function useGroups() {
   const addMemberMutation = useMutation({
     mutationFn: async ({ groupId, friendId }: { groupId: number; friendId: string }) => {
       const url = buildUrl(api.groups.addMember.path, { id: groupId });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.groups.addMember.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ friendId }),
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to add member");
       return res.json();
@@ -69,9 +67,8 @@ export function useGroups() {
   const removeMemberMutation = useMutation({
     mutationFn: async ({ groupId, friendId }: { groupId: number; friendId: string }) => {
       const url = buildUrl(api.groups.removeMember.path, { id: groupId, friendId });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.groups.removeMember.method,
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to remove member");
     },

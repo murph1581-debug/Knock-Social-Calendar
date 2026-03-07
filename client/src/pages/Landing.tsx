@@ -1,15 +1,72 @@
+import { useState } from "react";
 import { motion } from "framer-motion";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Mail, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import knockIcon from "@assets/generated_images/orange_door_opening_icon.png";
+import { useQueryClient } from "@tanstack/react-query";
+
+type AuthStep = "initial" | "email" | "otp";
 
 export default function Landing() {
+  const [step, setStep] = useState<AuthStep>("initial");
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+
+  async function handleSendOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setIsLoading(true);
+    try {
+      const res = await fetch("/auth/send-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Failed to send code");
+        return;
+      }
+      setStep("otp");
+    } catch {
+      setError("Something went wrong. Try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
+  async function handleVerifyOtp(e: React.FormEvent) {
+    e.preventDefault();
+    setError("");
+    setIsLoading(true);
+    try {
+      const res = await fetch("/auth/verify-otp", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, code: otp }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Invalid code");
+        return;
+      }
+      localStorage.setItem("mobile_jwt", data.token);
+      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+    } catch {
+      setError("Something went wrong. Try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-gradient-to-b from-orange-50 via-white to-purple-50 font-sans flex flex-col">
-      {/* Safe area padding for iOS */}
       <div className="pt-safe-top" />
       
-      {/* Main Content - Centered */}
       <main className="flex-1 flex flex-col items-center justify-center px-6 py-12">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -17,7 +74,6 @@ export default function Landing() {
           transition={{ duration: 0.5 }}
           className="w-full max-w-md text-center"
         >
-          {/* Logo & Branding */}
           <div className="flex flex-col items-center mb-6">
             <motion.img 
               src={knockIcon} 
@@ -34,32 +90,126 @@ export default function Landing() {
             </h1>
           </div>
 
-          {/* Login/Signup Buttons */}
-          <div className="space-y-4 mb-8" data-testid="auth-buttons">
-            <Button 
-              size="lg" 
-              className="w-full h-14 text-lg rounded-full shadow-xl shadow-primary/20 hover:scale-[1.02] transition-transform font-semibold"
-              asChild
-              data-testid="button-get-started"
-            >
-              <a href="/api/login">
+          {step === "initial" && (
+            <div className="space-y-4 mb-8" data-testid="auth-buttons">
+              <Button 
+                size="lg" 
+                className="w-full h-14 text-lg rounded-full shadow-xl shadow-primary/20 hover:scale-[1.02] transition-transform font-semibold"
+                onClick={() => setStep("email")}
+                data-testid="button-get-started"
+              >
                 Get Started <ArrowRight className="ml-2 w-5 h-5" />
-              </a>
-            </Button>
-            <Button 
-              size="lg" 
-              variant="outline" 
-              className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-primary/50 text-primary bg-white/80"
-              asChild
-              data-testid="button-login"
-            >
-              <a href="/api/login">
+              </Button>
+              <Button 
+                size="lg" 
+                variant="outline" 
+                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-primary/50 text-primary bg-white/80"
+                onClick={() => setStep("email")}
+                data-testid="button-login"
+              >
                 Log In
-              </a>
-            </Button>
-          </div>
+              </Button>
+            </div>
+          )}
 
-          {/* Description */}
+          {step === "email" && (
+            <motion.form 
+              onSubmit={handleSendOtp}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-4 mb-8"
+            >
+              <div className="relative">
+                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
+                <Input 
+                  type="email"
+                  placeholder="Enter your email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="h-14 pl-12 text-lg rounded-full"
+                  required
+                  autoFocus
+                  data-testid="input-email"
+                />
+              </div>
+              {error && <p className="text-sm text-red-500" data-testid="text-error">{error}</p>}
+              <Button 
+                type="submit"
+                size="lg" 
+                className="w-full h-14 text-lg rounded-full shadow-xl shadow-primary/20 font-semibold"
+                disabled={isLoading}
+                data-testid="button-send-code"
+              >
+                {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Send Login Code"}
+              </Button>
+              <Button 
+                type="button"
+                variant="ghost"
+                onClick={() => { setStep("initial"); setError(""); }}
+                className="text-muted-foreground"
+                data-testid="button-back"
+              >
+                Back
+              </Button>
+            </motion.form>
+          )}
+
+          {step === "otp" && (
+            <motion.form 
+              onSubmit={handleVerifyOtp}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="space-y-4 mb-8"
+            >
+              <p className="text-sm text-muted-foreground" data-testid="text-otp-sent">
+                We sent a 6-digit code to <strong>{email}</strong>
+              </p>
+              <Input 
+                type="text"
+                inputMode="numeric"
+                placeholder="Enter 6-digit code"
+                value={otp}
+                onChange={(e) => setOtp(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                className="h-14 text-center text-2xl tracking-[0.5em] rounded-full font-mono"
+                maxLength={6}
+                required
+                autoFocus
+                data-testid="input-otp"
+              />
+              {error && <p className="text-sm text-red-500" data-testid="text-error">{error}</p>}
+              <Button 
+                type="submit"
+                size="lg" 
+                className="w-full h-14 text-lg rounded-full shadow-xl shadow-primary/20 font-semibold"
+                disabled={isLoading || otp.length !== 6}
+                data-testid="button-verify-code"
+              >
+                {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Verify & Log In"}
+              </Button>
+              <div className="flex gap-2 justify-center">
+                <Button 
+                  type="button"
+                  variant="ghost"
+                  onClick={() => { setStep("email"); setOtp(""); setError(""); }}
+                  className="text-muted-foreground"
+                  data-testid="button-change-email"
+                >
+                  Change email
+                </Button>
+                <Button 
+                  type="button"
+                  variant="ghost"
+                  onClick={handleSendOtp as any}
+                  disabled={isLoading}
+                  className="text-muted-foreground"
+                  data-testid="button-resend-code"
+                >
+                  Resend code
+                </Button>
+              </div>
+            </motion.form>
+          )}
+
           <div className="space-y-4">
             <p className="text-lg text-muted-foreground leading-relaxed" data-testid="text-description">
               Share your availability with the friends or groups you choose, see what people are doing today, browse social calendars, host private events with RSVPs, and knock on someone's door when they're free.
@@ -73,14 +223,12 @@ export default function Landing() {
         </motion.div>
       </main>
 
-      {/* Footer */}
       <footer className="py-6 text-center">
         <p className="text-xs text-muted-foreground">
           Made with Knock
         </p>
       </footer>
       
-      {/* Safe area padding for iOS */}
       <div className="pb-safe-bottom" />
     </div>
   );

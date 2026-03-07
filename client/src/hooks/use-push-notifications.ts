@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useAuth } from './use-auth';
+import { authFetch } from '@/lib/queryClient';
 
 export function usePushNotifications() {
   const { user } = useAuth();
@@ -56,7 +57,7 @@ export function usePushNotifications() {
         return false;
       }
 
-      const vapidResponse = await fetch('/api/push/vapid-key');
+      const vapidResponse = await authFetch('/api/push/vapid-key');
       const { publicKey } = await vapidResponse.json();
       
       if (!publicKey) {
@@ -73,10 +74,9 @@ export function usePushNotifications() {
 
       const subJson = subscription.toJSON();
       
-      await fetch('/api/push/subscribe', {
+      await authFetch('/api/push/subscribe', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({
           endpoint: subJson.endpoint,
           keys: {
@@ -100,10 +100,9 @@ export function usePushNotifications() {
       const subscription = await registration.pushManager.getSubscription();
       
       if (subscription) {
-        await fetch('/api/push/unsubscribe', {
+        await authFetch('/api/push/unsubscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          credentials: 'include',
           body: JSON.stringify({ endpoint: subscription.endpoint })
         });
         

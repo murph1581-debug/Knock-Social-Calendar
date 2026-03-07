@@ -1,6 +1,7 @@
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
+import { authFetch } from "@/lib/queryClient";
 import { useMemo } from "react";
 import { addDays, addWeeks, addMonths, isBefore, isAfter, parseISO, format, getDay, differenceInDays, setHours, setMinutes, getHours, getMinutes } from "date-fns";
 
@@ -30,17 +31,16 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
         url += `?${params.toString()}`;
       }
 
-      const res = await fetch(url, { credentials: "include" });
+      const res = await authFetch(url);
       if (!res.ok) throw new Error("Failed to fetch calendar");
       return res.json();
     },
     enabled,
-    placeholderData: keepPreviousData, // Keep showing old data while fetching new date range
-    refetchInterval: 30000, // Refresh every 30 seconds for real-time calendar updates
+    placeholderData: keepPreviousData,
+    refetchInterval: 30000,
     refetchIntervalInBackground: true,
   });
 
-  // Expand recurring entries
   const entries = useMemo(() => {
     if (!start || !end) return rawEntries;
     
@@ -53,7 +53,6 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
     };
     
     rawEntries.forEach((entry: any) => {
-      // Always include the original entry
       expandedEntries.push(entry);
       
       const recurrenceType = entry.recurrenceType;
@@ -69,9 +68,9 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
       
       const recurrenceEndDate = entry.recurrenceEndDate 
         ? parseISO(entry.recurrenceEndDate)
-        : addMonths(viewEnd, 3); // Default to 3 months if no end date
+        : addMonths(viewEnd, 3);
       
-      let currentDate = addDays(entryStart, 1); // Start from day after original
+      let currentDate = addDays(entryStart, 1);
       
       const generateOccurrence = (date: Date) => {
         const occurrenceStart = setMinutes(setHours(date, entryHour), entryMinute);
@@ -79,7 +78,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
         
         return {
           ...entry,
-          id: `${entry.id}-${format(date, 'yyyy-MM-dd')}`, // Virtual ID
+          id: `${entry.id}-${format(date, 'yyyy-MM-dd')}`,
           startTime: occurrenceStart.toISOString(),
           endTime: occurrenceEnd.toISOString(),
           parentEntryId: entry.id,
@@ -147,11 +146,10 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
 
   const createMutation = useMutation({
     mutationFn: async (data: any) => {
-      const res = await fetch(api.calendar.create.path, {
+      const res = await authFetch(api.calendar.create.path, {
         method: api.calendar.create.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to create entry");
       return res.json();
@@ -165,11 +163,10 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   const updateMutation = useMutation({
     mutationFn: async ({ id, ...data }: { id: number } & Record<string, any>) => {
       const url = buildUrl(api.calendar.update.path, { id });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.calendar.update.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to update entry");
       return res.json();
@@ -186,11 +183,10 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
         throw new Error("Invalid event ID");
       }
       const url = buildUrl(api.calendar.delete.path, { id });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.calendar.delete.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ deleteFutureRecurrences }),
-        credentials: "include",
       });
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({ message: "Failed to delete entry" }));
@@ -209,11 +205,10 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   const joinMutation = useMutation({
     mutationFn: async ({ id, status }: { id: number; status: "going" | "maybe" }) => {
       const url = buildUrl(api.calendar.join.path, { id });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.calendar.join.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to join event");
       return res.json();
@@ -227,9 +222,8 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   const leaveMutation = useMutation({
     mutationFn: async (id: number) => {
       const url = buildUrl(api.calendar.leave.path, { id });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.calendar.leave.method,
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to leave event");
     },
@@ -242,11 +236,10 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   const inviteMutation = useMutation({
     mutationFn: async ({ id, friendId }: { id: number; friendId: string }) => {
       const url = buildUrl(api.calendar.invite.path, { id });
-      const res = await fetch(url, {
+      const res = await authFetch(url, {
         method: api.calendar.invite.method,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ friendId }),
-        credentials: "include",
       });
       if (!res.ok) throw new Error("Failed to invite friend");
       return res.json();
