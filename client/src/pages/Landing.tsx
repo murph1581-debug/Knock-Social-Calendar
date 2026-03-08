@@ -22,6 +22,13 @@ declare global {
 
 const GOOGLE_CLIENT_ID = "370005939818-afv7j4fh3hc6rv10u1fpgofq88nvtgb1.apps.googleusercontent.com";
 
+function isIOSSafari(): boolean {
+  const ua = navigator.userAgent;
+  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|OPiOS|EdgiOS|Chrome/.test(ua);
+  return isIOS && isSafari;
+}
+
 type AuthStep = "initial" | "email" | "otp";
 
 function GoogleSignInButton({ onCredential }: { onCredential: (credential: string) => void }) {
@@ -102,6 +109,21 @@ export default function Landing() {
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
+  const [useServerOAuth, setUseServerOAuth] = useState(false);
+
+  useEffect(() => {
+    setUseServerOAuth(isIOSSafari());
+  }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
+    if (token) {
+      localStorage.setItem("mobile_jwt", token);
+      window.history.replaceState({}, "", "/");
+      queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
+    }
+  }, [queryClient]);
 
   const handleGoogleCredential = useCallback(async (credential: string) => {
     setIsGoogleLoading(true);
@@ -210,7 +232,21 @@ export default function Landing() {
               >
                 Log In
               </Button>
-              <GoogleSignInButton onCredential={handleGoogleCredential} />
+              {useServerOAuth ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
+                  onClick={() => { window.location.href = "/auth/google-mobile-init?platform=web"; }}
+                  data-testid="button-google-signin-ios"
+                >
+                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
+                  Continue with Google
+                </Button>
+              ) : (
+                <GoogleSignInButton onCredential={handleGoogleCredential} />
+              )}
               <Button 
                 size="lg" 
                 variant="outline" 
@@ -243,7 +279,21 @@ export default function Landing() {
                   data-testid="input-email"
                 />
               </div>
-              <GoogleSignInButton onCredential={handleGoogleCredential} />
+              {useServerOAuth ? (
+                <Button
+                  type="button"
+                  size="lg"
+                  variant="outline"
+                  className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
+                  onClick={() => { window.location.href = "/auth/google-mobile-init?platform=web"; }}
+                  data-testid="button-google-signin-ios-email"
+                >
+                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
+                  Continue with Google
+                </Button>
+              ) : (
+                <GoogleSignInButton onCredential={handleGoogleCredential} />
+              )}
               <div className="flex items-center gap-3">
                 <div className="flex-1 h-px bg-orange-200/60" />
                 <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">or</span>

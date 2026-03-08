@@ -15,7 +15,7 @@ const googleClient = new OAuth2Client(GOOGLE_WEB_CLIENT_ID);
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
 
 const otpStore = new Map<string, { code: string; expiresAt: number }>();
-const oauthStateStore = new Map<string, { createdAt: number }>();
+const oauthStateStore = new Map<string, { createdAt: number; platform?: string }>();
 
 function generateCode(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -267,8 +267,9 @@ export function registerOtpRoutes(app: Express) {
       return res.status(500).send("Google OAuth is not configured on this server.");
     }
 
+    const platform = req.query.platform === "web" ? "web" : "mobile";
     const state = crypto.randomBytes(32).toString("hex");
-    oauthStateStore.set(state, { createdAt: Date.now() });
+    oauthStateStore.set(state, { createdAt: Date.now(), platform });
     setTimeout(() => oauthStateStore.delete(state), 60 * 60 * 1000);
 
     const redirectUri = getOAuthRedirectUri(req);
@@ -380,8 +381,11 @@ export function registerOtpRoutes(app: Express) {
         { expiresIn: "7d" }
       );
 
-      const redirectUrl = `knock://auth?token=${encodeURIComponent(token)}`;
-      console.log(`[Google OAuth callback] JWT generated (length=${token.length}, first10=${token.substring(0, 10)})`);
+      const isWebPlatform = stateRecord.platform === "web";
+      const redirectUrl = isWebPlatform
+        ? `/?token=${encodeURIComponent(token)}`
+        : `knock://auth?token=${encodeURIComponent(token)}`;
+      console.log(`[Google OAuth callback] JWT generated (length=${token.length}, first10=${token.substring(0, 10)}), platform=${stateRecord.platform}`);
       console.log(`[Google OAuth callback] Redirect URL (length=${redirectUrl.length}): ${redirectUrl}`);
       res.redirect(redirectUrl);
     } catch (err: any) {
