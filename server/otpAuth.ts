@@ -1,5 +1,6 @@
 import type { Express } from "express";
 import jwt from "jsonwebtoken";
+import crypto from "crypto";
 import { OAuth2Client } from "google-auth-library";
 import appleSignin from "apple-signin-auth";
 import { getUncachableResendClient } from "./resendClient";
@@ -8,11 +9,13 @@ import { users } from "@shared/models/auth";
 import { eq } from "drizzle-orm";
 
 const GOOGLE_WEB_CLIENT_ID = "370005939818-afv7j4fh3hc6rv10u1fpgofq88nvtgb1.apps.googleusercontent.com";
+const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 const googleClient = new OAuth2Client(GOOGLE_WEB_CLIENT_ID);
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
 
 const otpStore = new Map<string, { code: string; expiresAt: number }>();
+const oauthStateStore = new Map<string, { createdAt: number }>();
 
 function generateCode(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -242,6 +245,123 @@ export function registerOtpRoutes(app: Express) {
     } catch (err) {
       console.error("Invalid mobile token:", err);
       res.status(400).send("Invalid or expired token");
+    }
+  });
+
+  function getOAuthRedirectUri(req: any): string {
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
+    const host = req.headers["x-forwarded-host"] || req.get("host");
+    return `${protocol}://${host}/auth/google-mobile-callback`;
+  }
+
+  app.get("/auth/google-mobile-init", (req, res) => {
+    if (!GOOGLE_CLIENT_SECRET) {
+      console.error("GOOGLE_CLIENT_SECRET is not configured");
+      return res.status(500).send("Google OAuth is not configured on this server.");
+    }
+
+    const state = crypto.randomBytes(32).toString("hex");
+    oauthStateStore.set(state, { createdAt: Date.now() });
+    setTimeout(() => oauthStateStore.delete(state), 10 * 60 * 1000);
+
+    const redirectUri = getOAuthRedirectUri(req);
+
+    const oauthClient = new OAuth2Client(
+      GOOGLE_WEB_CLIENT_ID,
+      GOOGLE_CLIENT_SECRET,
+      redirectUri
+    );
+
+    const authorizeUrl = oauthClient.generateAuthUrl({
+      access_type: "offline",
+      scope: ["openid", "email", "profile"],
+      prompt: "select_account",
+      state,
+    });
+
+    res.redirect(authorizeUrl);
+  });
+
+  app.get("/auth/google-mobile-callback", async (req, res) => {
+    const { code, error, state } = req.query;
+
+    if (error) {
+      console.error("Google OAuth error:", error);
+      return res.status(400).send("Google authentication was cancelled or failed.");
+    }
+
+    if (!code || !state) {
+      return res.status(400).send("Missing authorization code or state");
+    }
+
+    const stateRecord = oauthStateStore.get(state as string);
+    if (!stateRecord) {
+      return res.status(400).send("Invalid or expired OAuth state. Please try again.");
+    }
+    oauthStateStore.delete(state as string);
+
+    if (!GOOGLE_CLIENT_SECRET) {
+      return res.status(500).send("Google OAuth is not configured on this server.");
+    }
+
+    const redirectUri = getOAuthRedirectUri(req);
+
+    const oauthClient = new OAuth2Client(
+      GOOGLE_WEB_CLIENT_ID,
+      GOOGLE_CLIENT_SECRET,
+      redirectUri
+    );
+
+    try {
+      const { tokens } = await oauthClient.getToken(code as string);
+      oauthClient.setCredentials(tokens);
+
+      const idToken = tokens.id_token;
+      if (!idToken) {
+        return res.status(400).send("Failed to get ID token from Google");
+      }
+
+      const ticket = await oauthClient.verifyIdToken({
+        idToken,
+        audience: GOOGLE_WEB_CLIENT_ID,
+      });
+
+      const payload = ticket.getPayload();
+      if (!payload || !payload.email) {
+        return res.status(400).send("Invalid Google token payload");
+      }
+
+      const email = payload.email.toLowerCase();
+      const googleId = payload.sub;
+      const firstName = payload.given_name || "";
+      const lastName = payload.family_name || "";
+      const profileImageUrl = payload.picture || "";
+
+      let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+      if (!user) {
+        [user] = await db
+          .insert(users)
+          .values({
+            id: `google-${googleId}`,
+            email,
+            firstName,
+            lastName,
+            profileImageUrl,
+          })
+          .returning();
+      }
+
+      const token = jwt.sign(
+        { email, type: "google" },
+        JWT_SECRET,
+        { expiresIn: "7d" }
+      );
+
+      res.redirect(`knock://auth?token=${encodeURIComponent(token)}`);
+    } catch (err) {
+      console.error("Google OAuth callback error:", err);
+      res.status(500).send("Authentication failed. Please try again.");
     }
   });
 }

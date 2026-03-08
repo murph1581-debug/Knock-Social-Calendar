@@ -96,7 +96,7 @@ The frontend follows a component-based architecture with:
 - **Database ORM**: Drizzle ORM with PostgreSQL
 - **Authentication**: JWT-based auth (OTP email, Google Sign-In, Apple Sign-In)
 - **Auth Middleware**: `server/authMiddleware.ts` - Bearer token validation, user lookup by email
-- **Auth Routes**: `server/otpAuth.ts` - OTP send/verify, Google/Apple mobile auth, `/api/auth/user`
+- **Auth Routes**: `server/otpAuth.ts` - OTP send/verify, Google/Apple mobile auth, Google OAuth server-side flow, `/api/auth/user`
 - **API Design**: RESTful endpoints defined in `shared/routes.ts` with Zod schemas
 
 Key server files:
@@ -139,6 +139,10 @@ The `shared/` directory contains code used by both frontend and backend:
   - OTP codes stored in-memory (Map), not persisted to database
   - Uses Resend integration for email delivery
 - **Google Sign-In**: `POST /auth/google-mobile` - Verifies Google ID token, upserts user
+- **Google OAuth Server-Side Flow** (for iOS Safari):
+  - `GET /auth/google-mobile-init` - Initiates Google OAuth, redirects to Google consent screen
+  - `GET /auth/google-mobile-callback` - Handles OAuth callback, exchanges code for tokens, upserts user, redirects to `knock://auth?token=JWT`
+  - Requires `GOOGLE_CLIENT_SECRET` environment variable
 - **Apple Sign-In**: `POST /auth/apple-mobile` - Verifies Apple identity token, upserts user
 - **User Endpoint**: `GET /api/auth/user` - Returns authenticated user from Bearer token
 - **Auth Middleware**: `server/authMiddleware.ts` - Validates Bearer JWT, looks up user by email, sets `req.user`
