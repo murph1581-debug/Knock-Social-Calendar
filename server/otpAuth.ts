@@ -262,7 +262,7 @@ export function registerOtpRoutes(app: Express) {
 
     const state = crypto.randomBytes(32).toString("hex");
     oauthStateStore.set(state, { createdAt: Date.now() });
-    setTimeout(() => oauthStateStore.delete(state), 10 * 60 * 1000);
+    setTimeout(() => oauthStateStore.delete(state), 60 * 60 * 1000);
 
     const redirectUri = getOAuthRedirectUri(req);
 
@@ -285,26 +285,35 @@ export function registerOtpRoutes(app: Express) {
   app.get("/auth/google-mobile-callback", async (req, res) => {
     const { code, error, state } = req.query;
 
+    console.log("[Google OAuth callback] received params:", { code: code ? "present" : "missing", error, state: state ? `${(state as string).substring(0, 8)}...` : "missing" });
+    console.log("[Google OAuth callback] active states in store:", oauthStateStore.size);
+
     if (error) {
-      console.error("Google OAuth error:", error);
+      console.error("[Google OAuth callback] Google returned error:", error);
       return res.status(400).send("Google authentication was cancelled or failed.");
     }
 
     if (!code || !state) {
+      console.error("[Google OAuth callback] Missing code or state");
       return res.status(400).send("Missing authorization code or state");
     }
 
     const stateRecord = oauthStateStore.get(state as string);
     if (!stateRecord) {
+      console.error("[Google OAuth callback] State not found in store. State prefix:", (state as string).substring(0, 8), "Store has", oauthStateStore.size, "entries");
       return res.status(400).send("Invalid or expired OAuth state. Please try again.");
     }
+    const stateAge = Math.round((Date.now() - stateRecord.createdAt) / 1000);
+    console.log(`[Google OAuth callback] State validated, age: ${stateAge}s`);
     oauthStateStore.delete(state as string);
 
     if (!GOOGLE_CLIENT_SECRET) {
+      console.error("[Google OAuth callback] GOOGLE_CLIENT_SECRET not configured");
       return res.status(500).send("Google OAuth is not configured on this server.");
     }
 
     const redirectUri = getOAuthRedirectUri(req);
+    console.log("[Google OAuth callback] Using redirect URI:", redirectUri);
 
     const oauthClient = new OAuth2Client(
       GOOGLE_WEB_CLIENT_ID,
@@ -314,10 +323,12 @@ export function registerOtpRoutes(app: Express) {
 
     try {
       const { tokens } = await oauthClient.getToken(code as string);
+      console.log("[Google OAuth callback] Token exchange successful, id_token:", tokens.id_token ? "present" : "missing");
       oauthClient.setCredentials(tokens);
 
       const idToken = tokens.id_token;
       if (!idToken) {
+        console.error("[Google OAuth callback] No id_token in response");
         return res.status(400).send("Failed to get ID token from Google");
       }
 
@@ -328,6 +339,7 @@ export function registerOtpRoutes(app: Express) {
 
       const payload = ticket.getPayload();
       if (!payload || !payload.email) {
+        console.error("[Google OAuth callback] Invalid payload, email missing");
         return res.status(400).send("Invalid Google token payload");
       }
 
@@ -337,9 +349,12 @@ export function registerOtpRoutes(app: Express) {
       const lastName = payload.family_name || "";
       const profileImageUrl = payload.picture || "";
 
+      console.log(`[Google OAuth callback] Authenticated user: ${email}`);
+
       let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
 
       if (!user) {
+        console.log(`[Google OAuth callback] Creating new user for ${email}`);
         [user] = await db
           .insert(users)
           .values({
@@ -358,9 +373,11 @@ export function registerOtpRoutes(app: Express) {
         { expiresIn: "7d" }
       );
 
+      console.log(`[Google OAuth callback] JWT generated, redirecting to knock://auth`);
       res.redirect(`knock://auth?token=${encodeURIComponent(token)}`);
-    } catch (err) {
-      console.error("Google OAuth callback error:", err);
+    } catch (err: any) {
+      console.error("[Google OAuth callback] Error during token exchange/verification:", err.message || err);
+      console.error("[Google OAuth callback] Full error:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
       res.status(500).send("Authentication failed. Please try again.");
     }
   });
