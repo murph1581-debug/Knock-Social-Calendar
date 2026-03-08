@@ -239,7 +239,7 @@ export function registerOtpRoutes(app: Express) {
     const { token } = req.query;
     if (!token) return res.status(400).send("Missing token");
 
-    const tokenStr = token as string;
+    const tokenStr = (token as string).replace(/#$/, "");
     console.log(`[/mobile] Received token (length=${tokenStr.length}, first10=${tokenStr.substring(0, 10)}, last10=${tokenStr.substring(tokenStr.length - 10)})`);
     console.log(`[/mobile] Token starts with eyJ: ${tokenStr.startsWith("eyJ")}`);
     console.log(`[/mobile] Full URL: ${req.originalUrl}`);
