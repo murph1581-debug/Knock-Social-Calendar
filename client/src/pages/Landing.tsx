@@ -27,10 +27,15 @@ type AuthStep = "initial" | "email" | "otp";
 function GoogleSignInButton({ onCredential }: { onCredential: (credential: string) => void }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
+  const renderedWidthRef = useRef<number>(0);
 
   useEffect(() => {
     const render = () => {
       if (window.google?.accounts?.id && containerRef.current) {
+        const width = containerRef.current.offsetWidth;
+        if (width < 10) return;
+        if (width === renderedWidthRef.current) return;
+        renderedWidthRef.current = width;
         window.google.accounts.id.initialize({
           client_id: GOOGLE_CLIENT_ID,
           callback: (response: { credential: string }) => onCredential(response.credential),
@@ -39,7 +44,7 @@ function GoogleSignInButton({ onCredential }: { onCredential: (credential: strin
           type: "standard",
           shape: "pill",
           size: "large",
-          width: containerRef.current.offsetWidth,
+          width: width,
           text: "continue_with",
           theme: "outline",
         });
@@ -47,17 +52,23 @@ function GoogleSignInButton({ onCredential }: { onCredential: (credential: strin
       }
     };
 
-    if (window.google?.accounts?.id) {
-      render();
-    } else {
-      const interval = setInterval(() => {
-        if (window.google?.accounts?.id) {
-          render();
-          clearInterval(interval);
-        }
-      }, 200);
-      return () => clearInterval(interval);
+    const interval = setInterval(() => {
+      if (window.google?.accounts?.id && containerRef.current && containerRef.current.offsetWidth > 10) {
+        render();
+        clearInterval(interval);
+      }
+    }, 100);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (containerRef.current) {
+      resizeObserver = new ResizeObserver(() => render());
+      resizeObserver.observe(containerRef.current);
     }
+
+    return () => {
+      clearInterval(interval);
+      resizeObserver?.disconnect();
+    };
   }, [onCredential]);
 
   return (
