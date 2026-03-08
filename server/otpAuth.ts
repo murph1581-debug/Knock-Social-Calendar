@@ -239,11 +239,18 @@ export function registerOtpRoutes(app: Express) {
     const { token } = req.query;
     if (!token) return res.status(400).send("Missing token");
 
+    const tokenStr = token as string;
+    console.log(`[/mobile] Received token (length=${tokenStr.length}, first10=${tokenStr.substring(0, 10)}, last10=${tokenStr.substring(tokenStr.length - 10)})`);
+    console.log(`[/mobile] Token starts with eyJ: ${tokenStr.startsWith("eyJ")}`);
+    console.log(`[/mobile] Full URL: ${req.originalUrl}`);
+
     try {
-      jwt.verify(token as string, JWT_SECRET);
-      res.redirect(`/?token=${encodeURIComponent(token as string)}`);
-    } catch (err) {
-      console.error("Invalid mobile token:", err);
+      jwt.verify(tokenStr, JWT_SECRET);
+      console.log("[/mobile] Token verified successfully, redirecting");
+      res.redirect(`/?token=${encodeURIComponent(tokenStr)}`);
+    } catch (err: any) {
+      console.error(`[/mobile] Token verification FAILED: ${err.message}`);
+      console.error(`[/mobile] Token value (full): ${tokenStr}`);
       res.status(400).send("Invalid or expired token");
     }
   });
@@ -373,8 +380,10 @@ export function registerOtpRoutes(app: Express) {
         { expiresIn: "7d" }
       );
 
-      console.log(`[Google OAuth callback] JWT generated, redirecting to knock://auth`);
-      res.redirect(`knock://auth?token=${encodeURIComponent(token)}`);
+      const redirectUrl = `knock://auth?token=${encodeURIComponent(token)}`;
+      console.log(`[Google OAuth callback] JWT generated (length=${token.length}, first10=${token.substring(0, 10)})`);
+      console.log(`[Google OAuth callback] Redirect URL (length=${redirectUrl.length}): ${redirectUrl}`);
+      res.redirect(redirectUrl);
     } catch (err: any) {
       console.error("[Google OAuth callback] Error during token exchange/verification:", err.message || err);
       console.error("[Google OAuth callback] Full error:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
