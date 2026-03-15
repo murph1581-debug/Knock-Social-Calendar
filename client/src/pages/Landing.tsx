@@ -123,7 +123,9 @@ export default function Landing() {
   useEffect(() => {
     const wv = isWebView();
     setInWebView(wv);
-    setUseServerOAuth(wv || isIOSSafari());
+    const registeredOrigins = ["knockcalendar.com", "social-sync-knock-murph1581.replit.app"];
+    const onRegisteredOrigin = registeredOrigins.some(o => window.location.hostname.endsWith(o));
+    setUseServerOAuth(wv || isIOSSafari() || !onRegisteredOrigin);
   }, []);
 
   useEffect(() => {
