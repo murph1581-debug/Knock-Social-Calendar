@@ -153,7 +153,7 @@ export default function Landing() {
                 type="button"
                 size="lg"
                 variant="outline"
-                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
+                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white dark:bg-white text-gray-800 dark:text-gray-800 hover:bg-gray-50 dark:hover:bg-gray-50"
                 onClick={() => { window.location.href = getGoogleInitUrl(); }}
                 data-testid="button-google-signin"
               >
@@ -212,7 +212,7 @@ export default function Landing() {
                 type="button"
                 size="lg"
                 variant="outline"
-                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
+                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white dark:bg-white text-gray-800 dark:text-gray-800 hover:bg-gray-50 dark:hover:bg-gray-50"
                 onClick={() => { window.location.href = getGoogleInitUrl(); }}
                 data-testid="button-google-signin-email"
               >
@@ -330,11 +330,6 @@ export default function Landing() {
         </motion.div>
       </main>
 
-      <footer className="py-6 text-center">
-        <p className="text-xs text-muted-foreground">
-          Made with Knock
-        </p>
-      </footer>
       
       <div className="pb-safe-bottom" />
     </div>
