@@ -18,8 +18,24 @@ const APPLE_SERVICE_ID = process.env.APPLE_SERVICE_ID || "";
 const APPLE_TEAM_ID = process.env.APPLE_TEAM_ID || "";
 const APPLE_KEY_ID = process.env.APPLE_KEY_ID || "";
 const APPLE_PRIVATE_KEY_RAW = process.env.APPLE_PRIVATE_KEY || "";
-// Normalize literal \n in env var to real newlines
-const APPLE_PRIVATE_KEY = APPLE_PRIVATE_KEY_RAW.replace(/\\n/g, "\n");
+
+function normalizeApplePrivateKey(raw: string): string {
+  // Replace literal \n sequences with real newlines
+  let key = raw.replace(/\\n/g, "\n").trim();
+
+  // If it still has no newlines, the base64 body was stored flat — reconstruct PEM
+  if (!key.includes("\n")) {
+    const b64 = key
+      .replace(/-----BEGIN PRIVATE KEY-----/g, "")
+      .replace(/-----END PRIVATE KEY-----/g, "")
+      .replace(/\s+/g, "");
+    const lines = (b64.match(/.{1,64}/g) || []).join("\n");
+    key = `-----BEGIN PRIVATE KEY-----\n${lines}\n-----END PRIVATE KEY-----`;
+  }
+  return key;
+}
+
+const APPLE_PRIVATE_KEY = normalizeApplePrivateKey(APPLE_PRIVATE_KEY_RAW);
 // Apple web callback — production only, so always use knockcalendar.com
 const APPLE_WEB_REDIRECT_URI = "https://knockcalendar.com/auth/apple-web-callback";
 
