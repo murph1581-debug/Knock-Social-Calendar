@@ -1,33 +1,10 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { ArrowRight, Mail, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import knockIcon from "@assets/generated_images/orange_door_opening_icon.png";
 import { useQueryClient } from "@tanstack/react-query";
-
-declare global {
-  interface Window {
-    google?: {
-      accounts: {
-        id: {
-          initialize: (config: any) => void;
-          renderButton: (element: HTMLElement, config: any) => void;
-          prompt: (callback?: (notification: any) => void) => void;
-        };
-      };
-    };
-  }
-}
-
-const GOOGLE_CLIENT_ID = "370005939818-afv7j4fh3hc6rv10u1fpgofq88nvtgb1.apps.googleusercontent.com";
-
-function isIOSSafari(): boolean {
-  const ua = navigator.userAgent;
-  const isIOS = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  const isSafari = /Safari/.test(ua) && !/CriOS|FxiOS|OPiOS|EdgiOS|Chrome/.test(ua);
-  return isIOS && isSafari;
-}
 
 function isWebView(): boolean {
   if (typeof window !== "undefined" && (window as any).ReactNativeWebView) return true;
@@ -37,110 +14,30 @@ function isWebView(): boolean {
   return false;
 }
 
-type AuthStep = "initial" | "email" | "otp";
-
-function GoogleSignInButton({ onCredential }: { onCredential: (credential: string) => void }) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const [ready, setReady] = useState(false);
-  const renderedWidthRef = useRef<number>(0);
-
-  useEffect(() => {
-    const render = () => {
-      if (window.google?.accounts?.id && containerRef.current) {
-        const width = containerRef.current.offsetWidth;
-        if (width < 10) return;
-        if (width === renderedWidthRef.current) return;
-        renderedWidthRef.current = width;
-        window.google.accounts.id.initialize({
-          client_id: GOOGLE_CLIENT_ID,
-          callback: (response: { credential: string }) => onCredential(response.credential),
-        });
-        window.google.accounts.id.renderButton(containerRef.current, {
-          type: "standard",
-          shape: "pill",
-          size: "large",
-          width: width,
-          text: "continue_with",
-          theme: "outline",
-        });
-        setReady(true);
-      }
-    };
-
-    const interval = setInterval(() => {
-      if (window.google?.accounts?.id && containerRef.current && containerRef.current.offsetWidth > 10) {
-        render();
-        clearInterval(interval);
-      }
-    }, 100);
-
-    let resizeObserver: ResizeObserver | null = null;
-    if (containerRef.current) {
-      resizeObserver = new ResizeObserver(() => render());
-      resizeObserver.observe(containerRef.current);
-    }
-
-    return () => {
-      clearInterval(interval);
-      resizeObserver?.disconnect();
-    };
-  }, [onCredential]);
-
-  return (
-    <div data-testid="button-google-signin" className="w-full">
-      <div
-        ref={containerRef}
-        className="w-full flex items-center justify-center [&>div]:!w-full [&_iframe]:!w-full"
-        style={{ minHeight: 44 }}
-      />
-      {!ready && (
-        <Button
-          type="button"
-          size="lg"
-          variant="outline"
-          className="w-full h-14 text-lg rounded-full border-2 border-orange-200 bg-white text-gray-400 cursor-wait"
-          disabled
-        >
-          <Loader2 className="w-5 h-5 animate-spin mr-3" />
-          Loading Google...
-        </Button>
-      )}
-    </div>
-  );
+function getGoogleInitUrl(): string {
+  // iOS native app WebView — redirect to knock:// deep link, not web
+  if (isWebView()) {
+    return "https://knockcalendar.com/auth/google-mobile-init";
+  }
+  const registeredOrigins = ["knockcalendar.com", "social-sync-knock-murph1581.replit.app"];
+  const onRegisteredOrigin = registeredOrigins.some(o => window.location.hostname.endsWith(o));
+  if (onRegisteredOrigin) {
+    return "/auth/google-mobile-init?platform=web";
+  }
+  // Unregistered origin (dev workspace, etc.) — bounce through the registered domain
+  // so Google sees a trusted Referer and the redirect_uri is already registered
+  return "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-init?platform=web";
 }
+
+type AuthStep = "initial" | "email" | "otp";
 
 export default function Landing() {
   const [step, setStep] = useState<AuthStep>("initial");
   const [email, setEmail] = useState("");
   const [otp, setOtp] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [error, setError] = useState("");
   const queryClient = useQueryClient();
-  const [useServerOAuth, setUseServerOAuth] = useState(false);
-  const [inWebView, setInWebView] = useState(false);
-
-  useEffect(() => {
-    const wv = isWebView();
-    setInWebView(wv);
-    const registeredOrigins = ["knockcalendar.com", "social-sync-knock-murph1581.replit.app"];
-    const onRegisteredOrigin = registeredOrigins.some(o => window.location.hostname.endsWith(o));
-    setUseServerOAuth(wv || isIOSSafari() || !onRegisteredOrigin);
-  }, []);
-
-  function getGoogleInitUrl(): string {
-    if (inWebView) {
-      return "https://knockcalendar.com/auth/google-mobile-init";
-    }
-    const registeredOrigins = ["knockcalendar.com", "social-sync-knock-murph1581.replit.app"];
-    const onRegisteredOrigin = registeredOrigins.some(o => window.location.hostname.endsWith(o));
-    if (onRegisteredOrigin) {
-      return "/auth/google-mobile-init?platform=web";
-    }
-    // On unregistered domains (worf.replit.dev etc.), navigate to the registered domain first
-    // so Google sees a trusted Referer header instead of the unregistered domain.
-    return "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-init?platform=web";
-  }
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -149,29 +46,6 @@ export default function Landing() {
       localStorage.setItem("mobile_jwt", token);
       window.history.replaceState({}, "", "/");
       queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-    }
-  }, [queryClient]);
-
-  const handleGoogleCredential = useCallback(async (credential: string) => {
-    setIsGoogleLoading(true);
-    setError("");
-    try {
-      const res = await fetch("/auth/google-mobile", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken: credential }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Google sign-in failed");
-        return;
-      }
-      localStorage.setItem("mobile_jwt", data.token);
-      await queryClient.invalidateQueries({ queryKey: ["/api/auth/user"] });
-    } catch {
-      setError("Something went wrong with Google sign-in.");
-    } finally {
-      setIsGoogleLoading(false);
     }
   }, [queryClient]);
 
@@ -259,21 +133,17 @@ export default function Landing() {
               >
                 Log In
               </Button>
-              {useServerOAuth ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  variant="outline"
-                  className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
-                  onClick={() => { window.location.href = getGoogleInitUrl(); }}
-                  data-testid="button-google-signin-ios"
-                >
-                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
-                  Continue with Google
-                </Button>
-              ) : (
-                <GoogleSignInButton onCredential={handleGoogleCredential} />
-              )}
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
+                onClick={() => { window.location.href = getGoogleInitUrl(); }}
+                data-testid="button-google-signin"
+              >
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
+                Continue with Google
+              </Button>
               <Button 
                 size="lg" 
                 variant="outline" 
@@ -306,21 +176,17 @@ export default function Landing() {
                   data-testid="input-email"
                 />
               </div>
-              {useServerOAuth ? (
-                <Button
-                  type="button"
-                  size="lg"
-                  variant="outline"
-                  className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
-                  onClick={() => { window.location.href = getGoogleInitUrl(); }}
-                  data-testid="button-google-signin-ios-email"
-                >
-                  <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
-                  Continue with Google
-                </Button>
-              ) : (
-                <GoogleSignInButton onCredential={handleGoogleCredential} />
-              )}
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
+                onClick={() => { window.location.href = getGoogleInitUrl(); }}
+                data-testid="button-google-signin-email"
+              >
+                <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
+                Continue with Google
+              </Button>
               <div className="flex items-center gap-3">
                 <div className="flex-1 h-px bg-orange-200/60" />
                 <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">or</span>
