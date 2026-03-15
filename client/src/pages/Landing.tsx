@@ -20,7 +20,7 @@ declare global {
   }
 }
 
-const GOOGLE_CLIENT_ID = "370005939818-afv7j4fh3hc6rv10u1fpgofq88nvtgb1.apps.googleusercontent.com";
+const GOOGLE_CLIENT_ID = "370005939818-mkskdmoldpjjf64247pdpgr3holber0b.apps.googleusercontent.com";
 
 function isIOSSafari(): boolean {
   const ua = navigator.userAgent;

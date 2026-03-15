@@ -8,7 +8,7 @@ import { db } from "./db";
 import { users } from "@shared/models/auth";
 import { eq } from "drizzle-orm";
 
-const GOOGLE_WEB_CLIENT_ID = "370005939818-afv7j4fh3hc6rv10u1fpgofq88nvtgb1.apps.googleusercontent.com";
+const GOOGLE_WEB_CLIENT_ID = "370005939818-mkskdmoldpjjf64247pdpgr3holber0b.apps.googleusercontent.com";
 const GOOGLE_CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET || "";
 const googleClient = new OAuth2Client(GOOGLE_WEB_CLIENT_ID);
 
