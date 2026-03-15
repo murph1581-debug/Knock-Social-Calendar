@@ -14,8 +14,32 @@ const googleClient = new OAuth2Client(GOOGLE_WEB_CLIENT_ID);
 
 const JWT_SECRET = process.env.JWT_SECRET || "dev-secret-change-me";
 
+const APPLE_SERVICE_ID = process.env.APPLE_SERVICE_ID || "";
+const APPLE_TEAM_ID = process.env.APPLE_TEAM_ID || "";
+const APPLE_KEY_ID = process.env.APPLE_KEY_ID || "";
+const APPLE_PRIVATE_KEY_RAW = process.env.APPLE_PRIVATE_KEY || "";
+// Normalize literal \n in env var to real newlines
+const APPLE_PRIVATE_KEY = APPLE_PRIVATE_KEY_RAW.replace(/\\n/g, "\n");
+// Apple web callback — production only, so always use knockcalendar.com
+const APPLE_WEB_REDIRECT_URI = "https://knockcalendar.com/auth/apple-web-callback";
+
+function generateAppleClientSecret(): string {
+  return jwt.sign(
+    {
+      iss: APPLE_TEAM_ID,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 15777000,
+      aud: "https://appleid.apple.com",
+      sub: APPLE_SERVICE_ID,
+    },
+    APPLE_PRIVATE_KEY,
+    { algorithm: "ES256", keyid: APPLE_KEY_ID }
+  );
+}
+
 const otpStore = new Map<string, { code: string; expiresAt: number }>();
 const oauthStateStore = new Map<string, { createdAt: number; platform?: string }>();
+const appleStateStore = new Map<string, { createdAt: number }>();
 
 function generateCode(): string {
   return String(Math.floor(100000 + Math.random() * 900000));
@@ -419,6 +443,130 @@ export function registerOtpRoutes(app: Express) {
       console.error("[Google OAuth callback] Error during token exchange/verification:", err.message || err);
       console.error("[Google OAuth callback] Full error:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
       res.status(500).send("Authentication failed. Please try again.");
+    }
+  });
+
+  // ── Apple domain verification (required for Sign In with Apple on web) ──
+  app.get("/.well-known/apple-developer-domain-association.txt", (req, res) => {
+    const content = process.env.APPLE_DOMAIN_VERIFICATION || "";
+    if (!content) {
+      return res.status(404).send("Not found");
+    }
+    res.type("text/plain").send(content);
+  });
+
+  // ── Apple Sign In (web) ──────────────────────────────────────────────────
+
+  app.get("/auth/apple-web-init", (req, res) => {
+    if (!APPLE_SERVICE_ID || !APPLE_TEAM_ID || !APPLE_KEY_ID || !APPLE_PRIVATE_KEY) {
+      console.error("[Apple web] Missing required Apple env vars");
+      return res.status(500).send("Apple Sign In is not configured on this server.");
+    }
+
+    const state = crypto.randomBytes(32).toString("hex");
+    appleStateStore.set(state, { createdAt: Date.now() });
+    setTimeout(() => appleStateStore.delete(state), 60 * 60 * 1000);
+
+    const params = new URLSearchParams({
+      client_id: APPLE_SERVICE_ID,
+      redirect_uri: APPLE_WEB_REDIRECT_URI,
+      response_type: "code",
+      scope: "name email",
+      state,
+      response_mode: "form_post",
+    });
+
+    console.log(`[Apple web init] Redirecting to Apple with redirect_uri=${APPLE_WEB_REDIRECT_URI}`);
+    res.redirect(`https://appleid.apple.com/auth/authorize?${params.toString()}`);
+  });
+
+  // Apple sends a POST with form-encoded body
+  app.post("/auth/apple-web-callback", async (req, res) => {
+    const { code, state, error, user: userJson } = req.body;
+
+    console.log("[Apple web callback] received params:", {
+      code: code ? "present" : "missing",
+      state: state ? `${(state as string).substring(0, 8)}...` : "missing",
+      error,
+      user: userJson ? "present" : "missing",
+    });
+
+    if (error) {
+      console.error("[Apple web callback] Apple returned error:", error);
+      return res.redirect("/?error=apple_cancelled");
+    }
+
+    if (!code || !state) {
+      console.error("[Apple web callback] Missing code or state");
+      return res.redirect("/?error=apple_missing_params");
+    }
+
+    const stateRecord = appleStateStore.get(state as string);
+    if (!stateRecord) {
+      console.error("[Apple web callback] Invalid state");
+      return res.redirect("/?error=apple_invalid_state");
+    }
+    appleStateStore.delete(state as string);
+
+    try {
+      const clientSecret = generateAppleClientSecret();
+
+      const tokenRes = await fetch("https://appleid.apple.com/auth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: new URLSearchParams({
+          client_id: APPLE_SERVICE_ID,
+          client_secret: clientSecret,
+          code: code as string,
+          grant_type: "authorization_code",
+          redirect_uri: APPLE_WEB_REDIRECT_URI,
+        }).toString(),
+      });
+
+      const tokenData = await tokenRes.json() as any;
+      console.log("[Apple web callback] Token exchange status:", tokenRes.status, tokenData.error || "ok");
+
+      if (!tokenRes.ok || !tokenData.id_token) {
+        console.error("[Apple web callback] Token exchange failed:", tokenData);
+        return res.redirect("/?error=apple_token_failed");
+      }
+
+      const idTokenPayload = jwt.decode(tokenData.id_token) as any;
+      if (!idTokenPayload) {
+        return res.redirect("/?error=apple_invalid_token");
+      }
+
+      const appleId = idTokenPayload.sub as string;
+      const email = (idTokenPayload.email || `${appleId}@privaterelay.appleid.com`).toLowerCase();
+
+      // Apple only sends name on very first sign-in
+      let firstName = "";
+      let lastName = "";
+      if (userJson) {
+        try {
+          const parsed = typeof userJson === "string" ? JSON.parse(userJson) : userJson;
+          firstName = parsed?.name?.firstName || "";
+          lastName = parsed?.name?.lastName || "";
+        } catch {}
+      }
+
+      console.log(`[Apple web callback] Authenticated: ${email} (appleId=${appleId})`);
+
+      let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+      if (!user) {
+        console.log(`[Apple web callback] Creating new user for ${email}`);
+        [user] = await db
+          .insert(users)
+          .values({ id: `apple-${appleId}`, email, firstName, lastName, profileImageUrl: "" })
+          .returning();
+      }
+
+      const token = jwt.sign({ email, type: "apple" }, JWT_SECRET, { expiresIn: "7d" });
+      console.log(`[Apple web callback] JWT generated, redirecting to app`);
+      res.redirect(`/?token=${encodeURIComponent(token)}`);
+    } catch (err: any) {
+      console.error("[Apple web callback] Error:", err.message || err);
+      res.redirect("/?error=apple_server_error");
     }
   });
 }
