@@ -128,6 +128,20 @@ export default function Landing() {
     setUseServerOAuth(wv || isIOSSafari() || !onRegisteredOrigin);
   }, []);
 
+  function getGoogleInitUrl(): string {
+    if (inWebView) {
+      return "https://knockcalendar.com/auth/google-mobile-init";
+    }
+    const registeredOrigins = ["knockcalendar.com", "social-sync-knock-murph1581.replit.app"];
+    const onRegisteredOrigin = registeredOrigins.some(o => window.location.hostname.endsWith(o));
+    if (onRegisteredOrigin) {
+      return "/auth/google-mobile-init?platform=web";
+    }
+    // On unregistered domains (worf.replit.dev etc.), navigate to the registered domain first
+    // so Google sees a trusted Referer header instead of the unregistered domain.
+    return "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-init?platform=web";
+  }
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const token = params.get("token");
@@ -251,7 +265,7 @@ export default function Landing() {
                   size="lg"
                   variant="outline"
                   className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
-                  onClick={() => { window.location.href = inWebView ? "https://knockcalendar.com/auth/google-mobile-init" : "/auth/google-mobile-init?platform=web"; }}
+                  onClick={() => { window.location.href = getGoogleInitUrl(); }}
                   data-testid="button-google-signin-ios"
                 >
                   <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
@@ -298,7 +312,7 @@ export default function Landing() {
                   size="lg"
                   variant="outline"
                   className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white"
-                  onClick={() => { window.location.href = inWebView ? "https://knockcalendar.com/auth/google-mobile-init" : "/auth/google-mobile-init?platform=web"; }}
+                  onClick={() => { window.location.href = getGoogleInitUrl(); }}
                   data-testid="button-google-signin-ios-email"
                 >
                   <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
