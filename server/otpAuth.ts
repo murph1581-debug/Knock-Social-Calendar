@@ -255,15 +255,37 @@ export function registerOtpRoutes(app: Express) {
     }
   });
 
+  const REGISTERED_CALLBACK_URLS: Record<string, string> = {
+    "knockcalendar.com": "https://knockcalendar.com/auth/google-mobile-callback",
+    "www.knockcalendar.com": "https://knockcalendar.com/auth/google-mobile-callback",
+    "social-sync-knock-murph1581.replit.app": "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-callback",
+  };
+
   function getOAuthRedirectUri(req: any): string {
-    const protocol = req.headers["x-forwarded-proto"] || req.protocol;
-    const host = req.headers["x-forwarded-host"] || req.get("host");
-    // Replit workspace preview URLs (*.worf.replit.dev) are not registered in Google Cloud Console.
-    // Normalize them to the registered dev deployment URL.
-    if (typeof host === "string" && host.includes(".worf.replit.dev")) {
-      return "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-callback";
+    const rawHost = req.headers["x-forwarded-host"] || req.get("host") || "";
+    const host = Array.isArray(rawHost) ? rawHost[0] : rawHost;
+    const referer = (req.headers["referer"] as string) || "";
+
+    console.log(`[getOAuthRedirectUri] host="${host}" referer="${referer}"`);
+
+    // Check if the host exactly matches a registered callback URL
+    if (REGISTERED_CALLBACK_URLS[host]) {
+      console.log(`[getOAuthRedirectUri] matched host: ${REGISTERED_CALLBACK_URLS[host]}`);
+      return REGISTERED_CALLBACK_URLS[host];
     }
-    return `${protocol}://${host}/auth/google-mobile-callback`;
+
+    // Check referer for known origins (handles cases where host is localhost or worf.replit.dev)
+    for (const [domain, callbackUrl] of Object.entries(REGISTERED_CALLBACK_URLS)) {
+      if (referer.includes(domain)) {
+        console.log(`[getOAuthRedirectUri] matched referer domain "${domain}": ${callbackUrl}`);
+        return callbackUrl;
+      }
+    }
+
+    // Default fallback: use the Replit dev URL (registered in Google Cloud Console)
+    const fallback = "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-callback";
+    console.log(`[getOAuthRedirectUri] no match, using fallback: ${fallback} (host="${host}")`);
+    return fallback;
   }
 
   app.get("/auth/google-mobile-init", (req, res) => {
