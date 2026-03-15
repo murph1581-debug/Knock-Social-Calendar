@@ -258,6 +258,11 @@ export function registerOtpRoutes(app: Express) {
   function getOAuthRedirectUri(req: any): string {
     const protocol = req.headers["x-forwarded-proto"] || req.protocol;
     const host = req.headers["x-forwarded-host"] || req.get("host");
+    // Replit workspace preview URLs (*.worf.replit.dev) are not registered in Google Cloud Console.
+    // Normalize them to the registered dev deployment URL.
+    if (typeof host === "string" && host.includes(".worf.replit.dev")) {
+      return "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-callback";
+    }
     return `${protocol}://${host}/auth/google-mobile-callback`;
   }
 
