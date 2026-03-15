@@ -30,6 +30,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   const [isSearching, setIsSearching] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
   const [isGroupsOpen, setIsGroupsOpen] = useState(true);
+  const [isFriendsOpen, setIsFriendsOpen] = useState(true);
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
   const [addingToGroupId, setAddingToGroupId] = useState<number | null>(null);
   const [removingMember, setRemovingMember] = useState<{ groupId: number; friendId: string; friendName: string } | null>(null);
@@ -352,63 +353,70 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             </CollapsibleContent>
           </Collapsible>
 
-          {/* Active Friends */}
-          <div className="space-y-2">
-            <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-              Friends ({friends.length})
-            </h3>
-            {friends.map(friendship => (
-              <button 
-                type="button"
-                key={friendship.id}
-                onClick={() => onSelectFriend(friendship.friend)}
-                onTouchStart={handleTouchStart}
-                onTouchMove={handleTouchMove}
-                onTouchEnd={handleTouchEnd(() => onSelectFriend(friendship.friend))}
-                className={`
-                  group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all w-full text-left touch-manipulation
-                  ${selectedFriendId === friendship.friend.id 
-                    ? "bg-primary/10 border-primary/20 border shadow-sm" 
-                    : "border border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"}
-                `}
-                data-testid={`friend-${friendship.friend.id}`}
-              >
-                <div className="flex items-center gap-3 overflow-hidden">
-                  <Avatar className="w-9 h-9 border-2 border-white shadow-sm">
-                    <AvatarImage src={friendship.friend.profileImageUrl || undefined} />
-                    <AvatarFallback>{(friendship.friend.username || friendship.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
-                  </Avatar>
-                  <div className="truncate">
-                    <div className="text-sm font-medium leading-none">
-                      {friendship.friend.username || `${friendship.friend.firstName || ''} ${friendship.friend.lastName || ''}`.trim() || friendship.friend.email?.split('@')[0]}
-                    </div>
-                    <div className="text-[10px] text-muted-foreground mt-1">
-                      Tap to view calendar
+          {/* Friends Section */}
+          <Collapsible open={isFriendsOpen} onOpenChange={setIsFriendsOpen}>
+            <CollapsibleTrigger asChild>
+              <button className="flex items-center gap-2 w-full text-left mb-3" data-testid="button-toggle-friends">
+                {isFriendsOpen ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+                <h3 className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                  Friends ({friends.length})
+                </h3>
+              </button>
+            </CollapsibleTrigger>
+            <CollapsibleContent className="space-y-2">
+              {friends.map(friendship => (
+                <button 
+                  type="button"
+                  key={friendship.id}
+                  onClick={() => onSelectFriend(friendship.friend)}
+                  onTouchStart={handleTouchStart}
+                  onTouchMove={handleTouchMove}
+                  onTouchEnd={handleTouchEnd(() => onSelectFriend(friendship.friend))}
+                  className={`
+                    group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all w-full text-left touch-manipulation
+                    ${selectedFriendId === friendship.friend.id 
+                      ? "bg-primary/10 border-primary/20 border shadow-sm" 
+                      : "border border-transparent hover:bg-gray-100 dark:hover:bg-gray-800"}
+                  `}
+                  data-testid={`friend-${friendship.friend.id}`}
+                >
+                  <div className="flex items-center gap-3 overflow-hidden">
+                    <Avatar className="w-9 h-9 border-2 border-white shadow-sm">
+                      <AvatarImage src={friendship.friend.profileImageUrl || undefined} />
+                      <AvatarFallback>{(friendship.friend.username || friendship.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <div className="truncate">
+                      <div className="text-sm font-medium leading-none">
+                        {friendship.friend.username || `${friendship.friend.firstName || ''} ${friendship.friend.lastName || ''}`.trim() || friendship.friend.email?.split('@')[0]}
+                      </div>
+                      <div className="text-[10px] text-muted-foreground mt-1">
+                        Tap to view calendar
+                      </div>
                     </div>
                   </div>
-                </div>
-                
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (confirm("Remove friend?")) removeFriend(friendship.id);
-                  }}
-                  data-testid={`button-remove-friend-${friendship.id}`}
-                >
-                  <Trash2 className="w-3 h-3" />
-                </Button>
-              </button>
-            ))}
+                  
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (confirm("Remove friend?")) removeFriend(friendship.id);
+                    }}
+                    data-testid={`button-remove-friend-${friendship.id}`}
+                  >
+                    <Trash2 className="w-3 h-3" />
+                  </Button>
+                </button>
+              ))}
 
-            {friends.length === 0 && (
-              <div className="text-center py-8 text-muted-foreground text-sm">
-                No friends yet. <br/>Start searching above!
-              </div>
-            )}
-          </div>
+              {friends.length === 0 && (
+                <div className="text-center py-8 text-muted-foreground text-sm">
+                  No friends yet. <br/>Start searching above!
+                </div>
+              )}
+            </CollapsibleContent>
+          </Collapsible>
         </div>
       </ScrollArea>
 
