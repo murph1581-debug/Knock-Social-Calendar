@@ -39,10 +39,39 @@ export default function Landing() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
   const [showApple, setShowApple] = useState(false);
+  const [isNativeWebView, setIsNativeWebView] = useState(false);
   const queryClient = useQueryClient();
 
   useEffect(() => {
-    setShowApple(isOnProductionOrigin() && !isWebView());
+    // Show Apple button for regular production-origin browsers immediately
+    if (isOnProductionOrigin() && !isWebView()) {
+      setShowApple(true);
+      return;
+    }
+
+    // For TestFlight/WebView: ReactNativeWebView bridge may not be injected yet
+    // at the time this effect first runs. Poll for it for up to 2 seconds.
+    const checkBridge = () => {
+      if ((window as any).ReactNativeWebView) {
+        setIsNativeWebView(true);
+        setShowApple(true);
+        return true;
+      }
+      return false;
+    };
+
+    if (checkBridge()) return;
+
+    let attempts = 0;
+    const maxAttempts = 20;
+    const interval = setInterval(() => {
+      attempts++;
+      if (checkBridge() || attempts >= maxAttempts) {
+        clearInterval(interval);
+      }
+    }, 100);
+
+    return () => clearInterval(interval);
   }, []);
 
   useEffect(() => {
@@ -166,7 +195,13 @@ export default function Landing() {
                   size="lg"
                   variant="outline"
                   className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-gray-300 bg-black text-white hover:bg-gray-900"
-                  onClick={() => { window.location.href = "/auth/apple-web-init"; }}
+                  onClick={() => {
+                    if (isNativeWebView && (window as any).ReactNativeWebView) {
+                      (window as any).ReactNativeWebView.postMessage("apple-login");
+                    } else {
+                      window.location.href = "/auth/apple-web-init";
+                    }
+                  }}
                   data-testid="button-apple-signin"
                 >
                   <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24" fill="currentColor">
@@ -225,7 +260,13 @@ export default function Landing() {
                   size="lg"
                   variant="outline"
                   className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-gray-300 bg-black text-white hover:bg-gray-900"
-                  onClick={() => { window.location.href = "/auth/apple-web-init"; }}
+                  onClick={() => {
+                    if (isNativeWebView && (window as any).ReactNativeWebView) {
+                      (window as any).ReactNativeWebView.postMessage("apple-login");
+                    } else {
+                      window.location.href = "/auth/apple-web-init";
+                    }
+                  }}
                   data-testid="button-apple-signin-email"
                 >
                   <svg className="w-5 h-5 mr-3" viewBox="0 0 24 24" fill="currentColor">
