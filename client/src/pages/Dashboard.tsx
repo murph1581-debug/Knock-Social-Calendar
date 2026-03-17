@@ -1034,7 +1034,11 @@ export default function Dashboard() {
               onClick={handleSaveProfile}
               disabled={
                 isUpdatingProfile ||
-                (isUsernameChanged && (isCheckingUsername || usernameAvailability?.available === false))
+                (isUsernameChanged && (
+                  debouncedUsername !== profileUsername ||
+                  isCheckingUsername ||
+                  usernameAvailability?.available !== true
+                ))
               }
               data-testid="button-save-profile"
             >
