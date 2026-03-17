@@ -449,12 +449,80 @@ export function registerOtpRoutes(app: Express) {
       );
 
       const isWebPlatform = stateRecord.platform === "web";
-      const redirectUrl = isWebPlatform
-        ? `/?token=${encodeURIComponent(token)}`
-        : `knock://auth?token=${encodeURIComponent(token)}`;
       console.log(`[Google OAuth callback] JWT generated (length=${token.length}, first10=${token.substring(0, 10)}), platform=${stateRecord.platform}`);
-      console.log(`[Google OAuth callback] Redirect URL (length=${redirectUrl.length}): ${redirectUrl}`);
-      res.redirect(redirectUrl);
+
+      if (isWebPlatform) {
+        const redirectUrl = `/?token=${encodeURIComponent(token)}`;
+        console.log(`[Google OAuth callback] Web platform, redirecting to: ${redirectUrl}`);
+        res.redirect(redirectUrl);
+      } else {
+        // Mobile/WebView: serve an HTML bridge page instead of a bare knock:// redirect.
+        // A bare redirect leaves the WebView blank (iOS intercepts knock:// before it loads),
+        // causing the black screen. This page keeps the WebView occupied, fires the deep link
+        // to save the token natively, saves it to localStorage as a backup, then navigates
+        // the WebView back to the app so it shows the logged-in state immediately.
+        const encodedToken = encodeURIComponent(token);
+        console.log(`[Google OAuth callback] Mobile platform, serving bridge page`);
+        res.setHeader("Content-Type", "text/html");
+        res.send(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Logging you in...</title>
+  <style>
+    body {
+      margin: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: #0f172a;
+      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+      color: #94a3b8;
+      font-size: 16px;
+    }
+    .spinner {
+      width: 32px;
+      height: 32px;
+      border: 3px solid #334155;
+      border-top-color: #6366f1;
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto 16px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .container { text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="spinner"></div>
+    <p>Logging you in&hellip;</p>
+  </div>
+  <script>
+    var token = "${token.replace(/"/g, '\\"')}";
+    // Save to localStorage so the web app picks it up on navigation
+    try { localStorage.setItem("mobile_jwt", token); } catch(e) {}
+    // Fire the deep link via a hidden iframe so the Expo native layer can save it
+    // to AsyncStorage WITHOUT navigating away from this page (using window.location.href
+    // for a custom scheme can interrupt the page and prevent the timeout below).
+    try {
+      var iframe = document.createElement("iframe");
+      iframe.style.display = "none";
+      iframe.src = "knock://auth?token=${encodedToken}";
+      document.body.appendChild(iframe);
+      setTimeout(function() { document.body.removeChild(iframe); }, 500);
+    } catch(e) {}
+    // After a short delay, navigate the WebView to the main app.
+    // Token is already in localStorage so the app will show the logged-in state.
+    setTimeout(function() {
+      window.location.replace("/?loggedIn=1");
+    }, 800);
+  </script>
+</body>
+</html>`);
+      }
     } catch (err: any) {
       console.error("[Google OAuth callback] Error during token exchange/verification:", err.message || err);
       console.error("[Google OAuth callback] Full error:", JSON.stringify(err, Object.getOwnPropertyNames(err)));
