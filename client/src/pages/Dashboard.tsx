@@ -70,6 +70,7 @@ export default function Dashboard() {
   const [pendingEventUserId, setPendingEventUserId] = useState<string | null>(null);
   const [pendingEventType, setPendingEventType] = useState<string | null>(null);
   const [isFriendProfileOpen, setIsFriendProfileOpen] = useState(false);
+  const [isConfirmUsernameChangeOpen, setIsConfirmUsernameChangeOpen] = useState(false);
   
   const [condensedView, setCondensedView] = useState(() => {
     return localStorage.getItem("knockCondensedView") === "true";
@@ -436,23 +437,42 @@ export default function Dashboard() {
     setIsMobileSidebarOpen(false);
   };
 
-  const handleSaveProfile = () => {
+  const doSaveProfile = () => {
     const updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string } = {
       firstName: profileFirstName,
       lastName: profileLastName,
       profileImageUrl: profileImageUrl,
     };
-    
+
     if (isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && usernameAvailability?.available) {
       updates.username = profileUsername;
     }
-    
-    updateProfile(updates);
-    setIsProfileDialogOpen(false);
-    toast({
-      title: "Profile updated",
-      description: "Your profile has been saved successfully.",
+
+    updateProfile(updates, {
+      onSuccess: () => {
+        setIsProfileDialogOpen(false);
+        toast({
+          title: "Profile updated",
+          description: "Your changes have been saved.",
+        });
+      },
+      onError: () => {
+        toast({
+          title: "Save failed",
+          description: "Could not save your profile. Please try again.",
+          variant: "destructive",
+        });
+      },
     });
+  };
+
+  const handleSaveProfile = () => {
+    // If the username is changing, show a confirmation first
+    if (isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && usernameAvailability?.available) {
+      setIsConfirmUsernameChangeOpen(true);
+      return;
+    }
+    doSaveProfile();
   };
 
   const handleAddEvent = () => {
@@ -1010,8 +1030,45 @@ export default function Dashboard() {
             <Button variant="outline" onClick={() => setIsProfileDialogOpen(false)} data-testid="button-cancel-profile">
               Cancel
             </Button>
-            <Button onClick={handleSaveProfile} disabled={isUpdatingProfile} data-testid="button-save-profile">
+            <Button
+              onClick={handleSaveProfile}
+              disabled={
+                isUpdatingProfile ||
+                (isUsernameChanged && (isCheckingUsername || usernameAvailability?.available === false))
+              }
+              data-testid="button-save-profile"
+            >
               {isUpdatingProfile ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Username Change Confirmation Dialog */}
+      <Dialog open={isConfirmUsernameChangeOpen} onOpenChange={setIsConfirmUsernameChangeOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Change Username?</DialogTitle>
+            <DialogDescription>
+              You're changing your username from <strong>@{user?.username}</strong> to <strong>@{profileUsername}</strong>.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2 space-y-2 text-sm text-muted-foreground">
+            <p>• All your friends, events, and invites stay exactly the same — only your display name changes.</p>
+            <p>• Your old username <strong>@{user?.username}</strong> will become available for anyone else to claim.</p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setIsConfirmUsernameChangeOpen(false)} data-testid="button-cancel-username-change">
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setIsConfirmUsernameChangeOpen(false);
+                doSaveProfile();
+              }}
+              data-testid="button-confirm-username-change"
+            >
+              Yes, change it
             </Button>
           </DialogFooter>
         </DialogContent>
