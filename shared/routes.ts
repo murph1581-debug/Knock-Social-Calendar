@@ -475,6 +475,63 @@ export const api = {
     },
   },
 
+  // Event Messages
+  eventMessages: {
+    list: {
+      method: 'GET' as const,
+      path: '/api/calendar/:entryId/messages',
+      responses: {
+        200: z.array(z.any()),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    create: {
+      method: 'POST' as const,
+      path: '/api/calendar/:entryId/messages',
+      input: z.object({
+        content: z.string().min(1),
+        notifyAttendees: z.boolean().optional().default(true),
+      }),
+      responses: {
+        201: z.any(),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    update: {
+      method: 'PUT' as const,
+      path: '/api/calendar/:entryId/messages/:id',
+      input: z.object({
+        content: z.string().min(1),
+        notifyAttendees: z.boolean().optional().default(false),
+      }),
+      responses: {
+        200: z.any(),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    delete: {
+      method: 'DELETE' as const,
+      path: '/api/calendar/:entryId/messages/:id',
+      responses: {
+        204: z.void(),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+    remindRsvp: {
+      method: 'POST' as const,
+      path: '/api/calendar/:entryId/remind-rsvp',
+      responses: {
+        200: z.object({ sent: z.number() }),
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
+  },
+
   // Push Notifications
   push: {
     vapidKey: {

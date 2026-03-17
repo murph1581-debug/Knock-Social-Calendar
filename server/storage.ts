@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems, pushSubscriptions,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription,
+  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems, pushSubscriptions, eventMessages,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
   type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem
 } from "@shared/schema";
@@ -95,6 +95,12 @@ export interface IStorage {
   getPushSubscriptions(userId: string): Promise<PushSubscription[]>;
   deletePushSubscription(endpoint: string): Promise<boolean>;
   getAllPushSubscriptionsForUsers(userIds: string[]): Promise<PushSubscription[]>;
+
+  // Event messages
+  getEventMessages(entryId: number): Promise<EventMessage[]>;
+  createEventMessage(entryId: number, hostId: string, content: string): Promise<EventMessage>;
+  updateEventMessage(id: number, entryId: number, content: string): Promise<EventMessage | undefined>;
+  deleteEventMessage(id: number, entryId: number): Promise<boolean>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1170,6 +1176,36 @@ export class DatabaseStorage implements IStorage {
     return db.select()
       .from(pushSubscriptions)
       .where(inArray(pushSubscriptions.userId, userIds));
+  }
+
+  // --- Event Messages ---
+  async getEventMessages(entryId: number): Promise<EventMessage[]> {
+    return db.select()
+      .from(eventMessages)
+      .where(eq(eventMessages.entryId, entryId))
+      .orderBy(eventMessages.createdAt);
+  }
+
+  async createEventMessage(entryId: number, hostId: string, content: string): Promise<EventMessage> {
+    const [msg] = await db.insert(eventMessages)
+      .values({ entryId, hostId, content })
+      .returning();
+    return msg;
+  }
+
+  async updateEventMessage(id: number, entryId: number, content: string): Promise<EventMessage | undefined> {
+    const [msg] = await db.update(eventMessages)
+      .set({ content, updatedAt: new Date() })
+      .where(and(eq(eventMessages.id, id), eq(eventMessages.entryId, entryId)))
+      .returning();
+    return msg;
+  }
+
+  async deleteEventMessage(id: number, entryId: number): Promise<boolean> {
+    const result = await db.delete(eventMessages)
+      .where(and(eq(eventMessages.id, id), eq(eventMessages.entryId, entryId)))
+      .returning({ id: eventMessages.id });
+    return result.length > 0;
   }
 }
 

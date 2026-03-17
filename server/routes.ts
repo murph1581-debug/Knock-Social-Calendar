@@ -7,6 +7,7 @@ import { isAuthenticated } from "./authMiddleware";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
 import { registerOtpRoutes } from "./otpAuth";
+import { authStorage } from "./replit_integrations/auth/storage";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -885,6 +886,130 @@ export async function registerRoutes(
       return res.status(404).json({ message: "Itinerary item not found" });
     }
     res.status(204).end();
+  });
+
+  // --- Event Messages ---
+
+  app.get(api.eventMessages.list.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { entryId } = req.params;
+    const numericEntryId = parseEntryId(entryId);
+    if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
+
+    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    if (!entry) return res.status(404).json({ message: "Event not found" });
+
+    const messages = await storage.getEventMessages(numericEntryId);
+    res.json(messages);
+  });
+
+  app.post(api.eventMessages.create.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { entryId } = req.params;
+    const numericEntryId = parseEntryId(entryId);
+    if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
+
+    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    if (!entry) return res.status(404).json({ message: "Event not found" });
+    if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can send messages" });
+
+    const { content, notifyAttendees } = api.eventMessages.create.input.parse(req.body);
+    const message = await storage.createEventMessage(numericEntryId, userId, content);
+
+    if (notifyAttendees && entry.attendees) {
+      const goingAttendeeIds = entry.attendees
+        .filter(a => a.status === 'going' || a.status === 'maybe')
+        .map(a => a.userId);
+      if (goingAttendeeIds.length > 0) {
+        const hostUser = await authStorage.getUser(userId);
+        sendPushNotification(goingAttendeeIds[0], {
+          title: `Message from ${hostUser?.username || 'Host'} about "${entry.title}"`,
+          body: content.length > 100 ? content.slice(0, 97) + '...' : content,
+          data: { type: 'event_message', entryId: numericEntryId },
+        });
+        for (const attendeeId of goingAttendeeIds.slice(1)) {
+          sendPushNotification(attendeeId, {
+            title: `Message from ${hostUser?.username || 'Host'} about "${entry.title}"`,
+            body: content.length > 100 ? content.slice(0, 97) + '...' : content,
+            data: { type: 'event_message', entryId: numericEntryId },
+          });
+        }
+      }
+    }
+
+    res.status(201).json(message);
+  });
+
+  app.put(api.eventMessages.update.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { entryId, id } = req.params;
+    const numericEntryId = parseEntryId(entryId);
+    if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
+
+    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    if (!entry) return res.status(404).json({ message: "Event not found" });
+    if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can edit messages" });
+
+    const { content, notifyAttendees } = api.eventMessages.update.input.parse(req.body);
+    const updated = await storage.updateEventMessage(Number(id), numericEntryId, content);
+    if (!updated) return res.status(404).json({ message: "Message not found" });
+
+    if (notifyAttendees && entry.attendees) {
+      const goingAttendeeIds = entry.attendees
+        .filter(a => a.status === 'going' || a.status === 'maybe')
+        .map(a => a.userId);
+      const hostUser = await authStorage.getUser(userId);
+      for (const attendeeId of goingAttendeeIds) {
+        sendPushNotification(attendeeId, {
+          title: `Updated message from ${hostUser?.username || 'Host'} about "${entry.title}"`,
+          body: content.length > 100 ? content.slice(0, 97) + '...' : content,
+          data: { type: 'event_message', entryId: numericEntryId },
+        });
+      }
+    }
+
+    res.json(updated);
+  });
+
+  app.delete(api.eventMessages.delete.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { entryId, id } = req.params;
+    const numericEntryId = parseEntryId(entryId);
+    if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
+
+    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    if (!entry) return res.status(404).json({ message: "Event not found" });
+    if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can delete messages" });
+
+    const deleted = await storage.deleteEventMessage(Number(id), numericEntryId);
+    if (!deleted) return res.status(404).json({ message: "Message not found" });
+    res.status(204).end();
+  });
+
+  app.post(api.eventMessages.remindRsvp.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { entryId } = req.params;
+    const numericEntryId = parseEntryId(entryId);
+    if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
+
+    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    if (!entry) return res.status(404).json({ message: "Event not found" });
+    if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can send reminders" });
+
+    const invitedIds = (entry.attendees || [])
+      .filter(a => a.status === 'invited')
+      .map(a => a.userId);
+
+    const hostUser = await authStorage.getUser(userId);
+    for (const attendeeId of invitedIds) {
+      sendPushNotification(attendeeId, {
+        title: `RSVP reminder: ${entry.title}`,
+        body: `${hostUser?.username || 'The host'} is asking you to RSVP for "${entry.title}"`,
+        data: { type: 'rsvp_reminder', entryId: numericEntryId },
+      });
+    }
+
+    res.json({ sent: invitedIds.length });
   });
 
   // --- Push Notifications ---

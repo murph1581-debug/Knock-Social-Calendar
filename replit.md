@@ -58,6 +58,17 @@ Knock is a social calendar application that enables users to coordinate schedule
 - **Username Editing**: Users can edit their username via the profile dialog (accessed by clicking their avatar)
 - **Search by Username**: Users can search for friends by username in addition to email
 
+### Event Messages (Host-to-Attendee)
+- **Messages Section**: Displayed inside EventDialog below description for existing "event" type entries
+- **Host Actions**: "Message Attendees" button opens a textarea; on send, optional push notification goes to all attendees
+- **Remind RSVP Button**: Visible to host only when event has `requiresRsvp=true` and at least one attendee still in `invited` status; triggers push notification reminders
+- **Edit Flow**: Host can edit messages; Save shows a confirmation dialog asking whether to re-notify guests ("Just Save" vs "Yes, Notify Guests")
+- **Delete**: Host can delete any message instantly
+- **Guest View**: Attendees/guests see the messages list (read-only); no host action buttons shown
+- **Backend Routes**: `/api/calendar/:entryId/messages` (GET/POST), `/api/calendar/:entryId/messages/:id` (PUT/DELETE), `/api/calendar/:entryId/remind-rsvp` (POST)
+- **DB Table**: `event_messages` (id, entry_id, host_id, content, created_at, updated_at)
+- **Hook**: `client/src/hooks/use-event-messages.ts`
+
 ### Event Itinerary
 - **Add Itinerary**: Event hosts and attendees with going/maybe status can add itinerary items (photo + description)
 - **Photo Upload**: Uses object storage integration for uploading itinerary photos
