@@ -109,7 +109,7 @@ type NotificationType =
   | { type: 'event_join'; data: any };
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markAllRead, deleteEventJoin, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
+  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, pendingRecommendations, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markAllRead, deleteEventJoin, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -166,7 +166,8 @@ export function UnifiedNotifications() {
     rsvpEvents.length + // RSVP invites are always "unread" until responded
     eventChanges.filter(c => !c.isRead).length +
     availabilityKnocks.filter(k => !k.isRead).length +
-    eventJoins.filter(j => !j.isRead).length;
+    eventJoins.filter(j => !j.isRead).length +
+    (pendingRecommendations.length > 0 ? 1 : 0); // 1 if any recommendations pending
   
   // Helper to check if a notification is read
   const isNotificationRead = (notification: NotificationType): boolean => {
@@ -604,13 +605,33 @@ export function UnifiedNotifications() {
           </div>
           
           <ScrollArea className="max-h-96">
-            {totalNotifications === 0 ? (
+            {totalNotifications === 0 && pendingRecommendations.length === 0 ? (
               <div className="p-6 text-center text-muted-foreground">
                 <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
                 <p className="text-sm">You're all caught up!</p>
               </div>
             ) : (
               <div>
+                {/* Pending friend recommendations — aggregate banner */}
+                {pendingRecommendations.length > 0 && (
+                  <div className="p-3 border-b bg-purple-50 dark:bg-purple-950/30" data-testid="friend-recommendations-banner">
+                    <div className="flex items-start gap-3">
+                      <div className="flex-shrink-0 w-10 h-10 rounded-full bg-purple-100 dark:bg-purple-900 flex items-center justify-center">
+                        <Users className="w-5 h-5 text-purple-600 dark:text-purple-300" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="font-medium text-sm text-purple-800 dark:text-purple-200">
+                          {pendingRecommendations.length === 1
+                            ? "1 friend suggestion waiting"
+                            : `${pendingRecommendations.length} friend suggestions waiting`}
+                        </p>
+                        <p className="text-xs text-purple-600 dark:text-purple-400 mt-0.5">
+                          Open the Friends panel to review and accept
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {allNotifications.map((notification, index) => (
                   <div 
                     key={`wrapper-${index}`} 

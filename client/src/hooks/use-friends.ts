@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
 import { authFetch } from "@/lib/queryClient";
-import type { FriendshipResponse, User } from "@shared/schema";
+import type { FriendshipResponse, User, FriendRecommendationResponse } from "@shared/schema";
 
 type FriendsResponse = {
   friends: FriendshipResponse[];
@@ -100,5 +100,72 @@ export function useFriends() {
     respondToRequest: respondMutation.mutate,
     removeFriend: deleteMutation.mutate,
     isProcessing: requestMutation.isPending || respondMutation.isPending || deleteMutation.isPending,
+  };
+}
+
+export function useRecommendations() {
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+
+  const { data: recommendations = [], isLoading } = useQuery<FriendRecommendationResponse[]>({
+    queryKey: ['/api/friends/recommendations'],
+    queryFn: async () => {
+      const res = await authFetch('/api/friends/recommendations');
+      if (!res.ok) throw new Error('Failed to fetch recommendations');
+      return res.json();
+    },
+    refetchInterval: 30000,
+  });
+
+  const sendRecommendationMutation = useMutation({
+    mutationFn: async ({ friendIdsToRecommend, shareWithIds }: { friendIdsToRecommend: string[]; shareWithIds: string[] }) => {
+      const res = await authFetch('/api/friends/recommend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ friendIdsToRecommend, shareWithIds }),
+      });
+      if (!res.ok) throw new Error('Failed to send recommendations');
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: 'Recommendations sent!', description: 'Your friends will be notified.' });
+      queryClient.invalidateQueries({ queryKey: ['/api/friends/recommendations'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to send recommendations', variant: 'destructive' });
+    },
+  });
+
+  const respondMutation = useMutation({
+    mutationFn: async ({ id, action, recommendedUserId }: { id: number; action: 'accept' | 'decline'; recommendedUserId: string }) => {
+      const res = await authFetch(`/api/friends/recommendations/${id}/respond`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action, recommendedUserId }),
+      });
+      if (!res.ok) throw new Error('Failed to respond');
+      return res.json();
+    },
+    onSuccess: (_, variables) => {
+      if (variables.action === 'accept') {
+        toast({ title: 'Friend request sent!', description: "They'll see your request in their friends panel." });
+      }
+      queryClient.invalidateQueries({ queryKey: ['/api/friends/recommendations'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/friends'] });
+      queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
+    },
+    onError: () => {
+      toast({ title: 'Error', description: 'Failed to respond to recommendation', variant: 'destructive' });
+    },
+  });
+
+  return {
+    recommendations,
+    isLoading,
+    sendRecommendations: sendRecommendationMutation.mutate,
+    isSending: sendRecommendationMutation.isPending,
+    respondToRecommendation: respondMutation.mutate,
+    isResponding: respondMutation.isPending,
   };
 }

@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse } from "@shared/schema";
+import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse, FriendRecommendationResponse } from "@shared/schema";
 import { queryClient, apiRequest, authFetch } from "@/lib/queryClient";
 import { api, buildUrl } from "@shared/routes";
 
@@ -10,6 +10,7 @@ export type NotificationsData = {
   eventChanges: EventChangeNotificationResponse[];
   availabilityKnocks: AvailabilityKnockResponse[];
   eventJoins: EventJoinNotificationResponse[];
+  pendingRecommendations: FriendRecommendationResponse[];
 };
 
 export function useNotifications() {
@@ -129,6 +130,7 @@ export function useNotifications() {
     eventChanges: data?.eventChanges || [],
     availabilityKnocks: data?.availabilityKnocks || [],
     eventJoins: data?.eventJoins || [],
+    pendingRecommendations: data?.pendingRecommendations || [],
     isLoading,
     refetch,
     markEventChangeRead: markEventChangeReadMutation.mutate,

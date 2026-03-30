@@ -149,6 +149,16 @@ export const pushSubscriptions = pgTable("push_subscriptions", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Friend recommendations — User A recommends User B to User C (creates two rows, one per direction)
+export const friendRecommendations = pgTable("friend_recommendations", {
+  id: serial("id").primaryKey(),
+  recommenderId: varchar("recommender_id").notNull().references(() => users.id),
+  recommendedUserId: varchar("recommended_user_id").notNull().references(() => users.id),
+  recommendedToId: varchar("recommended_to_id").notNull().references(() => users.id),
+  status: text("status", { enum: ["pending", "accepted", "declined"] }).notNull().default("pending"),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // === SCHEMAS ===
 
 export const insertFriendshipSchema = createInsertSchema(friendships).omit({ 
@@ -248,6 +258,11 @@ export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
 export type EventMessage = typeof eventMessages.$inferSelect;
 export type InsertEventMessage = z.infer<typeof insertEventMessageSchema>;
+export type FriendRecommendation = typeof friendRecommendations.$inferSelect;
+export type FriendRecommendationResponse = FriendRecommendation & {
+  recommender: User;
+  recommendedUser: User;
+};
 
 // Response types
 export type FriendshipResponse = Friendship & { 

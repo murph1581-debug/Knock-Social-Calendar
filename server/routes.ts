@@ -86,6 +86,67 @@ export async function registerRoutes(
     res.status(204).end();
   });
 
+  // --- Friend Recommendations ---
+  app.post('/api/friends/recommend', isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { friendIdsToRecommend, shareWithIds } = z.object({
+      friendIdsToRecommend: z.array(z.string()).min(1),
+      shareWithIds: z.array(z.string()).min(1),
+    }).parse(req.body);
+    await storage.createRecommendations(userId, friendIdsToRecommend, shareWithIds);
+    // Send push notifications to both sides
+    const recommenderUser = await storage.getUser(userId);
+    const recommenderName = recommenderUser?.username || recommenderUser?.firstName || 'A friend';
+    const allRecipients = new Set([...friendIdsToRecommend, ...shareWithIds]);
+    for (const recipientId of allRecipients) {
+      sendPushNotification(recipientId, {
+        title: 'Friend Suggestion',
+        body: `${recommenderName} thinks you should connect with someone!`,
+        data: { type: 'friend_recommendation' },
+        tag: `recommendation-${userId}-${recipientId}`,
+      });
+    }
+    res.status(201).json({ message: 'Recommendations created' });
+  });
+
+  app.get('/api/friends/recommendations', isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const recs = await storage.getPendingRecommendations(userId);
+    res.json(recs);
+  });
+
+  app.post('/api/friends/recommendations/:id/respond', isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const id = Number(req.params.id);
+    const { action } = z.object({ action: z.enum(['accept', 'decline']) }).parse(req.body);
+    await storage.respondToRecommendation(id, userId, action);
+    if (action === 'accept') {
+      // Get the recommendation to know who to send a friend request to
+      const recs = await storage.getPendingRecommendations(userId);
+      // The recommendation was just marked accepted so re-fetch all to find it — use raw approach instead
+      // Send a friend request from userId to the recommendedUser
+      // We pass the recommendedUserId in the body as well for safety
+      const { recommendedUserId } = z.object({ recommendedUserId: z.string() }).parse(req.body);
+      try {
+        const friendship = await storage.createFriendRequest(userId, recommendedUserId);
+        // Notify the recommended person about the friend request
+        const sender = await storage.getUser(userId);
+        const senderName = sender?.username || sender?.firstName || 'Someone';
+        sendPushNotification(recommendedUserId, {
+          title: 'Friend Request',
+          body: `${senderName} wants to be your friend on Knock!`,
+          data: { type: 'friend_request', friendshipId: friendship.id },
+          tag: `friend-request-${friendship.id}`,
+        });
+        res.json({ friendship });
+      } catch {
+        res.json({ message: 'Recommendation accepted (already friends or request pending)' });
+      }
+    } else {
+      res.json({ message: 'Recommendation declined' });
+    }
+  });
+
   // --- Groups ---
 
   app.get(api.groups.list.path, isAuthenticated, async (req, res) => {
@@ -560,8 +621,11 @@ export async function registerRoutes(
     
     // Get event join notifications (when someone joins your event)
     const eventJoins = await storage.getEventJoinNotifications(userId);
+
+    // Get pending friend recommendations
+    const pendingRecommendations = await storage.getPendingRecommendations(userId);
     
-    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins });
+    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, pendingRecommendations });
   });
 
   // Mark event change notification as read

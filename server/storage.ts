@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems, pushSubscriptions, eventMessages,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage,
+  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage, type FriendRecommendation, type FriendRecommendationResponse,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
   type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem
 } from "@shared/schema";
@@ -101,6 +101,11 @@ export interface IStorage {
   createEventMessage(entryId: number, hostId: string, content: string): Promise<EventMessage>;
   updateEventMessage(id: number, entryId: number, content: string): Promise<EventMessage | undefined>;
   deleteEventMessage(id: number, entryId: number): Promise<boolean>;
+
+  // Friend recommendations
+  createRecommendations(recommenderId: string, friendIdsToRecommend: string[], shareWithIds: string[]): Promise<void>;
+  getPendingRecommendations(userId: string): Promise<FriendRecommendationResponse[]>;
+  respondToRecommendation(id: number, userId: string, action: 'accept' | 'decline'): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1206,6 +1211,59 @@ export class DatabaseStorage implements IStorage {
       .where(and(eq(eventMessages.id, id), eq(eventMessages.entryId, entryId)))
       .returning({ id: eventMessages.id });
     return result.length > 0;
+  }
+
+  // --- Friend Recommendations ---
+  async createRecommendations(recommenderId: string, friendIdsToRecommend: string[], shareWithIds: string[]): Promise<void> {
+    const rows: { recommenderId: string; recommendedUserId: string; recommendedToId: string }[] = [];
+    for (const recId of friendIdsToRecommend) {
+      for (const toId of shareWithIds) {
+        if (recId === toId) continue; // don't recommend someone to themselves
+        // Row so that `toId` sees `recId` recommended to them
+        rows.push({ recommenderId, recommendedUserId: recId, recommendedToId: toId });
+        // Row so that `recId` sees `toId` recommended to them (bidirectional)
+        rows.push({ recommenderId, recommendedUserId: toId, recommendedToId: recId });
+      }
+    }
+    if (rows.length === 0) return;
+    // Deduplicate (skip if already pending between these two)
+    const existingPairs = await db.select()
+      .from(friendRecommendations)
+      .where(eq(friendRecommendations.recommenderId, recommenderId));
+    const deduplicated = rows.filter(r => !existingPairs.some(
+      e => e.recommendedUserId === r.recommendedUserId && e.recommendedToId === r.recommendedToId
+    ));
+    if (deduplicated.length > 0) {
+      await db.insert(friendRecommendations).values(deduplicated);
+    }
+  }
+
+  async getPendingRecommendations(userId: string): Promise<FriendRecommendationResponse[]> {
+    const recs = await db.select()
+      .from(friendRecommendations)
+      .where(and(
+        eq(friendRecommendations.recommendedToId, userId),
+        eq(friendRecommendations.status, 'pending')
+      ));
+    // Filter out users who are already friends
+    const myFriendships = await db.select()
+      .from(friendships)
+      .where(and(
+        or(eq(friendships.requesterId, userId), eq(friendships.receiverId, userId)),
+      ));
+    const myFriendIds = new Set(myFriendships.map(f => f.requesterId === userId ? f.receiverId : f.requesterId));
+    const filtered = recs.filter(r => !myFriendIds.has(r.recommendedUserId) && r.recommendedUserId !== userId);
+    return Promise.all(filtered.map(async (r) => {
+      const recommender = await authStorage.getUser(r.recommenderId);
+      const recommendedUser = await authStorage.getUser(r.recommendedUserId);
+      return { ...r, recommender: recommender!, recommendedUser: recommendedUser! };
+    }));
+  }
+
+  async respondToRecommendation(id: number, userId: string, action: 'accept' | 'decline'): Promise<void> {
+    await db.update(friendRecommendations)
+      .set({ status: action === 'accept' ? 'accepted' : 'declined' })
+      .where(and(eq(friendRecommendations.id, id), eq(friendRecommendations.recommendedToId, userId)));
   }
 }
 

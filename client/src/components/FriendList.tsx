@@ -1,6 +1,6 @@
 import { useState, useRef } from "react";
-import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Calendar, Sun, Share2, Copy, ArrowLeft } from "lucide-react";
-import { useFriends } from "@/hooks/use-friends";
+import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Sun, Share2, Copy, ArrowLeft, Heart } from "lucide-react";
+import { useFriends, useRecommendations } from "@/hooks/use-friends";
 import { useGroups } from "@/hooks/use-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ type FriendListProps = {
 export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick, isViewingOwnCalendar, onTodayEventsClick }: FriendListProps) {
   const { friends, pendingRequests, searchUsers, sendRequest, respondToRequest, removeFriend } = useFriends();
   const { groups, createGroup, deleteGroup, addMember, removeMember } = useGroups();
+  const { recommendations, sendRecommendations, isSending, respondToRecommendation } = useRecommendations();
   const { toast } = useToast();
   
   const [searchQuery, setSearchQuery] = useState("");
@@ -34,6 +35,32 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
   const [addingToGroupId, setAddingToGroupId] = useState<number | null>(null);
   const [removingMember, setRemovingMember] = useState<{ groupId: number; friendId: string; friendName: string } | null>(null);
+
+  // Recommend friends — two-step dialog state
+  const [recommendDialogOpen, setRecommendDialogOpen] = useState(false);
+  const [recommendStep, setRecommendStep] = useState<1 | 2>(1);
+  const [selectedToRecommend, setSelectedToRecommend] = useState<Set<string>>(new Set());
+  const [selectedShareWith, setSelectedShareWith] = useState<Set<string>>(new Set());
+
+  const toggleRecommendSelect = (id: string, set: Set<string>, setter: (s: Set<string>) => void) => {
+    const next = new Set(set);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    setter(next);
+  };
+
+  const handleSendRecommendations = () => {
+    sendRecommendations(
+      { friendIdsToRecommend: Array.from(selectedToRecommend), shareWithIds: Array.from(selectedShareWith) },
+      {
+        onSuccess: () => {
+          setRecommendDialogOpen(false);
+          setRecommendStep(1);
+          setSelectedToRecommend(new Set());
+          setSelectedShareWith(new Set());
+        }
+      }
+    );
+  };
   
   const touchStartY = useRef<number | null>(null);
   const wasScrolling = useRef(false);
@@ -277,73 +304,127 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <div className="p-2 space-y-1">
-                  {/* Add Friend Button — inside Friends box */}
-                  <Dialog>
-                    <DialogTrigger asChild>
-                      <Button className="w-full gap-2 justify-start mb-1" variant="outline" size="sm" data-testid="button-add-friend">
-                        <UserPlus className="w-4 h-4" /> Add Friend
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent>
-                      <DialogHeader>
-                        <DialogTitle>Find People</DialogTitle>
-                        <DialogDescription>Search for friends by username or email to add them.</DialogDescription>
-                      </DialogHeader>
-                      <form onSubmit={handleSearch} className="flex gap-2 mt-4">
-                        <Input 
-                          placeholder="Search by username or email..." 
-                          value={searchQuery}
-                          onChange={(e) => setSearchQuery(e.target.value)}
-                          data-testid="input-search-users"
-                        />
-                        <Button type="submit" disabled={isSearching} data-testid="button-search">
-                          {isSearching ? "..." : <Search className="w-4 h-4" />}
+                  {/* Action Buttons Row */}
+                  <div className="flex gap-2 mb-2">
+                    <Dialog>
+                      <DialogTrigger asChild>
+                        <Button className="flex-1 gap-1.5 justify-center" variant="outline" size="sm" data-testid="button-add-friend">
+                          <UserPlus className="w-3.5 h-3.5" /> Add Friend
                         </Button>
-                      </form>
-                      <div className="mt-4 space-y-2">
-                        {searchResults.length === 0 && searchQuery && !isSearching && (
-                          <p className="text-center text-sm text-muted-foreground">No users found.</p>
-                        )}
-                        {searchResults.map(user => (
-                          <div key={user.id} className="flex items-center justify-between p-2 border rounded-lg" data-testid={`user-result-${user.id}`}>
-                            <div className="flex items-center gap-2">
-                              <Avatar>
-                                <AvatarImage src={user.profileImageUrl || undefined} />
-                                <AvatarFallback>{(user.username || user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
-                              </Avatar>
-                              <div>
-                                <div className="text-sm font-medium">{user.username || `${user.firstName} ${user.lastName}`.trim() || user.email}</div>
-                                <div className="text-xs text-muted-foreground">{user.email}</div>
+                      </DialogTrigger>
+                      <DialogContent>
+                        <DialogHeader>
+                          <DialogTitle>Find People</DialogTitle>
+                          <DialogDescription>Search for friends by username or email to add them.</DialogDescription>
+                        </DialogHeader>
+                        <form onSubmit={handleSearch} className="flex gap-2 mt-4">
+                          <Input 
+                            placeholder="Search by username or email..." 
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            data-testid="input-search-users"
+                          />
+                          <Button type="submit" disabled={isSearching} data-testid="button-search">
+                            {isSearching ? "..." : <Search className="w-4 h-4" />}
+                          </Button>
+                        </form>
+                        <div className="mt-4 space-y-2">
+                          {searchResults.length === 0 && searchQuery && !isSearching && (
+                            <p className="text-center text-sm text-muted-foreground">No users found.</p>
+                          )}
+                          {searchResults.map(user => (
+                            <div key={user.id} className="flex items-center justify-between p-2 border rounded-lg" data-testid={`user-result-${user.id}`}>
+                              <div className="flex items-center gap-2">
+                                <Avatar>
+                                  <AvatarImage src={user.profileImageUrl || undefined} />
+                                  <AvatarFallback>{(user.username || user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
+                                </Avatar>
+                                <div>
+                                  <div className="text-sm font-medium">{user.username || `${user.firstName} ${user.lastName}`.trim() || user.email}</div>
+                                  <div className="text-xs text-muted-foreground">{user.email}</div>
+                                </div>
                               </div>
+                              <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
+                                Add
+                              </Button>
                             </div>
-                            <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
-                              Add
+                          ))}
+                        </div>
+                        <div className="mt-6 pt-4 border-t">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Share2 className="w-4 h-4 text-muted-foreground" />
+                            <span className="text-sm font-medium">Friend not on Knock yet?</span>
+                          </div>
+                          <p className="text-xs text-muted-foreground mb-3">Share this link to invite them to join!</p>
+                          <div className="flex gap-2">
+                            <Input readOnly value={window.location.origin} className="text-xs bg-muted" data-testid="input-invite-link" />
+                            <Button 
+                              variant="outline" size="icon"
+                              onClick={() => {
+                                navigator.clipboard.writeText(window.location.origin);
+                                toast({ title: "Link copied!", description: "Share it with your friend to invite them to Knock." });
+                              }}
+                              data-testid="button-copy-invite-link"
+                            >
+                              <Copy className="w-4 h-4" />
                             </Button>
                           </div>
-                        ))}
-                      </div>
-                      <div className="mt-6 pt-4 border-t">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Share2 className="w-4 h-4 text-muted-foreground" />
-                          <span className="text-sm font-medium">Friend not on Knock yet?</span>
                         </div>
-                        <p className="text-xs text-muted-foreground mb-3">Share this link to invite them to join!</p>
-                        <div className="flex gap-2">
-                          <Input readOnly value={window.location.origin} className="text-xs bg-muted" data-testid="input-invite-link" />
-                          <Button 
-                            variant="outline" size="icon"
-                            onClick={() => {
-                              navigator.clipboard.writeText(window.location.origin);
-                              toast({ title: "Link copied!", description: "Share it with your friend to invite them to Knock." });
-                            }}
-                            data-testid="button-copy-invite-link"
-                          >
-                            <Copy className="w-4 h-4" />
-                          </Button>
+                      </DialogContent>
+                    </Dialog>
+
+                    {/* Suggest Friends Button */}
+                    {friends.length >= 2 && (
+                      <Button
+                        className="flex-1 gap-1.5 justify-center"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => { setRecommendStep(1); setSelectedToRecommend(new Set()); setSelectedShareWith(new Set()); setRecommendDialogOpen(true); }}
+                        data-testid="button-suggest-friends"
+                      >
+                        <Heart className="w-3.5 h-3.5" /> Suggest
+                      </Button>
+                    )}
+                  </div>
+
+                  {/* Incoming Friend Suggestions */}
+                  {recommendations.length > 0 && (
+                    <div className="mb-2 space-y-1.5">
+                      <p className="text-[10px] font-semibold uppercase tracking-wide text-purple-600 dark:text-purple-400 px-1">Suggested for you</p>
+                      {recommendations.map(rec => (
+                        <div key={rec.id} className="flex items-center gap-2 p-2 rounded-lg border border-purple-200 dark:border-purple-800 bg-purple-50 dark:bg-purple-950/20" data-testid={`recommendation-${rec.id}`}>
+                          <Avatar className="w-8 h-8 flex-shrink-0">
+                            <AvatarImage src={rec.recommendedUser?.profileImageUrl || undefined} />
+                            <AvatarFallback>{(rec.recommendedUser?.username || rec.recommendedUser?.firstName || "?")[0].toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <div className="flex-1 min-w-0">
+                            <p className="text-xs font-medium truncate">{rec.recommendedUser?.username || rec.recommendedUser?.firstName || "Unknown"}</p>
+                            <p className="text-[10px] text-muted-foreground truncate">Suggested by {rec.recommender?.username || rec.recommender?.firstName || "a friend"}</p>
+                          </div>
+                          <div className="flex gap-1 flex-shrink-0">
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-6 w-6 text-green-600 hover:text-green-700 hover:bg-green-100"
+                              onClick={() => respondToRecommendation({ id: rec.id, action: 'accept', recommendedUserId: rec.recommendedUserId })}
+                              data-testid={`button-accept-recommendation-${rec.id}`}
+                            >
+                              <Check className="w-3 h-3" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-red-50"
+                              onClick={() => respondToRecommendation({ id: rec.id, action: 'decline', recommendedUserId: rec.recommendedUserId })}
+                              data-testid={`button-decline-recommendation-${rec.id}`}
+                            >
+                              <X className="w-3 h-3" />
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    </DialogContent>
-                  </Dialog>
+                      ))}
+                    </div>
+                  )}
 
                   {friends.map(friendship => (
                     <button 
@@ -468,6 +549,106 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
               Remove
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Recommend Friends — Two-Step Dialog */}
+      <Dialog open={recommendDialogOpen} onOpenChange={(open) => { if (!open) { setRecommendDialogOpen(false); setRecommendStep(1); } }}>
+        <DialogContent className="sm:max-w-[380px]">
+          {recommendStep === 1 ? (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-purple-500" />
+                  Suggest Friends
+                </DialogTitle>
+                <DialogDescription>
+                  Which friends do you want to recommend to others?
+                </DialogDescription>
+              </DialogHeader>
+              <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-60 overflow-y-auto space-y-1">
+                {friends.map(f => (
+                  <label
+                    key={f.friend.id}
+                    className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={selectedToRecommend.has(f.friend.id)}
+                      onChange={() => toggleRecommendSelect(f.friend.id, selectedToRecommend, setSelectedToRecommend)}
+                      className="w-4 h-4 rounded border-border accent-purple-600"
+                      data-testid={`checkbox-recommend-${f.friend.id}`}
+                    />
+                    <Avatar className="w-6 h-6">
+                      <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                      <AvatarFallback>{(f.friend.username || f.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
+                    </Avatar>
+                    <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
+                  </label>
+                ))}
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setRecommendDialogOpen(false)}>Cancel</Button>
+                <Button
+                  disabled={selectedToRecommend.size === 0}
+                  onClick={() => setRecommendStep(2)}
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                  data-testid="button-recommend-next"
+                >
+                  Next →
+                </Button>
+              </DialogFooter>
+            </>
+          ) : (
+            <>
+              <DialogHeader>
+                <DialogTitle className="flex items-center gap-2">
+                  <Heart className="w-4 h-4 text-purple-500" />
+                  Share With
+                </DialogTitle>
+                <DialogDescription>
+                  Who should see these suggestions?
+                </DialogDescription>
+              </DialogHeader>
+              <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-60 overflow-y-auto space-y-1">
+                {friends
+                  .filter(f => !selectedToRecommend.has(f.friend.id))
+                  .map(f => (
+                    <label
+                      key={f.friend.id}
+                      className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedShareWith.has(f.friend.id)}
+                        onChange={() => toggleRecommendSelect(f.friend.id, selectedShareWith, setSelectedShareWith)}
+                        className="w-4 h-4 rounded border-border accent-purple-600"
+                        data-testid={`checkbox-sharewith-${f.friend.id}`}
+                      />
+                      <Avatar className="w-6 h-6">
+                        <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                        <AvatarFallback>{(f.friend.username || f.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
+                      </Avatar>
+                      <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
+                    </label>
+                  ))}
+                {friends.filter(f => !selectedToRecommend.has(f.friend.id)).length === 0 && (
+                  <p className="text-sm text-muted-foreground text-center py-2 italic">No other friends to share with.</p>
+                )}
+              </div>
+              <DialogFooter className="gap-2">
+                <Button variant="outline" onClick={() => setRecommendStep(1)}>← Back</Button>
+                <Button
+                  disabled={selectedShareWith.size === 0 || isSending}
+                  onClick={handleSendRecommendations}
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                  data-testid="button-recommend-send"
+                >
+                  {isSending ? "Sending..." : "Send Suggestions"}
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
     </div>
