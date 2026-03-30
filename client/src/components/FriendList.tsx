@@ -111,10 +111,10 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   return (
     <div className="flex flex-col h-full bg-gray-50/80 dark:bg-gray-900/60 border-r">
       {/* Header — My Knockboard nav button */}
-      <div className="p-3 border-b bg-background">
+      <div className="p-2 border-b bg-background">
         <button
           onClick={onMyCalendarClick}
-          className={`flex items-center gap-2 w-full px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+          className={`flex items-center gap-2 w-full px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
             isViewingOwnCalendar
               ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
               : "text-muted-foreground hover:bg-muted"
@@ -127,12 +127,13 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="p-4 space-y-2">
+        <div className="p-3 space-y-2">
 
           {/* On the Docket Today — top of list */}
           <Button 
             variant="outline"
-            className={`w-full gap-2 justify-start mb-4 ${
+            size="sm"
+            className={`w-full gap-2 justify-start mb-2 ${
               isViewingOwnCalendar 
                 ? "text-orange-500 border-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950" 
                 : "text-purple-500 border-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950"
@@ -140,7 +141,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             onClick={onTodayEventsClick}
             data-testid="button-today-events"
           >
-            <Sun className="w-5 h-5" />
+            <Sun className="w-4 h-4" />
             On the Docket Today
           </Button>
 
@@ -191,7 +192,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
           <div className="rounded-xl border border-orange-200 dark:border-orange-800 bg-background shadow-sm overflow-hidden">
             <Collapsible open={isGroupsOpen} onOpenChange={setIsGroupsOpen}>
               <CollapsibleTrigger asChild>
-                <button className="flex items-center gap-2 w-full text-left px-4 py-3 bg-orange-50 dark:bg-orange-950/40 border-b border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-950/60 transition-colors">
+                <button className="flex items-center gap-2 w-full text-left px-3 py-2 bg-orange-50 dark:bg-orange-950/40 border-b border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-950/60 transition-colors">
                   {isGroupsOpen ? <ChevronDown className="w-4 h-4 text-orange-400" /> : <ChevronRight className="w-4 h-4 text-orange-400" />}
                   <h3 className="text-xs font-semibold text-orange-600 dark:text-orange-400 uppercase tracking-wider flex items-center gap-2">
                     <Users className="w-3 h-3" /> Groups
@@ -217,7 +218,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
 
                   {groups.map((group) => (
                     <div key={group.id} className="bg-muted/30 rounded-lg border" data-testid={`group-${group.id}`}>
-                      <div className="flex items-center justify-between w-full p-3">
+                      <div className="flex items-center justify-between w-full px-3 py-2">
                         <button
                           type="button"
                           className="flex items-center gap-2 flex-1 text-left"
@@ -295,7 +296,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
           <div className="rounded-xl border border-purple-200 dark:border-purple-800 bg-background shadow-sm overflow-hidden">
             <Collapsible open={isFriendsOpen} onOpenChange={setIsFriendsOpen}>
               <CollapsibleTrigger asChild>
-                <button className="flex items-center gap-2 w-full text-left px-4 py-3 bg-purple-50 dark:bg-purple-950/40 border-b border-purple-200 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-950/60 transition-colors" data-testid="button-toggle-friends">
+                <button className="flex items-center gap-2 w-full text-left px-3 py-2 bg-purple-50 dark:bg-purple-950/40 border-b border-purple-200 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-950/60 transition-colors" data-testid="button-toggle-friends">
                   {isFriendsOpen ? <ChevronDown className="w-4 h-4 text-purple-400" /> : <ChevronRight className="w-4 h-4 text-purple-400" />}
                   <h3 className="text-xs font-semibold text-purple-600 dark:text-purple-400 uppercase tracking-wider">
                     Friends
@@ -436,7 +437,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                       onTouchMove={handleTouchMove}
                       onTouchEnd={handleTouchEnd(() => onSelectFriend(friendship.friend))}
                       className={`
-                        group flex items-center justify-between p-2 rounded-lg cursor-pointer transition-all w-full text-left touch-manipulation
+                        group flex items-center justify-between px-2 py-1.5 rounded-lg cursor-pointer transition-all w-full text-left touch-manipulation
                         ${selectedFriendId === friendship.friend.id 
                           ? "bg-purple-50 border border-purple-200 dark:bg-purple-950/30 dark:border-purple-700 shadow-sm" 
                           : "border border-transparent hover:bg-white dark:hover:bg-gray-800/60 hover:shadow-sm"}
