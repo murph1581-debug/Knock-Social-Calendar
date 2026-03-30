@@ -60,6 +60,7 @@ export default function Dashboard() {
   
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isFriendKnockboardOpen, setIsFriendKnockboardOpen] = useState(false);
+  const [isMyKnockboardOpen, setIsMyKnockboardOpen] = useState(false);
   
   const [isHangoutDialogOpen, setIsHangoutDialogOpen] = useState(false);
   const [selectedAvailableSlot, setSelectedAvailableSlot] = useState<CalendarEntryResponse | null>(null);
@@ -881,7 +882,7 @@ export default function Dashboard() {
               isFriendCalendar={!!selectedFriend}
               viewMode={calendarView}
               condensed={condensedView}
-              hideNavArrows={isFriendKnockboardOpen}
+              hideNavArrows={isFriendKnockboardOpen || isMyKnockboardOpen}
             />
           </div>
 
@@ -910,7 +911,7 @@ export default function Dashboard() {
           </button>
         ) : (
           <button 
-            onClick={() => setIsProfileDialogOpen(true)}
+            onClick={() => setIsMyKnockboardOpen(true)}
             className={cn(
               "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-orange-300 dark:hover:bg-orange-900/50 transition-colors",
               "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
@@ -934,6 +935,19 @@ export default function Dashboard() {
           </Button>
         )}
       </div>
+
+      {/* My Knockboard Sheet */}
+      {user && (
+        <FriendKnockboardSheet
+          isOpen={isMyKnockboardOpen}
+          onClose={() => setIsMyKnockboardOpen(false)}
+          friend={user}
+          friendDisplayName={user.username || user.firstName || "Me"}
+          entries={entries}
+          onEventClick={handleEventClick}
+          isOwnView
+        />
+      )}
 
       {/* Friend Knockboard Sheet */}
       {selectedFriend && (
