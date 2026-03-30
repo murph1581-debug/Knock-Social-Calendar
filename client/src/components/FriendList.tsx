@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Sun, Share2, Copy, ArrowLeft, Heart } from "lucide-react";
+import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Sun, Share2, Copy, ArrowLeft, Handshake } from "lucide-react";
 import { useFriends, useRecommendations } from "@/hooks/use-friends";
 import { useGroups } from "@/hooks/use-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -383,7 +383,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                         onClick={() => { setSelectedForIntro(new Set()); setIntroduceDialogOpen(true); }}
                         data-testid="button-introduce-friends"
                       >
-                        <Heart className="w-3.5 h-3.5" /> Introduce
+                        <Handshake className="w-3.5 h-3.5" /> Introduce
                       </Button>
                     )}
                   </div>
