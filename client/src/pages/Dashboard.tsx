@@ -881,6 +881,7 @@ export default function Dashboard() {
               isFriendCalendar={!!selectedFriend}
               viewMode={calendarView}
               condensed={condensedView}
+              hideNavArrows={isFriendKnockboardOpen}
             />
           </div>
 

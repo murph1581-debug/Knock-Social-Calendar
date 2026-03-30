@@ -22,9 +22,10 @@ type CalendarGridProps = {
   isFriendCalendar?: boolean;
   viewMode?: 'day' | '3day' | 'month';
   condensed?: boolean;
+  hideNavArrows?: boolean;
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day', condensed = false }: CalendarGridProps) {
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day', condensed = false, hideNavArrows = false }: CalendarGridProps) {
   const START_HOUR = 0;
   const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
@@ -982,7 +983,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       style={isMobile && viewMode === 'day' ? { touchAction: 'pan-y' } : undefined}
     >
       {/* Floating Navigation Arrows - stay centered while scrolling */}
-      {!isMobile && onDateChange && (
+      {!isMobile && onDateChange && !hideNavArrows && (
         <>
           <button
             onClick={() => {
