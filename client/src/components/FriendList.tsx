@@ -555,7 +555,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
         <DialogContent className="sm:max-w-[380px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Heart className="w-4 h-4 text-purple-500" />
+              <Handshake className="w-4 h-4 text-purple-500" />
               Introduce Friends
             </DialogTitle>
             <DialogDescription>
