@@ -990,7 +990,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               const increment = viewMode === 'day' ? 1 : viewMode === '3day' ? 3 : 7;
               onDateChange(subDays(currentDate, increment));
             }}
-            className="absolute left-1 top-1/2 -translate-y-1/2 z-[100] w-8 h-16 flex items-center justify-center bg-background/80 hover:bg-muted border-2 border-border rounded-lg shadow-lg backdrop-blur-sm transition-all hover:scale-105"
+            className="absolute left-1 top-1/2 -translate-y-1/2 z-[45] w-8 h-16 flex items-center justify-center bg-background/80 hover:bg-muted border-2 border-border rounded-lg shadow-lg backdrop-blur-sm transition-all hover:scale-105"
             data-testid="button-calendar-nav-left"
           >
             <ChevronLeft className="w-5 h-5 text-foreground" />
@@ -1000,7 +1000,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               const increment = viewMode === 'day' ? 1 : viewMode === '3day' ? 3 : 7;
               onDateChange(addDays(currentDate, increment));
             }}
-            className="absolute right-1 top-1/2 -translate-y-1/2 z-[100] w-8 h-16 flex items-center justify-center bg-background/80 hover:bg-muted border-2 border-border rounded-lg shadow-lg backdrop-blur-sm transition-all hover:scale-105"
+            className="absolute right-1 top-1/2 -translate-y-1/2 z-[45] w-8 h-16 flex items-center justify-center bg-background/80 hover:bg-muted border-2 border-border rounded-lg shadow-lg backdrop-blur-sm transition-all hover:scale-105"
             data-testid="button-calendar-nav-right"
           >
             <ChevronRight className="w-5 h-5 text-foreground" />
