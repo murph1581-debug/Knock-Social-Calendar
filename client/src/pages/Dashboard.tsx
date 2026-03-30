@@ -29,6 +29,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Switch } from "@/components/ui/switch";
 import { ProfileImageUpload } from "@/components/ProfileImageUpload";
 import { NotificationPermissionPrompt } from "@/components/NotificationPermissionPrompt";
+import { FriendKnockboardSheet } from "@/components/FriendKnockboardSheet";
 import { setMonth, setYear, getMonth, getYear } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
 import { Check, Loader2 as Loader2Icon } from "lucide-react";
@@ -58,6 +59,7 @@ export default function Dashboard() {
   const [profileUsername, setProfileUsername] = useState("");
   
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isFriendKnockboardOpen, setIsFriendKnockboardOpen] = useState(false);
   
   const [isHangoutDialogOpen, setIsHangoutDialogOpen] = useState(false);
   const [selectedAvailableSlot, setSelectedAvailableSlot] = useState<CalendarEntryResponse | null>(null);
@@ -112,6 +114,11 @@ export default function Dashboard() {
   });
 
   const isOwner = !selectedFriend || selectedFriend.id === user?.id;
+
+  // Close the knockboard sheet whenever the selected friend changes
+  useEffect(() => {
+    setIsFriendKnockboardOpen(false);
+  }, [selectedFriend?.id]);
 
   useEffect(() => {
     if (pendingRequests.length > prevPendingCount.current && prevPendingCount.current > 0) {
@@ -884,7 +891,7 @@ export default function Dashboard() {
         {/* Fixed Bottom Bar - Calendar Owner Name */}
         {selectedFriend ? (
           <button 
-            onClick={() => setIsFriendProfileOpen(true)}
+            onClick={() => setIsFriendKnockboardOpen(true)}
             className={cn(
               "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-purple-200 transition-colors",
               "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
@@ -926,6 +933,18 @@ export default function Dashboard() {
           </Button>
         )}
       </div>
+
+      {/* Friend Knockboard Sheet */}
+      {selectedFriend && (
+        <FriendKnockboardSheet
+          isOpen={isFriendKnockboardOpen}
+          onClose={() => setIsFriendKnockboardOpen(false)}
+          friend={selectedFriend}
+          friendDisplayName={friendDisplayName}
+          entries={entries}
+          onEventClick={handleEventClick}
+        />
+      )}
 
       {/* Create/Edit Modal */}
       <EventDialog 

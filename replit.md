@@ -24,6 +24,15 @@ Knock is a social calendar application that enables users to coordinate schedule
 - **Response Tracking**: Event details show RSVP responses grouped by status (Yes, Maybe, No, Awaiting Response)
 - **Backend Route**: `/api/calendar/:id/rsvp` handles RSVP responses with authorization checks
 
+### Friend Knockboard Sheet
+- **Bottom Bar Behavior**: When viewing a friend's calendar, the purple "{name}'s Knockboard" bar at the bottom now opens a bottom sheet (not the friend profile — that's accessed via the avatar/name in the top bar)
+- **Content**: Shows the friend's upcoming events and availability for the next 30 days, grouped by day
+- **Filtering**: Only shows events that are `openToJoin: true` OR where the current user `isAttendee: true`; also shows `available` type slots (shown in green as "Free — available to hang")
+- **Tappable Cards**: Each entry opens the full EventDialog (or HangoutRequest dialog for available slots)
+- **Badges**: "Going" (blue), "RSVP" (outline), "Open" (purple) badges on each card
+- **Auto-close**: Sheet closes automatically when the user switches to a different friend
+- **Component**: `client/src/components/FriendKnockboardSheet.tsx`
+
 ### Calendar Display
 - **Compact Hours Mode**: Toggle in settings to halve hour row heights (25px vs 50px), showing double the hours in the same viewport. Persisted in localStorage (`knockCondensedView`)
 - Weekly grid view showing all 24 hours
