@@ -530,7 +530,15 @@ export default function Dashboard() {
                   <Menu className={`stroke-[2.5] ${selectedFriend ? 'text-purple-500' : 'text-orange-500'}`} style={{ width: '36px', height: '24px' }} />
                 </Button>
               </SheetTrigger>
-              <SheetContent side="left" className="w-80 p-0">
+              <SheetContent
+                side="left"
+                className="w-80 p-0 rounded-tr-2xl rounded-br-2xl"
+                style={{
+                  top: 'calc(env(safe-area-inset-top, 0px) + 4rem)',
+                  bottom: 'auto',
+                  height: 'calc(100dvh - env(safe-area-inset-top, 0px) - 4rem)',
+                }}
+              >
                 <SheetTitle className="sr-only">Menu</SheetTitle>
                 <SheetDescription className="sr-only">Navigation menu and friend list</SheetDescription>
                 <FriendList 
