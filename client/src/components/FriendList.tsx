@@ -36,27 +36,23 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   const [addingToGroupId, setAddingToGroupId] = useState<number | null>(null);
   const [removingMember, setRemovingMember] = useState<{ groupId: number; friendId: string; friendName: string } | null>(null);
 
-  // Recommend friends — two-step dialog state
-  const [recommendDialogOpen, setRecommendDialogOpen] = useState(false);
-  const [recommendStep, setRecommendStep] = useState<1 | 2>(1);
-  const [selectedToRecommend, setSelectedToRecommend] = useState<Set<string>>(new Set());
-  const [selectedShareWith, setSelectedShareWith] = useState<Set<string>>(new Set());
+  // Introduce friends — single-step dialog state
+  const [introduceDialogOpen, setIntroduceDialogOpen] = useState(false);
+  const [selectedForIntro, setSelectedForIntro] = useState<Set<string>>(new Set());
 
-  const toggleRecommendSelect = (id: string, set: Set<string>, setter: (s: Set<string>) => void) => {
-    const next = new Set(set);
+  const toggleIntroSelect = (id: string) => {
+    const next = new Set(selectedForIntro);
     if (next.has(id)) next.delete(id); else next.add(id);
-    setter(next);
+    setSelectedForIntro(next);
   };
 
-  const handleSendRecommendations = () => {
+  const handleIntroduce = () => {
     sendRecommendations(
-      { friendIdsToRecommend: Array.from(selectedToRecommend), shareWithIds: Array.from(selectedShareWith) },
+      { friendIds: Array.from(selectedForIntro) },
       {
         onSuccess: () => {
-          setRecommendDialogOpen(false);
-          setRecommendStep(1);
-          setSelectedToRecommend(new Set());
-          setSelectedShareWith(new Set());
+          setIntroduceDialogOpen(false);
+          setSelectedForIntro(new Set());
         }
       }
     );
@@ -373,16 +369,16 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                       </DialogContent>
                     </Dialog>
 
-                    {/* Suggest Friends Button */}
+                    {/* Introduce Friends Button */}
                     {friends.length >= 2 && (
                       <Button
                         className="flex-1 gap-1.5 justify-center"
                         variant="outline"
                         size="sm"
-                        onClick={() => { setRecommendStep(1); setSelectedToRecommend(new Set()); setSelectedShareWith(new Set()); setRecommendDialogOpen(true); }}
-                        data-testid="button-suggest-friends"
+                        onClick={() => { setSelectedForIntro(new Set()); setIntroduceDialogOpen(true); }}
+                        data-testid="button-introduce-friends"
                       >
-                        <Heart className="w-3.5 h-3.5" /> Suggest
+                        <Heart className="w-3.5 h-3.5" /> Introduce
                       </Button>
                     )}
                   </div>
@@ -552,103 +548,53 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
         </DialogContent>
       </Dialog>
 
-      {/* Recommend Friends — Two-Step Dialog */}
-      <Dialog open={recommendDialogOpen} onOpenChange={(open) => { if (!open) { setRecommendDialogOpen(false); setRecommendStep(1); } }}>
+      {/* Introduce Friends — Single-Step Dialog */}
+      <Dialog open={introduceDialogOpen} onOpenChange={(open) => { if (!open) { setIntroduceDialogOpen(false); setSelectedForIntro(new Set()); } }}>
         <DialogContent className="sm:max-w-[380px]">
-          {recommendStep === 1 ? (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-purple-500" />
-                  Suggest Friends
-                </DialogTitle>
-                <DialogDescription>
-                  Which friends do you want to recommend to others?
-                </DialogDescription>
-              </DialogHeader>
-              <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-60 overflow-y-auto space-y-1">
-                {friends.map(f => (
-                  <label
-                    key={f.friend.id}
-                    className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedToRecommend.has(f.friend.id)}
-                      onChange={() => toggleRecommendSelect(f.friend.id, selectedToRecommend, setSelectedToRecommend)}
-                      className="w-4 h-4 rounded border-border accent-purple-600"
-                      data-testid={`checkbox-recommend-${f.friend.id}`}
-                    />
-                    <Avatar className="w-6 h-6">
-                      <AvatarImage src={f.friend.profileImageUrl || undefined} />
-                      <AvatarFallback>{(f.friend.username || f.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
-                    </Avatar>
-                    <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
-                  </label>
-                ))}
-              </div>
-              <DialogFooter>
-                <Button variant="outline" onClick={() => setRecommendDialogOpen(false)}>Cancel</Button>
-                <Button
-                  disabled={selectedToRecommend.size === 0}
-                  onClick={() => setRecommendStep(2)}
-                  className="bg-purple-600 hover:bg-purple-700 text-white"
-                  data-testid="button-recommend-next"
-                >
-                  Next →
-                </Button>
-              </DialogFooter>
-            </>
-          ) : (
-            <>
-              <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <Heart className="w-4 h-4 text-purple-500" />
-                  Share With
-                </DialogTitle>
-                <DialogDescription>
-                  Who should see these suggestions?
-                </DialogDescription>
-              </DialogHeader>
-              <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-60 overflow-y-auto space-y-1">
-                {friends
-                  .filter(f => !selectedToRecommend.has(f.friend.id))
-                  .map(f => (
-                    <label
-                      key={f.friend.id}
-                      className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50"
-                    >
-                      <input
-                        type="checkbox"
-                        checked={selectedShareWith.has(f.friend.id)}
-                        onChange={() => toggleRecommendSelect(f.friend.id, selectedShareWith, setSelectedShareWith)}
-                        className="w-4 h-4 rounded border-border accent-purple-600"
-                        data-testid={`checkbox-sharewith-${f.friend.id}`}
-                      />
-                      <Avatar className="w-6 h-6">
-                        <AvatarImage src={f.friend.profileImageUrl || undefined} />
-                        <AvatarFallback>{(f.friend.username || f.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
-                      </Avatar>
-                      <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
-                    </label>
-                  ))}
-                {friends.filter(f => !selectedToRecommend.has(f.friend.id)).length === 0 && (
-                  <p className="text-sm text-muted-foreground text-center py-2 italic">No other friends to share with.</p>
-                )}
-              </div>
-              <DialogFooter className="gap-2">
-                <Button variant="outline" onClick={() => setRecommendStep(1)}>← Back</Button>
-                <Button
-                  disabled={selectedShareWith.size === 0 || isSending}
-                  onClick={handleSendRecommendations}
-                  className="bg-purple-600 hover:bg-purple-700 text-white"
-                  data-testid="button-recommend-send"
-                >
-                  {isSending ? "Sending..." : "Send Suggestions"}
-                </Button>
-              </DialogFooter>
-            </>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Heart className="w-4 h-4 text-purple-500" />
+              Introduce Friends
+            </DialogTitle>
+            <DialogDescription>
+              Select the friends you want to introduce to each other. Everyone you pick will be suggested to the others.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-64 overflow-y-auto space-y-1">
+            {friends.map(f => (
+              <label
+                key={f.friend.id}
+                className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50"
+              >
+                <input
+                  type="checkbox"
+                  checked={selectedForIntro.has(f.friend.id)}
+                  onChange={() => toggleIntroSelect(f.friend.id)}
+                  className="w-4 h-4 rounded border-border accent-purple-600"
+                  data-testid={`checkbox-introduce-${f.friend.id}`}
+                />
+                <Avatar className="w-6 h-6">
+                  <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                  <AvatarFallback>{(f.friend.username || f.friend.firstName || "U")[0].toUpperCase()}</AvatarFallback>
+                </Avatar>
+                <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
+              </label>
+            ))}
+          </div>
+          {selectedForIntro.size === 1 && (
+            <p className="text-xs text-muted-foreground text-center">Select at least 2 friends to introduce.</p>
           )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIntroduceDialogOpen(false)}>Cancel</Button>
+            <Button
+              disabled={selectedForIntro.size < 2 || isSending}
+              onClick={handleIntroduce}
+              className="bg-purple-600 hover:bg-purple-700 text-white"
+              data-testid="button-introduce-send"
+            >
+              {isSending ? "Sending..." : `Introduce${selectedForIntro.size >= 2 ? ` (${selectedForIntro.size})` : ""}`}
+            </Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

@@ -103,7 +103,7 @@ export interface IStorage {
   deleteEventMessage(id: number, entryId: number): Promise<boolean>;
 
   // Friend recommendations
-  createRecommendations(recommenderId: string, friendIdsToRecommend: string[], shareWithIds: string[]): Promise<void>;
+  createRecommendations(recommenderId: string, friendIds: string[]): Promise<void>;
   getPendingRecommendations(userId: string): Promise<FriendRecommendationResponse[]>;
   respondToRecommendation(id: number, userId: string, action: 'accept' | 'decline'): Promise<void>;
 }
@@ -1214,19 +1214,19 @@ export class DatabaseStorage implements IStorage {
   }
 
   // --- Friend Recommendations ---
-  async createRecommendations(recommenderId: string, friendIdsToRecommend: string[], shareWithIds: string[]): Promise<void> {
+  async createRecommendations(recommenderId: string, friendIds: string[]): Promise<void> {
     const rows: { recommenderId: string; recommendedUserId: string; recommendedToId: string }[] = [];
-    for (const recId of friendIdsToRecommend) {
-      for (const toId of shareWithIds) {
-        if (recId === toId) continue; // don't recommend someone to themselves
-        // Row so that `toId` sees `recId` recommended to them
-        rows.push({ recommenderId, recommendedUserId: recId, recommendedToId: toId });
-        // Row so that `recId` sees `toId` recommended to them (bidirectional)
-        rows.push({ recommenderId, recommendedUserId: toId, recommendedToId: recId });
+    // Create every unique pair bidirectionally
+    for (let i = 0; i < friendIds.length; i++) {
+      for (let j = i + 1; j < friendIds.length; j++) {
+        const a = friendIds[i];
+        const b = friendIds[j];
+        rows.push({ recommenderId, recommendedUserId: b, recommendedToId: a }); // a sees b
+        rows.push({ recommenderId, recommendedUserId: a, recommendedToId: b }); // b sees a
       }
     }
     if (rows.length === 0) return;
-    // Deduplicate (skip if already pending between these two)
+    // Deduplicate — skip any pair that already has a row from this recommender
     const existingPairs = await db.select()
       .from(friendRecommendations)
       .where(eq(friendRecommendations.recommenderId, recommenderId));

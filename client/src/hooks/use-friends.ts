@@ -118,22 +118,22 @@ export function useRecommendations() {
   });
 
   const sendRecommendationMutation = useMutation({
-    mutationFn: async ({ friendIdsToRecommend, shareWithIds }: { friendIdsToRecommend: string[]; shareWithIds: string[] }) => {
+    mutationFn: async ({ friendIds }: { friendIds: string[] }) => {
       const res = await authFetch('/api/friends/recommend', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ friendIdsToRecommend, shareWithIds }),
+        body: JSON.stringify({ friendIds }),
       });
-      if (!res.ok) throw new Error('Failed to send recommendations');
+      if (!res.ok) throw new Error('Failed to introduce friends');
       return res.json();
     },
     onSuccess: () => {
-      toast({ title: 'Recommendations sent!', description: 'Your friends will be notified.' });
+      toast({ title: 'Introductions sent!', description: 'Your friends will be notified.' });
       queryClient.invalidateQueries({ queryKey: ['/api/friends/recommendations'] });
       queryClient.invalidateQueries({ queryKey: ['/api/notifications'] });
     },
     onError: () => {
-      toast({ title: 'Error', description: 'Failed to send recommendations', variant: 'destructive' });
+      toast({ title: 'Error', description: 'Failed to introduce friends', variant: 'destructive' });
     },
   });
 

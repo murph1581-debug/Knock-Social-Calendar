@@ -89,24 +89,22 @@ export async function registerRoutes(
   // --- Friend Recommendations ---
   app.post('/api/friends/recommend', isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;
-    const { friendIdsToRecommend, shareWithIds } = z.object({
-      friendIdsToRecommend: z.array(z.string()).min(1),
-      shareWithIds: z.array(z.string()).min(1),
+    const { friendIds } = z.object({
+      friendIds: z.array(z.string()).min(2),
     }).parse(req.body);
-    await storage.createRecommendations(userId, friendIdsToRecommend, shareWithIds);
-    // Send push notifications to both sides
+    await storage.createRecommendations(userId, friendIds);
+    // Notify everyone being introduced
     const recommenderUser = await storage.getUser(userId);
     const recommenderName = recommenderUser?.username || recommenderUser?.firstName || 'A friend';
-    const allRecipients = new Set([...friendIdsToRecommend, ...shareWithIds]);
-    for (const recipientId of allRecipients) {
+    for (const recipientId of friendIds) {
       sendPushNotification(recipientId, {
-        title: 'Friend Suggestion',
-        body: `${recommenderName} thinks you should connect with someone!`,
+        title: 'Friend Introduction',
+        body: `${recommenderName} introduced you to some friends!`,
         data: { type: 'friend_recommendation' },
         tag: `recommendation-${userId}-${recipientId}`,
       });
     }
-    res.status(201).json({ message: 'Recommendations created' });
+    res.status(201).json({ message: 'Introductions created' });
   });
 
   app.get('/api/friends/recommendations', isAuthenticated, async (req, res) => {
