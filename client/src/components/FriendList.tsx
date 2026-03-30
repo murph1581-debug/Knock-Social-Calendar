@@ -111,29 +111,28 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   return (
     <div className="flex flex-col h-full bg-gray-50/80 dark:bg-gray-900/60 border-r">
       {/* Header — My Knockboard nav button */}
-      <div className="p-2 border-b bg-background">
+      <div className="px-3 py-2.5 border-b bg-background flex items-center justify-between">
         <button
           onClick={onMyCalendarClick}
-          className={`flex items-center gap-2 w-full px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors ${
-            isViewingOwnCalendar
-              ? "bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-300"
-              : "text-muted-foreground hover:bg-muted"
-          }`}
+          className="flex items-center gap-2 text-sm font-semibold text-foreground hover:text-muted-foreground transition-colors"
           data-testid="button-my-calendar"
         >
-          <ArrowLeft className="w-4 h-4 flex-shrink-0" />
+          <ArrowLeft className="w-4 h-4 flex-shrink-0 text-muted-foreground" />
           My Knock Calendar
         </button>
+        {isViewingOwnCalendar && (
+          <span className="w-2 h-2 rounded-full bg-orange-400 flex-shrink-0" />
+        )}
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="p-3 space-y-2">
+        <div className="p-3 space-y-3">
 
           {/* On the Docket Today — top of list */}
           <Button 
             variant="outline"
             size="sm"
-            className={`w-full gap-2 justify-start mb-2 ${
+            className={`w-full gap-2 justify-start ${
               isViewingOwnCalendar 
                 ? "text-orange-500 border-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950" 
                 : "text-purple-500 border-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950"
