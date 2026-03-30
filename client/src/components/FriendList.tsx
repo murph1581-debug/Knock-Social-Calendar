@@ -99,7 +99,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
           data-testid="button-my-calendar"
         >
           <ArrowLeft className="w-4 h-4 flex-shrink-0" />
-          My Knockboard
+          My Knock Calendar
         </button>
       </div>
 
@@ -264,86 +264,6 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
             </Collapsible>
           </div>
 
-          {/* Add Friend Button — below Groups */}
-          <Dialog>
-            <DialogTrigger asChild>
-              <Button className="w-full gap-2 justify-start" variant="outline" data-testid="button-add-friend">
-                <UserPlus className="w-4 h-4" /> Add Friend
-              </Button>
-            </DialogTrigger>
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>Find People</DialogTitle>
-                <DialogDescription>Search for friends by username or email to add them.</DialogDescription>
-              </DialogHeader>
-              <form onSubmit={handleSearch} className="flex gap-2 mt-4">
-                <Input 
-                  placeholder="Search by username or email..." 
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  data-testid="input-search-users"
-                />
-                <Button type="submit" disabled={isSearching} data-testid="button-search">
-                  {isSearching ? "..." : <Search className="w-4 h-4" />}
-                </Button>
-              </form>
-              <div className="mt-4 space-y-2">
-                {searchResults.length === 0 && searchQuery && !isSearching && (
-                  <p className="text-center text-sm text-muted-foreground">No users found.</p>
-                )}
-                {searchResults.map(user => (
-                  <div key={user.id} className="flex items-center justify-between p-2 border rounded-lg" data-testid={`user-result-${user.id}`}>
-                    <div className="flex items-center gap-2">
-                      <Avatar>
-                        <AvatarImage src={user.profileImageUrl || undefined} />
-                        <AvatarFallback>{(user.username || user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <div className="text-sm font-medium">{user.username || `${user.firstName} ${user.lastName}`.trim() || user.email}</div>
-                        <div className="text-xs text-muted-foreground">{user.email}</div>
-                      </div>
-                    </div>
-                    <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
-                      Add
-                    </Button>
-                  </div>
-                ))}
-              </div>
-              
-              <div className="mt-6 pt-4 border-t">
-                <div className="flex items-center gap-2 mb-2">
-                  <Share2 className="w-4 h-4 text-muted-foreground" />
-                  <span className="text-sm font-medium">Friend not on Knock yet?</span>
-                </div>
-                <p className="text-xs text-muted-foreground mb-3">
-                  Share this link to invite them to join!
-                </p>
-                <div className="flex gap-2">
-                  <Input 
-                    readOnly
-                    value={window.location.origin}
-                    className="text-xs bg-muted"
-                    data-testid="input-invite-link"
-                  />
-                  <Button 
-                    variant="outline" 
-                    size="icon"
-                    onClick={() => {
-                      navigator.clipboard.writeText(window.location.origin);
-                      toast({
-                        title: "Link copied!",
-                        description: "Share it with your friend to invite them to Knock.",
-                      });
-                    }}
-                    data-testid="button-copy-invite-link"
-                  >
-                    <Copy className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            </DialogContent>
-          </Dialog>
-
           {/* Friends Section — visually separated from Groups */}
           <div className="rounded-xl border bg-background shadow-sm overflow-hidden">
             <Collapsible open={isFriendsOpen} onOpenChange={setIsFriendsOpen}>
@@ -357,6 +277,74 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <div className="p-2 space-y-1">
+                  {/* Add Friend Button — inside Friends box */}
+                  <Dialog>
+                    <DialogTrigger asChild>
+                      <Button className="w-full gap-2 justify-start mb-1" variant="outline" size="sm" data-testid="button-add-friend">
+                        <UserPlus className="w-4 h-4" /> Add Friend
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Find People</DialogTitle>
+                        <DialogDescription>Search for friends by username or email to add them.</DialogDescription>
+                      </DialogHeader>
+                      <form onSubmit={handleSearch} className="flex gap-2 mt-4">
+                        <Input 
+                          placeholder="Search by username or email..." 
+                          value={searchQuery}
+                          onChange={(e) => setSearchQuery(e.target.value)}
+                          data-testid="input-search-users"
+                        />
+                        <Button type="submit" disabled={isSearching} data-testid="button-search">
+                          {isSearching ? "..." : <Search className="w-4 h-4" />}
+                        </Button>
+                      </form>
+                      <div className="mt-4 space-y-2">
+                        {searchResults.length === 0 && searchQuery && !isSearching && (
+                          <p className="text-center text-sm text-muted-foreground">No users found.</p>
+                        )}
+                        {searchResults.map(user => (
+                          <div key={user.id} className="flex items-center justify-between p-2 border rounded-lg" data-testid={`user-result-${user.id}`}>
+                            <div className="flex items-center gap-2">
+                              <Avatar>
+                                <AvatarImage src={user.profileImageUrl || undefined} />
+                                <AvatarFallback>{(user.username || user.firstName || user.email || "U")[0].toUpperCase()}</AvatarFallback>
+                              </Avatar>
+                              <div>
+                                <div className="text-sm font-medium">{user.username || `${user.firstName} ${user.lastName}`.trim() || user.email}</div>
+                                <div className="text-xs text-muted-foreground">{user.email}</div>
+                              </div>
+                            </div>
+                            <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
+                              Add
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="mt-6 pt-4 border-t">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Share2 className="w-4 h-4 text-muted-foreground" />
+                          <span className="text-sm font-medium">Friend not on Knock yet?</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground mb-3">Share this link to invite them to join!</p>
+                        <div className="flex gap-2">
+                          <Input readOnly value={window.location.origin} className="text-xs bg-muted" data-testid="input-invite-link" />
+                          <Button 
+                            variant="outline" size="icon"
+                            onClick={() => {
+                              navigator.clipboard.writeText(window.location.origin);
+                              toast({ title: "Link copied!", description: "Share it with your friend to invite them to Knock." });
+                            }}
+                            data-testid="button-copy-invite-link"
+                          >
+                            <Copy className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+
                   {friends.map(friendship => (
                     <button 
                       type="button"
