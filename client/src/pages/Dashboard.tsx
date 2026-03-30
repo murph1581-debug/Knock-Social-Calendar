@@ -1139,15 +1139,15 @@ export default function Dashboard() {
       <Dialog open={isFriendProfileOpen} onOpenChange={setIsFriendProfileOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Friend Profile</DialogTitle>
-            <DialogDescription>View your friend's profile information.</DialogDescription>
+            <DialogTitle className="sr-only">Friend Profile</DialogTitle>
+            <DialogDescription className="sr-only">View your friend's profile information.</DialogDescription>
           </DialogHeader>
           {selectedFriend && (
             <div className="space-y-4 py-4">
               <div className="flex flex-col items-center gap-4">
-                <Avatar className="h-24 w-24 border-2 border-purple-200">
+                <Avatar className="h-32 w-32 border-2 border-purple-200">
                   <AvatarImage src={selectedFriend.profileImageUrl || undefined} />
-                  <AvatarFallback className="text-3xl bg-purple-100 text-purple-700">
+                  <AvatarFallback className="text-4xl bg-purple-100 text-purple-700">
                     {friendDisplayName[0].toUpperCase()}
                   </AvatarFallback>
                 </Avatar>
