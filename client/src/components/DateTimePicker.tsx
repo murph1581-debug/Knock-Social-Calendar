@@ -237,7 +237,7 @@ function TimePickerPopover({
           {format(value, "h:mm a")}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-4 bg-background border shadow-xl" align="center">
+      <PopoverContent className="w-auto p-4 bg-background border shadow-xl z-[80]" align="center">
         <div className="relative">
           {/* Center selection highlight bar */}
           <div
@@ -282,7 +282,7 @@ function DatePickerPopover({
           {format(value, "EEE, MMM d")}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-auto p-0 bg-background border shadow-xl" align="start">
+      <PopoverContent className="w-auto p-0 bg-background border shadow-xl z-[80]" align="start">
         <Calendar mode="single" selected={value}
           onSelect={(date) => {
             if (date) {
