@@ -254,7 +254,7 @@ export function FriendKnockboardSheet({
           <AlertDialogHeader>
             <AlertDialogTitle>Mute {friendDisplayName}?</AlertDialogTitle>
             <AlertDialogDescription>
-              Are you sure you want to mute {friendDisplayName}? They will no longer be able to see any events you create. They can only see events where you are both attending — such as events a third friend invited you both to. You can unmute them at any time from their profile.
+              Are you sure you want to mute {friendDisplayName}? They will no longer be able to see events you create, with two exceptions: events where you are both attending (e.g. a mutual friend invited you both), and events where you specifically invite them. You can unmute them at any time from their profile.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
