@@ -73,7 +73,7 @@ export const eventAttendees = pgTable("event_attendees", {
 // Hangout requests - when a friend wants to meet during an available time slot
 export const hangoutRequests = pgTable("hangout_requests", {
   id: serial("id").primaryKey(),
-  availableSlotId: integer("available_slot_id").notNull().references(() => calendarEntries.id),
+  availableSlotId: integer("available_slot_id").references(() => calendarEntries.id, { onDelete: 'set null' }),
   requesterId: varchar("requester_id").notNull().references(() => users.id),
   title: text("title").notNull(),
   proposedStartTime: timestamp("proposed_start_time").notNull(),

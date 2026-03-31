@@ -542,6 +542,9 @@ export async function registerRoutes(
       }
 
       // Verify the user owns the available slot
+      if (!request.availableSlotId) {
+        return res.status(400).json({ message: "Hangout request has no associated slot" });
+      }
       const slot = await storage.getCalendarEntry(request.availableSlotId);
       if (!slot || slot.userId !== userId) {
         return res.status(403).json({ message: "Only the slot owner can respond to hangout requests" });
