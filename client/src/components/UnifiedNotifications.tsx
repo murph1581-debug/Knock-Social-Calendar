@@ -5,7 +5,6 @@ import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Badge } from "@/components/ui/badge";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
@@ -604,7 +603,7 @@ export function UnifiedNotifications() {
             )}
           </div>
           
-          <ScrollArea className="max-h-96">
+          <div className="overflow-y-auto overscroll-contain" style={{ maxHeight: "min(70vh, 520px)" }}>
             {totalNotifications === 0 && pendingRecommendations.length === 0 ? (
               <div className="p-6 text-center text-muted-foreground">
                 <Calendar className="w-8 h-8 mx-auto mb-2 opacity-50" />
@@ -642,7 +641,7 @@ export function UnifiedNotifications() {
                 ))}
               </div>
             )}
-          </ScrollArea>
+          </div>
         </PopoverContent>
       </Popover>
 
