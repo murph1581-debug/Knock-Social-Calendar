@@ -432,12 +432,19 @@ export async function registerRoutes(
     const userId = (req as any).user.id;
     const username = req.query.username as string;
     
-    if (!username || username.length < 2 || username.length > 20) {
+    if (!username || username.length < 3 || username.length > 20) {
       return res.json({ available: false, username });
     }
     
-    // Validate format: letters, numbers, dashes only
-    if (!/^[a-zA-Z0-9-]+$/.test(username)) {
+    // Validate format
+    const RESERVED_USERNAMES = ['admin', 'support', 'knock', 'api', 'help', 'system', 'null', 'undefined'];
+    if (
+      username.length < 3 ||
+      username.length > 20 ||
+      !/^[a-z0-9][a-z0-9_-]*[a-z0-9]$/.test(username) ||
+      /[_-]{2}/.test(username) ||
+      RESERVED_USERNAMES.includes(username)
+    ) {
       return res.json({ available: false, username });
     }
     
@@ -445,13 +452,27 @@ export async function registerRoutes(
     res.json({ available, username });
   });
   
+  const RESERVED_USERNAMES = ['admin', 'support', 'knock', 'api', 'help', 'system', 'null', 'undefined'];
+  function isValidUsernameFormat(username: string): boolean {
+    return (
+      username.length >= 3 &&
+      username.length <= 20 &&
+      /^[a-z0-9][a-z0-9_-]*[a-z0-9]$/.test(username) &&
+      !/[_-]{2}/.test(username) &&
+      !RESERVED_USERNAMES.includes(username)
+    );
+  }
+
   app.patch(api.profile.update.path, isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;
     const updates = api.profile.update.input.parse(req.body);
     
-    // Normalize username to lowercase
+    // Normalize username to lowercase and validate format
     if (updates.username) {
       updates.username = updates.username.toLowerCase();
+      if (!isValidUsernameFormat(updates.username)) {
+        return res.status(400).json({ message: "Invalid username format" });
+      }
     }
     
     try {

@@ -26,6 +26,15 @@ export function ProfileSetupDialog({ isOpen, onClose }: ProfileSetupDialogProps)
     return () => clearTimeout(timer);
   }, [username]);
 
+  const RESERVED_USERNAMES = ['admin', 'support', 'knock', 'api', 'help', 'system', 'null', 'undefined'];
+  const isValidFormat = (
+    username.length >= 3 &&
+    /^[a-z0-9][a-z0-9_-]*[a-z0-9]$/.test(username) &&
+    !/[_-]{2}/.test(username) &&
+    !RESERVED_USERNAMES.includes(username)
+  );
+  const isValidLength = username.length >= 3 && username.length <= 20;
+
   const { data: availabilityData, isLoading: isCheckingAvailability } = useQuery<{ available: boolean; username: string }>({
     queryKey: ['/api/profile/check-username', debouncedUsername],
     queryFn: async () => {
@@ -34,13 +43,11 @@ export function ProfileSetupDialog({ isOpen, onClose }: ProfileSetupDialogProps)
       if (!res.ok) throw new Error('Failed to check username');
       return res.json();
     },
-    enabled: debouncedUsername.length >= 2 && /^[a-zA-Z0-9-]+$/.test(debouncedUsername),
+    enabled: isValidFormat && isValidLength && debouncedUsername === username,
   });
 
-  const isValidFormat = /^[a-zA-Z0-9-]+$/.test(username);
-  const isValidLength = username.length >= 2 && username.length <= 20;
   const isAvailable = availabilityData?.available === true;
-  const showAvailability = username.length >= 2 && isValidFormat && isValidLength && !isCheckingAvailability && debouncedUsername === username;
+  const showAvailability = isValidFormat && isValidLength && !isCheckingAvailability && debouncedUsername === username;
 
   const handleSave = () => {
     if (!isAvailable || !isValidFormat || !isValidLength) {
@@ -72,9 +79,13 @@ export function ProfileSetupDialog({ isOpen, onClose }: ProfileSetupDialogProps)
 
   const getValidationMessage = () => {
     if (username.length === 0) return null;
-    if (username.length < 2) return "Username must be at least 2 characters";
+    if (username.length < 3) return "Username must be at least 3 characters";
     if (username.length > 20) return "Username must be at most 20 characters";
-    if (!isValidFormat) return "Only letters, numbers, and dashes allowed";
+    if (/[A-Z]/.test(username)) return "Username must be lowercase only";
+    if (!/^[a-z0-9_-]+$/.test(username)) return "Only letters, numbers, hyphens, and underscores allowed";
+    if (/^[_-]|[_-]$/.test(username)) return "Cannot start or end with a hyphen or underscore";
+    if (/[_-]{2}/.test(username)) return "Cannot contain consecutive hyphens or underscores";
+    if (RESERVED_USERNAMES.includes(username)) return "That username is reserved";
     return null;
   };
 
@@ -103,7 +114,7 @@ export function ProfileSetupDialog({ isOpen, onClose }: ProfileSetupDialogProps)
                 data-testid="input-username-setup"
               />
               <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                {isCheckingAvailability && debouncedUsername.length >= 2 && (
+                {isCheckingAvailability && debouncedUsername.length >= 3 && (
                   <Loader2 className="w-4 h-4 animate-spin text-muted-foreground" />
                 )}
                 {showAvailability && isAvailable && (
@@ -115,7 +126,7 @@ export function ProfileSetupDialog({ isOpen, onClose }: ProfileSetupDialogProps)
               </div>
             </div>
             <p className="text-xs text-muted-foreground">
-              2-20 characters. Letters, numbers, and dashes only.
+              3–20 characters. Letters, numbers, hyphens, and underscores only.
             </p>
             {validationMessage && (
               <p className="text-xs text-destructive">{validationMessage}</p>

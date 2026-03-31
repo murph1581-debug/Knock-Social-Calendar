@@ -155,9 +155,14 @@ export default function Dashboard() {
     return () => clearTimeout(timer);
   }, [profileUsername]);
 
+  const RESERVED_USERNAMES = ['admin', 'support', 'knock', 'api', 'help', 'system', 'null', 'undefined'];
   const isUsernameChanged = user?.username !== profileUsername && profileUsername.length > 0;
-  const isValidUsernameFormat = /^[a-zA-Z0-9-]+$/.test(profileUsername);
-  const isValidUsernameLength = profileUsername.length >= 2 && profileUsername.length <= 20;
+  const isValidUsernameFormat = (
+    /^[a-z0-9][a-z0-9_-]*[a-z0-9]$/.test(profileUsername) &&
+    !/[_-]{2}/.test(profileUsername) &&
+    !RESERVED_USERNAMES.includes(profileUsername)
+  );
+  const isValidUsernameLength = profileUsername.length >= 3 && profileUsername.length <= 20;
   
   const { data: usernameAvailability, isLoading: isCheckingUsername } = useQuery<{ available: boolean }>({
     queryKey: ['/api/profile/check-username', debouncedUsername],
@@ -1037,8 +1042,19 @@ export default function Dashboard() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                2-20 characters. Letters, numbers, and dashes only.
+                3–20 characters. Letters, numbers, hyphens, and underscores only.
               </p>
+              {isUsernameChanged && profileUsername.length > 0 && (() => {
+                const u = profileUsername;
+                if (u.length < 3) return <p className="text-xs text-destructive">Must be at least 3 characters</p>;
+                if (u.length > 20) return <p className="text-xs text-destructive">Must be at most 20 characters</p>;
+                if (/[A-Z]/.test(u)) return <p className="text-xs text-destructive">Lowercase only</p>;
+                if (!/^[a-z0-9_-]+$/.test(u)) return <p className="text-xs text-destructive">Only letters, numbers, hyphens, and underscores</p>;
+                if (/^[_-]|[_-]$/.test(u)) return <p className="text-xs text-destructive">Cannot start or end with a hyphen or underscore</p>;
+                if (/[_-]{2}/.test(u)) return <p className="text-xs text-destructive">No consecutive hyphens or underscores</p>;
+                if (RESERVED_USERNAMES.includes(u)) return <p className="text-xs text-destructive">That username is reserved</p>;
+                return null;
+              })()}
               {isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && !isCheckingUsername && usernameAvailability && (
                 <p className={`text-xs ${usernameAvailability.available ? 'text-green-600' : 'text-destructive'}`}>
                   {usernameAvailability.available ? 'Username is available!' : 'Username is not available'}
