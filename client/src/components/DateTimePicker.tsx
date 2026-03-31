@@ -19,10 +19,10 @@ export function DateTimePicker({
   minEndDate,
 }: DateTimePickerProps) {
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-          <CalendarIcon className="w-3 h-3" />
+    <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-col gap-1">
+        <label className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+          <CalendarIcon className="w-2.5 h-2.5" />
           Start
         </label>
         <input
@@ -32,16 +32,16 @@ export function DateTimePicker({
           disabled={disabled}
           data-testid="input-start-datetime"
           className={cn(
-            "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground",
+            "w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground",
             "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             "[color-scheme:light] dark:[color-scheme:dark]"
           )}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
-          <CalendarIcon className="w-3 h-3" />
+      <div className="flex flex-col gap-1">
+        <label className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
+          <CalendarIcon className="w-2.5 h-2.5" />
           End
         </label>
         <input
@@ -52,7 +52,7 @@ export function DateTimePicker({
           min={minEndDate || startValue}
           data-testid="input-end-datetime"
           className={cn(
-            "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground",
+            "w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground",
             "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1",
             "disabled:opacity-50 disabled:cursor-not-allowed",
             "[color-scheme:light] dark:[color-scheme:dark]"

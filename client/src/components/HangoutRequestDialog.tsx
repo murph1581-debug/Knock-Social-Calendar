@@ -210,20 +210,21 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
             </div>
 
             {timeOption === "custom" && (
-              <div className="grid grid-cols-2 gap-4 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border">
+              <div className="grid grid-cols-2 gap-2 p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border">
                 <FormField
                   control={form.control}
                   name="proposedStartTime"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-xs">Start Time</FormLabel>
+                      <FormLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">Start</FormLabel>
                       <FormControl>
-                        <Input 
-                          type="datetime-local" 
+                        <input
+                          type="datetime-local"
                           {...field}
                           min={minDateTime}
                           max={maxDateTime}
                           data-testid="input-hangout-start"
+                          className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 [color-scheme:light] dark:[color-scheme:dark]"
                         />
                       </FormControl>
                       <FormMessage />
@@ -235,14 +236,15 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
                   name="proposedEndTime"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel className="text-xs">End Time</FormLabel>
+                      <FormLabel className="text-[10px] uppercase tracking-wide text-muted-foreground">End</FormLabel>
                       <FormControl>
-                        <Input 
-                          type="datetime-local" 
+                        <input
+                          type="datetime-local"
                           {...field}
                           min={currentStartTime || minDateTime}
                           max={maxDateTime}
                           data-testid="input-hangout-end"
+                          className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 [color-scheme:light] dark:[color-scheme:dark]"
                         />
                       </FormControl>
                       <FormMessage />
