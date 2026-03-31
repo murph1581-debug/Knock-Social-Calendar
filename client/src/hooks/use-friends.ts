@@ -91,6 +91,28 @@ export function useFriends() {
     },
   });
 
+  const muteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const url = buildUrl(api.friends.mute.path, { id });
+      const res = await authFetch(url, { method: api.friends.mute.method });
+      if (!res.ok) throw new Error("Failed to mute friend");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.friends.list.path] });
+    },
+  });
+
+  const unmuteMutation = useMutation({
+    mutationFn: async (id: number) => {
+      const url = buildUrl(api.friends.unmute.path, { id });
+      const res = await authFetch(url, { method: api.friends.unmute.method });
+      if (!res.ok) throw new Error("Failed to unmute friend");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: [api.friends.list.path] });
+    },
+  });
+
   return {
     friends,
     pendingRequests,
@@ -99,7 +121,9 @@ export function useFriends() {
     sendRequest: requestMutation.mutate,
     respondToRequest: respondMutation.mutate,
     removeFriend: deleteMutation.mutate,
-    isProcessing: requestMutation.isPending || respondMutation.isPending || deleteMutation.isPending,
+    muteFriend: muteMutation.mutate,
+    unmuteFriend: unmuteMutation.mutate,
+    isProcessing: requestMutation.isPending || respondMutation.isPending || deleteMutation.isPending || muteMutation.isPending || unmuteMutation.isPending,
   };
 }
 

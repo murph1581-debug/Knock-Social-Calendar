@@ -73,6 +73,22 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    mute: {
+      method: 'POST' as const,
+      path: '/api/friends/:id/mute',
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
+    unmute: {
+      method: 'POST' as const,
+      path: '/api/friends/:id/unmute',
+      responses: {
+        200: z.any(),
+        404: errorSchemas.notFound,
+      },
+    },
   },
 
   // Groups

@@ -978,6 +978,12 @@ export default function Dashboard() {
           friendDisplayName={friendDisplayName}
           entries={entries}
           onEventClick={handleEventClick}
+          friendshipId={selectedFriendship?.id}
+          isMuted={selectedFriendship?.isMuted}
+          onFriendDeleted={() => {
+            setIsFriendKnockboardOpen(false);
+            setSelectedFriend(undefined);
+          }}
         />
       )}
 

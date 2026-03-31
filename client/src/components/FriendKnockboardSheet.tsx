@@ -1,11 +1,14 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { format, isAfter, startOfDay, parseISO, addDays } from "date-fns";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Clock, MapPin, Users, CalendarCheck } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Clock, MapPin, Users, CalendarCheck, UserMinus, VolumeX, Volume2 } from "lucide-react";
 import type { CalendarEntryResponse, User } from "@shared/schema";
+import { useFriends } from "@/hooks/use-friends";
 
 interface FriendKnockboardSheetProps {
   isOpen: boolean;
@@ -15,6 +18,9 @@ interface FriendKnockboardSheetProps {
   entries: CalendarEntryResponse[];
   onEventClick: (entry: CalendarEntryResponse) => void;
   isOwnView?: boolean;
+  friendshipId?: number;
+  isMuted?: boolean;
+  onFriendDeleted?: () => void;
 }
 
 function formatTimeRange(start: string, end: string): string {
@@ -54,8 +60,36 @@ export function FriendKnockboardSheet({
   entries,
   onEventClick,
   isOwnView = false,
+  friendshipId,
+  isMuted,
+  onFriendDeleted,
 }: FriendKnockboardSheetProps) {
   const now = new Date();
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [showMuteConfirm, setShowMuteConfirm] = useState(false);
+  const { removeFriend, muteFriend, unmuteFriend } = useFriends();
+
+  const handleDelete = () => {
+    if (!friendshipId) return;
+    removeFriend(friendshipId, {
+      onSuccess: () => {
+        setShowDeleteConfirm(false);
+        onFriendDeleted?.();
+      }
+    });
+  };
+
+  const handleMute = () => {
+    if (!friendshipId) return;
+    muteFriend(friendshipId, {
+      onSuccess: () => setShowMuteConfirm(false)
+    });
+  };
+
+  const handleUnmute = () => {
+    if (!friendshipId) return;
+    unmuteFriend(friendshipId);
+  };
 
   const upcomingEntries = useMemo(() => {
     const cutoff = addDays(now, 30);
@@ -114,10 +148,47 @@ export function FriendKnockboardSheet({
               <AvatarImage src={friend.profileImageUrl || undefined} />
               <AvatarFallback>{friendDisplayName[0]?.toUpperCase()}</AvatarFallback>
             </Avatar>
-            <div>
+            <div className="flex-1 min-w-0">
               <SheetTitle className="text-base leading-tight">{title}</SheetTitle>
               <SheetDescription className="text-xs leading-tight">{subtitle}</SheetDescription>
             </div>
+            {!isOwnView && friendshipId && (
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {isMuted ? (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={handleUnmute}
+                    data-testid="button-unmute-friend"
+                  >
+                    <Volume2 className="w-3.5 h-3.5 mr-1" />
+                    Unmute
+                  </Button>
+                ) : (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={() => setShowMuteConfirm(true)}
+                    data-testid="button-mute-friend"
+                  >
+                    <VolumeX className="w-3.5 h-3.5 mr-1" />
+                    Mute
+                  </Button>
+                )}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 px-2 text-xs text-muted-foreground hover:text-destructive"
+                  onClick={() => setShowDeleteConfirm(true)}
+                  data-testid="button-delete-friend"
+                >
+                  <UserMinus className="w-3.5 h-3.5 mr-1" />
+                  Remove
+                </Button>
+              </div>
+            )}
           </div>
         </SheetHeader>
 
@@ -154,6 +225,49 @@ export function FriendKnockboardSheet({
           </div>
         </ScrollArea>
       </SheetContent>
+
+      {/* Delete Friend Confirmation */}
+      <AlertDialog open={showDeleteConfirm} onOpenChange={setShowDeleteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {friendDisplayName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove {friendDisplayName} as a friend? You will no longer see each other's calendars and they will be removed from your friend groups.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={handleDelete}
+              data-testid="button-confirm-delete-friend"
+            >
+              Remove Friend
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Mute Friend Confirmation */}
+      <AlertDialog open={showMuteConfirm} onOpenChange={setShowMuteConfirm}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mute {friendDisplayName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to mute {friendDisplayName}? They will no longer be able to see any events you create. They can only see events where you are both attending — such as events a third friend invited you both to. You can unmute them at any time from their profile.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleMute}
+              data-testid="button-confirm-mute-friend"
+            >
+              Mute Friend
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Sheet>
   );
 }

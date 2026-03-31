@@ -21,7 +21,7 @@ type FriendListProps = {
 };
 
 export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick, isViewingOwnCalendar, onTodayEventsClick }: FriendListProps) {
-  const { friends, pendingRequests, searchUsers, sendRequest, respondToRequest, removeFriend } = useFriends();
+  const { friends, pendingRequests, searchUsers, sendRequest, respondToRequest } = useFriends();
   const { groups, createGroup, deleteGroup, addMember, removeMember } = useGroups();
   const { recommendations, sendRecommendations, isSending, respondToRecommendation } = useRecommendations();
   const { toast } = useToast();
@@ -459,18 +459,9 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                         </div>
                       </div>
                       
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-muted-foreground hover:text-destructive"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (confirm("Remove friend?")) removeFriend(friendship.id);
-                        }}
-                        data-testid={`button-remove-friend-${friendship.id}`}
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </Button>
+                      {friendship.isMuted && (
+                        <span className="text-xs text-muted-foreground opacity-50" title="Muted">🔇</span>
+                      )}
                     </button>
                   ))}
 

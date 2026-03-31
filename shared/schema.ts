@@ -14,6 +14,10 @@ export const friendships = pgTable("friendships", {
   requesterId: varchar("requester_id").notNull().references(() => users.id),
   receiverId: varchar("receiver_id").notNull().references(() => users.id),
   status: text("status", { enum: ["pending", "accepted"] }).notNull().default("pending"),
+  // Muting: requesterMuted=true means the requester has muted the receiver (receiver can't see requester's events)
+  requesterMuted: boolean("requester_muted").default(false),
+  // receiverMuted=true means the receiver has muted the requester (requester can't see receiver's events)
+  receiverMuted: boolean("receiver_muted").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -266,7 +270,8 @@ export type FriendRecommendationResponse = FriendRecommendation & {
 
 // Response types
 export type FriendshipResponse = Friendship & { 
-  friend: User 
+  friend: User;
+  isMuted: boolean; // whether the current user has muted this friend
 };
 
 export type FriendGroupResponse = FriendGroup & {

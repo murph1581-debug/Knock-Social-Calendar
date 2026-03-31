@@ -15,6 +15,8 @@ export interface IStorage {
   createFriendRequest(requesterId: string, receiverId: string): Promise<Friendship>;
   updateFriendshipStatus(id: number, status: "accepted" | "rejected"): Promise<Friendship | undefined>;
   deleteFriendship(id: number): Promise<void>;
+  muteFriend(id: number, userId: string): Promise<void>;
+  unmuteFriend(id: number, userId: string): Promise<void>;
   
   // Groups
   getGroups(userId: string): Promise<FriendGroupResponse[]>;
@@ -110,7 +112,7 @@ export interface IStorage {
 
 export class DatabaseStorage implements IStorage {
   // --- Friendships ---
-  async getFriendships(userId: string): Promise<(Friendship & { friend: User })[]> {
+  async getFriendships(userId: string): Promise<(Friendship & { friend: User; isMuted: boolean })[]> {
     const friends = await db.select()
       .from(friendships)
       .where(
@@ -124,7 +126,9 @@ export class DatabaseStorage implements IStorage {
       const friendId = f.requesterId === userId ? f.receiverId : f.requesterId;
       const friend = await authStorage.getUser(friendId);
       if (!friend) throw new Error(`User not found: ${friendId}`);
-      return { ...f, friend };
+      // isMuted = "have I (userId) muted this friend?"
+      const isMuted = f.requesterId === userId ? (f.requesterMuted ?? false) : (f.receiverMuted ?? false);
+      return { ...f, friend, isMuted };
     }));
     
     return results;
@@ -205,6 +209,26 @@ export class DatabaseStorage implements IStorage {
     
     // Delete the friendship
     await db.delete(friendships).where(eq(friendships.id, id));
+  }
+
+  async muteFriend(id: number, userId: string): Promise<void> {
+    const [friendship] = await db.select().from(friendships).where(eq(friendships.id, id));
+    if (!friendship) return;
+    if (friendship.requesterId === userId) {
+      await db.update(friendships).set({ requesterMuted: true }).where(eq(friendships.id, id));
+    } else if (friendship.receiverId === userId) {
+      await db.update(friendships).set({ receiverMuted: true }).where(eq(friendships.id, id));
+    }
+  }
+
+  async unmuteFriend(id: number, userId: string): Promise<void> {
+    const [friendship] = await db.select().from(friendships).where(eq(friendships.id, id));
+    if (!friendship) return;
+    if (friendship.requesterId === userId) {
+      await db.update(friendships).set({ requesterMuted: false }).where(eq(friendships.id, id));
+    } else if (friendship.receiverId === userId) {
+      await db.update(friendships).set({ receiverMuted: false }).where(eq(friendships.id, id));
+    }
   }
 
   // --- Groups ---
@@ -305,8 +329,30 @@ export class DatabaseStorage implements IStorage {
       
       const viewerGroupIds = viewerGroups.map(vg => vg.groupId);
       
-      // Get all events where viewer is an attendee (invited, going, maybe, requested)
-      // This ensures invited friends can see events even if not in visibleToFriendIds
+      // Check if the owner has muted the viewer
+      const [ownerViewerFriendship] = await db.select()
+        .from(friendships)
+        .where(or(
+          and(eq(friendships.requesterId, userId), eq(friendships.receiverId, viewerId)),
+          and(eq(friendships.requesterId, viewerId), eq(friendships.receiverId, userId))
+        ))
+        .limit(1);
+      const isViewerMutedByOwner = ownerViewerFriendship
+        ? (ownerViewerFriendship.requesterId === userId
+            ? (ownerViewerFriendship.requesterMuted ?? false)
+            : (ownerViewerFriendship.receiverMuted ?? false))
+        : false;
+
+      // Get all events where viewer is actively going/maybe (for mute check)
+      const viewerActiveAttendances = await db.select({ entryId: eventAttendees.entryId })
+        .from(eventAttendees)
+        .where(and(
+          eq(eventAttendees.userId, viewerId),
+          or(eq(eventAttendees.status, 'going'), eq(eventAttendees.status, 'maybe'))
+        ));
+      const viewerActiveEntryIds = viewerActiveAttendances.map(a => a.entryId);
+
+      // Get all events where viewer is an attendee (any status — for non-muted visibility)
       const viewerAttendingEntries = await db.select({ entryId: eventAttendees.entryId })
         .from(eventAttendees)
         .where(eq(eventAttendees.userId, viewerId));
@@ -315,6 +361,10 @@ export class DatabaseStorage implements IStorage {
       entries = entries.filter(e => {
         // Private events are never visible to anyone but the owner
         if (e.visibility === 'only_me') return false;
+        // If owner has muted the viewer, only show events the viewer is actively attending
+        if (isViewerMutedByOwner) {
+          return viewerActiveEntryIds.includes(e.id);
+        }
         // If viewer is an attendee of this event, they can always see it
         if (viewerAttendingEntryIds.includes(e.id)) return true;
         if (e.visibility === 'all_friends') return true;

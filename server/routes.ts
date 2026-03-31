@@ -87,6 +87,20 @@ export async function registerRoutes(
     res.status(204).end();
   });
 
+  app.post(api.friends.mute.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { id } = req.params;
+    await storage.muteFriend(Number(id), userId);
+    res.json({ success: true });
+  });
+
+  app.post(api.friends.unmute.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { id } = req.params;
+    await storage.unmuteFriend(Number(id), userId);
+    res.json({ success: true });
+  });
+
   // --- Friend Recommendations ---
   app.post('/api/friends/recommend', isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;
