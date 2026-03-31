@@ -1156,6 +1156,18 @@ export function EventDialog({
                             Leave Event
                           </Button>
                         </div>
+                      ) : existingEvent.isAttendee && existingEvent.viewerAttendanceStatus === 'invited' ? (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => onChangeStatus?.('going')} disabled={isProcessing} data-testid="button-rsvp-yes">
+                            Yes
+                          </Button>
+                          <Button type="button" variant="outline" className="border-yellow-400 text-yellow-700 hover:bg-yellow-50" onClick={() => onChangeStatus?.('maybe')} disabled={isProcessing} data-testid="button-rsvp-maybe">
+                            Maybe
+                          </Button>
+                          <Button type="button" variant="destructive" onClick={onLeave} disabled={isProcessing} data-testid="button-rsvp-no">
+                            No
+                          </Button>
+                        </div>
                       ) : existingEvent.openToJoin ? (
                         <div className="flex items-center gap-2 flex-wrap">
                           <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
