@@ -648,45 +648,80 @@ export function EventDialog({
                   />
                 )}
 
-                {/* Visibility Section */}
+                {/* Visibility + Recurrence — side by side */}
                 <div className="space-y-3 p-3 bg-muted/50 rounded-lg border">
-                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <Users className="w-4 h-4" />
-                    Who can see this?
-                  </div>
-                  
-                  <FormField
-                    control={form.control}
-                    name="visibility"
-                    render={({ field }) => (
-                      <FormItem>
-                        <Select 
-                          onValueChange={(value) => {
-                            field.onChange(value);
-                            setCurrentVisibility(value);
-                            // Auto-enable openToJoin for events visible to all friends
-                            if (value === "all_friends" && watchedType !== "available") {
-                              form.setValue("openToJoin", true);
-                            }
-                          }} 
-                          value={field.value} 
-                          disabled={isReadOnly}
-                        >
-                          <FormControl>
-                            <SelectTrigger data-testid="select-visibility" className="bg-background text-foreground border-2">
-                              <SelectValue placeholder="Select visibility" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
-                            <SelectItem value="all_friends">All Friends</SelectItem>
-                            <SelectItem value="specific_group">Specific Group</SelectItem>
-                            <SelectItem value="specific_friends">Specific Friends</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )}
-                  />
+                  <div className="grid grid-cols-2 gap-3">
+                    {/* Who can see this */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                        <Users className="w-3.5 h-3.5" />
+                        Who can see this?
+                      </div>
+                      <FormField
+                        control={form.control}
+                        name="visibility"
+                        render={({ field }) => (
+                          <FormItem>
+                            <Select 
+                              onValueChange={(value) => {
+                                field.onChange(value);
+                                setCurrentVisibility(value);
+                                if (value === "all_friends" && watchedType !== "available") {
+                                  form.setValue("openToJoin", true);
+                                }
+                              }} 
+                              value={field.value} 
+                              disabled={isReadOnly}
+                            >
+                              <FormControl>
+                                <SelectTrigger data-testid="select-visibility" className="bg-background text-foreground border-2 text-xs h-9">
+                                  <SelectValue placeholder="Select visibility" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
+                                <SelectItem value="all_friends">All Friends</SelectItem>
+                                <SelectItem value="specific_group">Specific Group</SelectItem>
+                                <SelectItem value="specific_friends">Specific Friends</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
 
+                    {/* Repeat */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                        <Repeat className="w-3.5 h-3.5" />
+                        Repeat
+                      </div>
+                      <FormField
+                        control={form.control}
+                        name="recurrenceType"
+                        render={({ field }) => (
+                          <FormItem>
+                            <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
+                              <FormControl>
+                                <SelectTrigger data-testid="select-recurrence" className="bg-background text-foreground border-2 text-xs h-9">
+                                  <SelectValue placeholder="Does not repeat" />
+                                </SelectTrigger>
+                              </FormControl>
+                              <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
+                                <SelectItem value="none">Does not repeat</SelectItem>
+                                <SelectItem value="daily">Every day</SelectItem>
+                                <SelectItem value="weekly">Every week</SelectItem>
+                                <SelectItem value="biweekly">Every 2 weeks</SelectItem>
+                                <SelectItem value="monthly">Every month</SelectItem>
+                                <SelectItem value="custom">Custom days</SelectItem>
+                              </SelectContent>
+                            </Select>
+                          </FormItem>
+                        )}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Expanded visibility content */}
                   {watchedVisibility === "specific_group" && (
                     <FormField
                       control={form.control}
@@ -718,7 +753,7 @@ export function EventDialog({
                   )}
 
                   {selectedGroup && watchedVisibility === "specific_group" && (
-                    <div className="flex flex-wrap gap-1 mt-2">
+                    <div className="flex flex-wrap gap-1">
                       {selectedGroup.members.map(m => (
                         <Badge key={m.id} variant="secondary" className="text-xs">
                           {m.firstName || m.email}
@@ -727,7 +762,6 @@ export function EventDialog({
                     </div>
                   )}
 
-                  {/* Specific Friends Selection - Button to open picker dialog */}
                   {watchedVisibility === "specific_friends" && (
                     <div className="space-y-2">
                       <Button
@@ -775,14 +809,13 @@ export function EventDialog({
                       )}
                     </div>
                   )}
-                  
-                  {/* RSVP Toggle - only for specific groups or friends */}
+
                   {(watchedVisibility === "specific_group" || watchedVisibility === "specific_friends") && (
                     <FormField
                       control={form.control}
                       name="requiresRsvp"
                       render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border border-purple-200 bg-purple-50 p-3 mt-3">
+                        <FormItem className="flex flex-row items-center justify-between rounded-lg border border-purple-200 bg-purple-50 p-3">
                           <div className="space-y-0.5">
                             <div className="flex items-center gap-2">
                               <Mail className="w-4 h-4 text-purple-600" />
@@ -804,40 +837,8 @@ export function EventDialog({
                       )}
                     />
                   )}
-                </div>
 
-                {/* Recurrence Section */}
-                <div className="space-y-3 p-3 bg-muted/50 rounded-lg border">
-                  <div className="flex items-center gap-2 text-sm font-medium text-foreground">
-                    <Repeat className="w-4 h-4" />
-                    Repeat
-                  </div>
-                  
-                  <FormField
-                    control={form.control}
-                    name="recurrenceType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-recurrence" className="bg-background text-foreground border-2">
-                              <SelectValue placeholder="Does not repeat" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
-                            <SelectItem value="none">Does not repeat</SelectItem>
-                            <SelectItem value="daily">Every day</SelectItem>
-                            <SelectItem value="weekly">Every week</SelectItem>
-                            <SelectItem value="biweekly">Every 2 weeks</SelectItem>
-                            <SelectItem value="monthly">Every month</SelectItem>
-                            <SelectItem value="custom">Custom days</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )}
-                  />
-
-                  {/* Custom Days Selection */}
+                  {/* Expanded recurrence content */}
                   {watchedRecurrenceType === "custom" && (
                     <div className="flex flex-wrap gap-1">
                       {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map(day => {
@@ -860,7 +861,6 @@ export function EventDialog({
                     </div>
                   )}
 
-                  {/* Recurrence End Date */}
                   {watchedRecurrenceType && watchedRecurrenceType !== "none" && (
                     <FormField
                       control={form.control}
