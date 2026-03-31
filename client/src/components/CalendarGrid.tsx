@@ -547,8 +547,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     const { type, openToJoin, isMasked, viewerAttendanceStatus } = entry;
     const isPast = isPastEntry(entry);
     
-    // Check if current viewer is going to this event
+    // Check if current viewer is going or maybe
     const isViewerGoing = viewerAttendanceStatus === 'going';
+    const isViewerMaybe = viewerAttendanceStatus === 'maybe';
 
     // True when this is the user's own event and at least one friend is going
     const hasFriendGoing = !isFriendCalendar && type === 'event' && !isMasked && !isPast &&
@@ -566,6 +567,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     // Events where the viewer is going show in blue
     if (type === 'event' && isViewerGoing) {
       return "bg-blue-100 dark:bg-blue-900 border-blue-300 dark:border-blue-700 text-blue-900 dark:text-blue-100 hover:bg-blue-200 dark:hover:bg-blue-800";
+    }
+
+    // Events where the viewer said "maybe" show blue with a yellow border to draw attention
+    if (type === 'event' && isViewerMaybe) {
+      return "bg-blue-100 dark:bg-blue-900 border-2 border-yellow-400 dark:border-yellow-500 text-blue-900 dark:text-blue-100 hover:bg-blue-200 dark:hover:bg-blue-800";
     }
     
     if (isFriendCalendar) {

@@ -61,6 +61,7 @@ type EventDialogProps = {
   isOwner: boolean;
   onJoin?: () => void;
   onLeave?: () => void;
+  onChangeStatus?: (status: "going" | "maybe") => void;
   onInvite?: (friendId: string) => void;
   isProcessing?: boolean;
 };
@@ -75,6 +76,7 @@ export function EventDialog({
   isOwner,
   onJoin,
   onLeave,
+  onChangeStatus,
   onInvite,
   isProcessing 
 }: EventDialogProps) {
@@ -1136,14 +1138,33 @@ export function EventDialog({
                     <Button type="button" variant="outline" onClick={onClose} data-testid="button-close">Close</Button>
                   ) : (
                     <>
-                      {existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe') ? (
-                        <Button type="button" variant="destructive" onClick={onLeave} disabled={isProcessing} data-testid="button-leave-event">
-                          Leave Event
-                        </Button>
+                      {existingEvent.isAttendee && existingEvent.viewerAttendanceStatus === 'going' ? (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button type="button" variant="outline" className="border-yellow-400 text-yellow-700 hover:bg-yellow-50" onClick={() => onChangeStatus?.('maybe')} disabled={isProcessing} data-testid="button-change-maybe">
+                            Change to Maybe
+                          </Button>
+                          <Button type="button" variant="destructive" onClick={onLeave} disabled={isProcessing} data-testid="button-leave-event">
+                            Leave Event
+                          </Button>
+                        </div>
+                      ) : existingEvent.isAttendee && existingEvent.viewerAttendanceStatus === 'maybe' ? (
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button type="button" className="bg-blue-600 hover:bg-blue-700" onClick={() => onChangeStatus?.('going')} disabled={isProcessing} data-testid="button-change-going">
+                            Change to Going
+                          </Button>
+                          <Button type="button" variant="destructive" onClick={onLeave} disabled={isProcessing} data-testid="button-leave-event">
+                            Leave Event
+                          </Button>
+                        </div>
                       ) : existingEvent.openToJoin ? (
-                        <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
-                          Join Event
-                        </Button>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
+                            Join Event
+                          </Button>
+                          <Button type="button" variant="outline" className="border-yellow-400 text-yellow-700 hover:bg-yellow-50" onClick={() => onChangeStatus?.('maybe')} disabled={isProcessing} data-testid="button-join-maybe">
+                            Maybe
+                          </Button>
+                        </div>
                       ) : (
                         <div className="text-sm text-muted-foreground italic flex items-center">
                           This event is private.

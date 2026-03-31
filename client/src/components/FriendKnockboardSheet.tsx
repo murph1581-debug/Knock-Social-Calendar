@@ -204,14 +204,26 @@ function EntryCard({
               </Badge>
             )}
             {isOwnView && !isHost && entry.isAttendee && !isAvailable && (
-              <Badge variant="secondary" className="text-xs px-1.5 py-0 h-4 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                Going
-              </Badge>
+              entry.viewerAttendanceStatus === 'maybe' ? (
+                <Badge variant="secondary" className="text-xs px-1.5 py-0 h-4 bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300">
+                  Maybe
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-xs px-1.5 py-0 h-4 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                  Going
+                </Badge>
+              )
             )}
             {!isOwnView && entry.isAttendee && !isAvailable && (
-              <Badge variant="secondary" className="text-xs px-1.5 py-0 h-4 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
-                Going
-              </Badge>
+              entry.viewerAttendanceStatus === 'maybe' ? (
+                <Badge variant="secondary" className="text-xs px-1.5 py-0 h-4 bg-yellow-100 text-yellow-700 dark:bg-yellow-900/40 dark:text-yellow-300">
+                  Maybe
+                </Badge>
+              ) : (
+                <Badge variant="secondary" className="text-xs px-1.5 py-0 h-4 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300">
+                  Going
+                </Badge>
+              )
             )}
             {entry.requiresRsvp && !isAvailable && (
               <Badge variant="outline" className="text-xs px-1.5 py-0 h-4">

@@ -219,6 +219,24 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
     },
   });
 
+  const respondRsvpMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: "going" | "maybe" | "declined" }) => {
+      const url = buildUrl(api.calendar.respondRsvp.path, { id });
+      const res = await authFetch(url, {
+        method: api.calendar.respondRsvp.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) throw new Error("Failed to update RSVP");
+      return res.json();
+    },
+    onSuccess: (_, { status }) => {
+      const msg = status === "going" ? "You're going!" : status === "maybe" ? "Marked as maybe." : "Declined.";
+      toast({ title: "Updated", description: msg });
+      queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
+    },
+  });
+
   const leaveMutation = useMutation({
     mutationFn: async (id: number) => {
       const url = buildUrl(api.calendar.leave.path, { id });
@@ -257,8 +275,9 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
     updateEntry: updateMutation.mutate,
     deleteEntry: deleteMutation.mutate,
     joinEvent: joinMutation.mutate,
+    respondRsvp: respondRsvpMutation.mutate,
     leaveEvent: leaveMutation.mutate,
     inviteFriend: inviteMutation.mutate,
-    isMutating: createMutation.isPending || updateMutation.isPending || deleteMutation.isPending || joinMutation.isPending || leaveMutation.isPending || inviteMutation.isPending,
+    isMutating: createMutation.isPending || updateMutation.isPending || deleteMutation.isPending || joinMutation.isPending || respondRsvpMutation.isPending || leaveMutation.isPending || inviteMutation.isPending,
   };
 }

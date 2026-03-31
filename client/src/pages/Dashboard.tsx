@@ -104,7 +104,8 @@ export default function Dashboard() {
     createEntry, 
     updateEntry, 
     deleteEntry, 
-    joinEvent, 
+    joinEvent,
+    respondRsvp,
     leaveEvent,
     inviteFriend,
     isMutating 
@@ -430,6 +431,12 @@ export default function Dashboard() {
       leaveEvent(selectedEvent.id, {
         onSuccess: () => setIsDialogOpen(false)
       });
+    }
+  };
+
+  const handleChangeStatus = (status: "going" | "maybe") => {
+    if (selectedEvent) {
+      respondRsvp({ id: selectedEvent.id, status });
     }
   };
 
@@ -985,6 +992,7 @@ export default function Dashboard() {
         onDelete={handleDelete}
         onJoin={handleJoin}
         onLeave={handleLeave}
+        onChangeStatus={handleChangeStatus}
         onInvite={handleInvite}
         isProcessing={isMutating}
       />
