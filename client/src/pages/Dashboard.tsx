@@ -17,13 +17,14 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw, Rows3 } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw, Rows3, UserMinus } from "lucide-react";
 import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, addDays, subDays, format } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
@@ -38,7 +39,7 @@ export default function Dashboard() {
   const { user, logout, updateProfile, isUpdatingProfile } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { toast } = useToast();
-  const { pendingRequests, friends, isLoading: isFriendsLoading } = useFriends();
+  const { pendingRequests, friends, isLoading: isFriendsLoading, removeFriend, muteFriend, unmuteFriend } = useFriends();
   const { createAvailabilityKnock, isCreatingKnock } = useNotifications();
   
   const [currentDate, setCurrentDate] = useState(new Date());
@@ -73,6 +74,8 @@ export default function Dashboard() {
   const [pendingEventUserId, setPendingEventUserId] = useState<string | null>(null);
   const [pendingEventType, setPendingEventType] = useState<string | null>(null);
   const [isFriendProfileOpen, setIsFriendProfileOpen] = useState(false);
+  const [showDeleteConfirmProfile, setShowDeleteConfirmProfile] = useState(false);
+  const [showMuteConfirmProfile, setShowMuteConfirmProfile] = useState(false);
   const [isConfirmUsernameChangeOpen, setIsConfirmUsernameChangeOpen] = useState(false);
   
   const [condensedView, setCondensedView] = useState(() => {
@@ -978,12 +981,6 @@ export default function Dashboard() {
           friendDisplayName={friendDisplayName}
           entries={entries}
           onEventClick={handleEventClick}
-          friendshipId={selectedFriendship?.id}
-          isMuted={selectedFriendship?.isMuted}
-          onFriendDeleted={() => {
-            setIsFriendKnockboardOpen(false);
-            setSelectedFriend(undefined);
-          }}
         />
       )}
 
@@ -1263,6 +1260,43 @@ export default function Dashboard() {
                   </div>
                 </PopoverContent>
               </Popover>
+
+              {/* Mute / Unmute */}
+              {selectedFriendship?.isMuted ? (
+                <Button
+                  variant="outline"
+                  className="w-full gap-2 text-muted-foreground"
+                  onClick={() => {
+                    if (selectedFriendship) unmuteFriend(selectedFriendship.id);
+                    toast({ title: `${friendDisplayName} unmuted` });
+                  }}
+                  data-testid="button-unmute-friend-profile"
+                >
+                  <Volume2 className="w-4 h-4" />
+                  Unmute {friendDisplayName}
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full gap-2 text-muted-foreground"
+                  onClick={() => setShowMuteConfirmProfile(true)}
+                  data-testid="button-mute-friend-profile"
+                >
+                  <VolumeX className="w-4 h-4" />
+                  Mute {friendDisplayName}
+                </Button>
+              )}
+
+              {/* Remove Friend */}
+              <Button
+                variant="outline"
+                className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+                onClick={() => setShowDeleteConfirmProfile(true)}
+                data-testid="button-remove-friend-profile"
+              >
+                <UserMinus className="w-4 h-4" />
+                Remove Friend
+              </Button>
             </div>
           )}
           <DialogFooter>
@@ -1272,6 +1306,58 @@ export default function Dashboard() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Delete Friend Confirmation (from profile dialog) */}
+      <AlertDialog open={showDeleteConfirmProfile} onOpenChange={setShowDeleteConfirmProfile}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {friendDisplayName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to remove {friendDisplayName} as a friend? You will no longer see each other's calendars and they will be removed from your friend groups.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => {
+                if (selectedFriendship) {
+                  removeFriend(selectedFriendship.id);
+                  setIsFriendProfileOpen(false);
+                  setSelectedFriend(undefined);
+                }
+              }}
+              data-testid="button-confirm-delete-friend-profile"
+            >
+              Remove Friend
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Mute Friend Confirmation (from profile dialog) */}
+      <AlertDialog open={showMuteConfirmProfile} onOpenChange={setShowMuteConfirmProfile}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mute {friendDisplayName}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to mute {friendDisplayName}? They will no longer be able to see events you create, with two exceptions: events where you are both attending (e.g. a mutual friend invited you both), and events where you specifically invite them. You can unmute them at any time from their profile.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (selectedFriendship) muteFriend(selectedFriendship.id);
+                toast({ title: `${friendDisplayName} muted` });
+              }}
+              data-testid="button-confirm-mute-friend-profile"
+            >
+              Mute Friend
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <NotificationPermissionPrompt />
     </div>
