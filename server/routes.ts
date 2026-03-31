@@ -8,6 +8,7 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
 import { registerOtpRoutes } from "./otpAuth";
 import { authStorage } from "./replit_integrations/auth/storage";
+import { seedDemoData, removeDemoData } from "./seedDemo";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -1096,6 +1097,32 @@ export async function registerRoutes(
     
     await storage.deletePushSubscription(endpoint);
     res.json({ message: "Unsubscribed from push notifications" });
+  });
+
+  // TEMPORARY: Seed demo data for App Store screenshots
+  app.post("/api/admin/seed-demo", isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user?.id !== "53129215") {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      const log = await seedDemoData();
+      res.json({ success: true, log });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // TEMPORARY: Remove demo data
+  app.post("/api/admin/remove-demo", isAuthenticated, async (req: any, res) => {
+    try {
+      if (req.user?.id !== "53129215") {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      const log = await removeDemoData();
+      res.json({ success: true, log });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
   });
 
   return httpServer;
