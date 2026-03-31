@@ -99,8 +99,8 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
     createHangoutRequest({
       availableSlotId: availableSlot.id,
       title: values.title,
-      proposedStartTime: values.proposedStartTime,
-      proposedEndTime: values.proposedEndTime,
+      proposedStartTime: proposedStart.toISOString(),
+      proposedEndTime: proposedEnd.toISOString(),
     }, {
       onSuccess: () => {
         toast({
