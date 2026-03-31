@@ -549,6 +549,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     
     // Check if current viewer is going to this event
     const isViewerGoing = viewerAttendanceStatus === 'going';
+
+    // True when this is the user's own event and at least one friend is going
+    const hasFriendGoing = !isFriendCalendar && type === 'event' && !isMasked && !isPast &&
+      (entry.attendees?.some(a => a.status === 'going') ?? false);
     
     if (isMasked) {
       return "bg-gray-200 dark:bg-gray-700 border-gray-400 dark:border-gray-500 text-gray-600 dark:text-gray-300 opacity-75 cursor-default";
@@ -584,6 +588,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       case "unavailable":
         return "bg-rose-100 dark:bg-rose-900 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-100 opacity-80";
       case "event":
+        if (hasFriendGoing) {
+          return openToJoin
+            ? "bg-orange-100 dark:bg-orange-900 border-2 border-purple-400 dark:border-purple-500 text-orange-900 dark:text-orange-100 hover:bg-orange-200 dark:hover:bg-orange-800"
+            : "bg-orange-50 dark:bg-orange-950 border-2 border-purple-400 dark:border-purple-500 text-orange-800 dark:text-orange-200";
+        }
         return openToJoin 
           ? "bg-orange-100 dark:bg-orange-900 border-orange-300 dark:border-orange-700 text-orange-900 dark:text-orange-100 hover:bg-orange-200 dark:hover:bg-orange-800" 
           : "bg-orange-50 dark:bg-orange-950 border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-200";
