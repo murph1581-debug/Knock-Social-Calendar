@@ -427,7 +427,11 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                     </div>
                   )}
 
-                  {friends.map(friendship => (
+                  {[...friends].sort((a, b) => {
+                    const aIsDemo = a.friend.id.startsWith("demo-") ? 0 : 1;
+                    const bIsDemo = b.friend.id.startsWith("demo-") ? 0 : 1;
+                    return aIsDemo - bIsDemo;
+                  }).map(friendship => (
                     <button 
                       type="button"
                       key={friendship.id}
