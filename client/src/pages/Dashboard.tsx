@@ -75,6 +75,7 @@ export default function Dashboard() {
   const [isFriendProfileOpen, setIsFriendProfileOpen] = useState(false);
   const [showDeleteConfirmProfile, setShowDeleteConfirmProfile] = useState(false);
   const [showMuteConfirmProfile, setShowMuteConfirmProfile] = useState(false);
+  const [showKnockConfirmProfile, setShowKnockConfirmProfile] = useState(false);
   const [isConfirmUsernameChangeOpen, setIsConfirmUsernameChangeOpen] = useState(false);
   
   const [condensedView, setCondensedView] = useState(() => {
@@ -1178,14 +1179,56 @@ export default function Dashboard() {
           if (!open) {
             setShowDeleteConfirmProfile(false);
             setShowMuteConfirmProfile(false);
+            setShowKnockConfirmProfile(false);
           }
         }}>
           <SheetContent side="bottom" className="rounded-t-2xl px-6 pb-8 pt-6 max-h-[90vh] overflow-y-auto">
             <SheetTitle className="sr-only">Friend Profile</SheetTitle>
             <SheetDescription className="sr-only">View your friend's profile and manage your friendship.</SheetDescription>
 
-            {/* Inline delete confirmation */}
-            {showDeleteConfirmProfile ? (
+            {/* Inline knock confirmation */}
+            {showKnockConfirmProfile ? (
+              <div className="space-y-4 py-2">
+                <div className="text-center space-y-2">
+                  <h3 className="text-lg font-semibold">Knock for Availability?</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Would you like to send {selectedFriend.username || selectedFriend.firstName || "your friend"} a request to add some available time to their calendar?
+                  </p>
+                </div>
+                <Button
+                  className="w-full bg-purple-600 hover:bg-purple-700 text-white gap-2"
+                  onClick={() => {
+                    createAvailabilityKnock(selectedFriend.id, {
+                      onSuccess: () => {
+                        toast({
+                          title: "Request sent!",
+                          description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
+                        });
+                        setIsFriendProfileOpen(false);
+                      },
+                      onError: (error: Error) => {
+                        let errorMessage = "Failed to send request";
+                        try {
+                          const errorText = error.message.split(": ").slice(1).join(": ");
+                          const parsed = JSON.parse(errorText);
+                          if (parsed.message) errorMessage = parsed.message;
+                        } catch { /* use default */ }
+                        toast({ title: "Error", description: errorMessage, variant: "destructive" });
+                        setShowKnockConfirmProfile(false);
+                      },
+                    });
+                  }}
+                  disabled={isCreatingKnock}
+                  data-testid="button-confirm-knock-friend-profile"
+                >
+                  <Hand className="w-4 h-4" />
+                  {isCreatingKnock ? "Sending..." : "Yes, Send Request"}
+                </Button>
+                <Button variant="outline" className="w-full" onClick={() => setShowKnockConfirmProfile(false)} data-testid="button-cancel-knock-friend">
+                  Cancel
+                </Button>
+              </div>
+            ) : showDeleteConfirmProfile ? (
               <div className="space-y-4 py-2">
                 <div className="text-center space-y-2">
                   <h3 className="text-lg font-semibold">Remove {friendDisplayName}?</h3>
@@ -1264,31 +1307,11 @@ export default function Dashboard() {
                 <Button
                   variant="outline"
                   className="w-full gap-2 bg-purple-50 dark:bg-purple-900/30 border-purple-200 dark:border-purple-700 text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50"
-                  onClick={() => {
-                    createAvailabilityKnock(selectedFriend.id, {
-                      onSuccess: () => {
-                        toast({
-                          title: "Request sent!",
-                          description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
-                        });
-                        setIsFriendProfileOpen(false);
-                      },
-                      onError: (error: Error) => {
-                        let errorMessage = "Failed to send request";
-                        try {
-                          const errorText = error.message.split(": ").slice(1).join(": ");
-                          const parsed = JSON.parse(errorText);
-                          if (parsed.message) errorMessage = parsed.message;
-                        } catch { /* use default */ }
-                        toast({ title: "Error", description: errorMessage, variant: "destructive" });
-                      },
-                    });
-                  }}
-                  disabled={isCreatingKnock}
+                  onClick={() => setShowKnockConfirmProfile(true)}
                   data-testid="button-knock-friend-profile"
                 >
                   <Hand className="w-4 h-4" />
-                  {isCreatingKnock ? "Sending..." : "Knock for Availability"}
+                  Knock for Availability
                 </Button>
 
                 {/* Mute / Unmute */}
