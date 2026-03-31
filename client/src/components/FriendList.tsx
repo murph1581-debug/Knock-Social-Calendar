@@ -188,15 +188,15 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
           )}
 
           {/* Groups Section */}
-          <div className="rounded-xl border border-orange-200 dark:border-orange-800 bg-background shadow-sm overflow-hidden">
+          <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-background shadow-sm overflow-hidden">
             <Collapsible open={isGroupsOpen} onOpenChange={setIsGroupsOpen}>
               <CollapsibleTrigger asChild>
-                <button className="flex items-center gap-2 w-full text-left px-3 py-2 bg-orange-50 dark:bg-orange-950/40 border-b border-orange-200 dark:border-orange-800 hover:bg-orange-100 dark:hover:bg-orange-950/60 transition-colors">
-                  {isGroupsOpen ? <ChevronDown className="w-4 h-4 text-orange-400" /> : <ChevronRight className="w-4 h-4 text-orange-400" />}
-                  <h3 className="text-xs font-semibold text-orange-600 dark:text-orange-400 uppercase tracking-wider flex items-center gap-2">
+                <button className="flex items-center gap-2 w-full text-left px-3 py-2 bg-gray-50 dark:bg-gray-800/50 border-b border-gray-200 dark:border-gray-700 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors">
+                  {isGroupsOpen ? <ChevronDown className="w-4 h-4 text-gray-400" /> : <ChevronRight className="w-4 h-4 text-gray-400" />}
+                  <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider flex items-center gap-2">
                     <Users className="w-3 h-3" /> Groups
                   </h3>
-                  <span className="ml-auto text-[10px] font-bold bg-orange-200 dark:bg-orange-800 text-orange-700 dark:text-orange-200 rounded-full px-1.5 py-0.5 min-w-[18px] text-center">{groups.length}</span>
+                  <span className="ml-auto text-[10px] font-bold bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-full px-1.5 py-0.5 min-w-[18px] text-center">{groups.length}</span>
                 </button>
               </CollapsibleTrigger>
               <CollapsibleContent>
