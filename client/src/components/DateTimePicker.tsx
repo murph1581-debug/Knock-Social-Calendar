@@ -49,7 +49,6 @@ export function DateTimePicker({
           value={endValue}
           onChange={(e) => onEndChange(e.target.value)}
           disabled={disabled}
-          min={minEndDate || startValue}
           data-testid="input-end-datetime"
           className={cn(
             "w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground",

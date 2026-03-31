@@ -233,6 +233,10 @@ export function EventDialog({
   }, [formValues, selectedFriendIds, isOpen, existingEvent]);
 
   const handleSubmit = (values: EventFormValues) => {
+    if (values.startTime && values.endTime && new Date(values.endTime) <= new Date(values.startTime)) {
+      toast({ title: "End time must be after the start time", variant: "destructive" });
+      return;
+    }
     const submissionData = {
       ...values,
       title: values.type === "available" ? "Available" : values.title,
