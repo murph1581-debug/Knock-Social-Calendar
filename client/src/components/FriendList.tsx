@@ -402,24 +402,24 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                             <p className="text-xs font-medium truncate">{rec.recommendedUser?.username || rec.recommendedUser?.firstName || "Unknown"}</p>
                             <p className="text-[10px] text-muted-foreground truncate">Suggested by {rec.recommender?.username || rec.recommender?.firstName || "a friend"}</p>
                           </div>
-                          <div className="flex gap-1 flex-shrink-0">
+                          <div className="flex gap-3 flex-shrink-0">
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-6 w-6 text-green-600 hover:text-green-700 hover:bg-green-100"
+                              className="h-9 w-9 text-green-600 hover:text-green-700 hover:bg-green-100 rounded-full"
                               onClick={() => respondToRecommendation({ id: rec.id, action: 'accept', recommendedUserId: rec.recommendedUserId })}
                               data-testid={`button-accept-recommendation-${rec.id}`}
                             >
-                              <Check className="w-3 h-3" />
+                              <Check className="w-5 h-5" />
                             </Button>
                             <Button
                               size="icon"
                               variant="ghost"
-                              className="h-6 w-6 text-muted-foreground hover:text-destructive hover:bg-red-50"
+                              className="h-9 w-9 text-muted-foreground hover:text-destructive hover:bg-red-50 rounded-full"
                               onClick={() => respondToRecommendation({ id: rec.id, action: 'decline', recommendedUserId: rec.recommendedUserId })}
                               data-testid={`button-decline-recommendation-${rec.id}`}
                             >
-                              <X className="w-3 h-3" />
+                              <X className="w-5 h-5" />
                             </Button>
                           </div>
                         </div>
