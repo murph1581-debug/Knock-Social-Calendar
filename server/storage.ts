@@ -313,6 +313,8 @@ export class DatabaseStorage implements IStorage {
       const viewerAttendingEntryIds = viewerAttendingEntries.map(a => a.entryId);
 
       entries = entries.filter(e => {
+        // Private events are never visible to anyone but the owner
+        if (e.visibility === 'only_me') return false;
         // If viewer is an attendee of this event, they can always see it
         if (viewerAttendingEntryIds.includes(e.id)) return true;
         if (e.visibility === 'all_friends') return true;
@@ -729,6 +731,7 @@ export class DatabaseStorage implements IStorage {
     const visibleEntries = friendEntries.filter(e => {
       // Include available slots and events (not unavailable which is private)
       if (e.type === 'unavailable') return false;
+      if (e.visibility === 'only_me') return false;
       if (e.visibility === 'all_friends') return true;
       if (e.visibility === 'specific_friends' && e.visibleToFriendIds?.includes(userId)) return true;
       if (e.visibility === 'specific_group' && e.visibleToGroupId && userGroupIds.includes(e.visibleToGroupId)) return true;
@@ -848,6 +851,8 @@ export class DatabaseStorage implements IStorage {
 
     // Filter visible entries
     const visibleEntries = friendEntries.filter(e => {
+      // Private events are never visible to others
+      if (e.visibility === 'only_me') return false;
       // If user is attending this event, always show it
       if (attendingEntryIds.includes(e.id)) return true;
       // Only show events (not available/unavailable slots in this context)

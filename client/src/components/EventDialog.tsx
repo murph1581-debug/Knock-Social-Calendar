@@ -32,7 +32,7 @@ const eventFormSchema = z.object({
   openToJoin: z.boolean().default(true),
   startTime: z.string(),
   endTime: z.string(),
-  visibility: z.enum(["all_friends", "specific_group", "specific_friends"]).default("all_friends"),
+  visibility: z.enum(["all_friends", "specific_group", "specific_friends", "only_me"]).default("all_friends"),
   visibleToGroupId: z.number().optional().nullable(),
   visibleToFriendIds: z.array(z.string()).optional().nullable(),
   requiresRsvp: z.boolean().default(false),
@@ -247,6 +247,7 @@ export function EventDialog({
       visibleToGroupId: values.visibility === "specific_group" ? values.visibleToGroupId : null,
       visibleToFriendIds: values.visibility === "specific_friends" ? selectedFriendIds : null,
       requiresRsvp: (values.visibility === "specific_group" || values.visibility === "specific_friends") ? values.requiresRsvp : false,
+      openToJoin: values.visibility === "only_me" ? false : values.openToJoin,
       recurrenceType: values.recurrenceType || "none",
       recurrenceDays: values.recurrenceType === "custom" ? values.recurrenceDays : null,
       recurrenceEndDate: values.recurrenceType !== "none" && values.recurrenceEndDate 
@@ -630,8 +631,8 @@ export function EventDialog({
 
             {isOwner && (
               <>
-                {/* Open to Join toggle - only show for regular events, not available slots */}
-                {watchedType !== "available" && (
+                {/* Open to Join toggle - only show for regular events, not available slots, and not private events */}
+                {watchedType !== "available" && watchedVisibility !== "only_me" && (
                   <FormField
                     control={form.control}
                     name="openToJoin"
@@ -672,7 +673,9 @@ export function EventDialog({
                               onValueChange={(value) => {
                                 field.onChange(value);
                                 setCurrentVisibility(value);
-                                if (value === "all_friends" && watchedType !== "available") {
+                                if (value === "only_me") {
+                                  form.setValue("openToJoin", false);
+                                } else if (value === "all_friends" && watchedType !== "available") {
                                   form.setValue("openToJoin", true);
                                 }
                               }} 
@@ -685,6 +688,7 @@ export function EventDialog({
                                 </SelectTrigger>
                               </FormControl>
                               <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
+                                <SelectItem value="only_me">Only me (Private)</SelectItem>
                                 <SelectItem value="all_friends">All Friends</SelectItem>
                                 <SelectItem value="specific_group">Specific Group</SelectItem>
                                 <SelectItem value="specific_friends">Specific Friends</SelectItem>

@@ -236,13 +236,19 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     if (event.userId === user?.id) {
       return { label: "Your Event", color: "bg-primary text-white" };
     }
-    if (event.isAttendee) {
+    if (event.viewerAttendanceStatus === 'going') {
       return { label: "Going", color: "bg-green-500 text-white" };
     }
-    if (event.visibility === 'all_friends' && event.openToJoin) {
+    if (event.viewerAttendanceStatus === 'maybe') {
+      return { label: "Maybe", color: "bg-yellow-500 text-white" };
+    }
+    if (event.viewerAttendanceStatus === 'invited') {
+      return { label: "Invited", color: "bg-purple-500 text-white" };
+    }
+    if (event.openToJoin) {
       return { label: "Open to Join", color: "bg-blue-500 text-white" };
     }
-    return { label: "Invited", color: "bg-purple-500 text-white" };
+    return { label: "Friend's Event", color: "bg-gray-400 text-white" };
   };
 
   const LocalEventCard = ({ event }: { event: LocalEvent }) => (
