@@ -24,7 +24,6 @@ import type { CalendarEntryResponse, User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
@@ -1172,192 +1171,171 @@ export default function Dashboard() {
         onClose={() => setIsProfileSetupOpen(false)}
       />
 
-      {/* Friend Profile View Dialog - view only */}
-      <Dialog open={isFriendProfileOpen} onOpenChange={setIsFriendProfileOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="sr-only">Friend Profile</DialogTitle>
-            <DialogDescription className="sr-only">View your friend's profile information.</DialogDescription>
-          </DialogHeader>
-          {selectedFriend && (
-            <div className="space-y-4 py-4">
-              <div className="flex flex-col items-center gap-4">
-                <Avatar className="h-32 w-32 border-2 border-purple-200">
-                  <AvatarImage src={selectedFriend.profileImageUrl || undefined} />
-                  <AvatarFallback className="text-4xl bg-purple-100 text-purple-700">
-                    {friendDisplayName[0].toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="text-center">
-                  <h3 className="text-xl font-semibold">{selectedFriend.username || 'No username'}</h3>
-                  {(selectedFriend.firstName || selectedFriend.lastName) && (
-                    <p className="text-muted-foreground">
-                      {selectedFriend.firstName} {selectedFriend.lastName}
-                    </p>
-                  )}
-                </div>
-              </div>
-              {friendsSinceDate && (
-                <div className="text-center py-3 bg-purple-50 dark:bg-purple-900/30 rounded-lg border border-purple-100 dark:border-purple-800">
-                  <p className="text-sm text-purple-700 dark:text-purple-300 font-medium">
-                    Knock friends since {friendsSinceDate}
+      {/* Friend Profile Sheet */}
+      {selectedFriend && (
+        <Sheet open={isFriendProfileOpen} onOpenChange={(open) => {
+          setIsFriendProfileOpen(open);
+          if (!open) {
+            setShowDeleteConfirmProfile(false);
+            setShowMuteConfirmProfile(false);
+          }
+        }}>
+          <SheetContent side="bottom" className="rounded-t-2xl px-6 pb-8 pt-6 max-h-[90vh] overflow-y-auto">
+            <SheetTitle className="sr-only">Friend Profile</SheetTitle>
+            <SheetDescription className="sr-only">View your friend's profile and manage your friendship.</SheetDescription>
+
+            {/* Inline delete confirmation */}
+            {showDeleteConfirmProfile ? (
+              <div className="space-y-4 py-2">
+                <div className="text-center space-y-2">
+                  <h3 className="text-lg font-semibold">Remove {friendDisplayName}?</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Are you sure? You will no longer see each other's calendars and they will be removed from your friend groups.
                   </p>
                 </div>
-              )}
-              
-              {/* Knock button - request friend to add available time */}
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    className="w-full gap-2 bg-purple-50 dark:bg-purple-900/30 border-purple-200 dark:border-purple-700 text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50"
-                    data-testid="button-knock-friend-profile"
-                  >
-                    <Hand className="w-4 h-4" />
-                    Knock for Availability
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-72 p-4 bg-background border shadow-lg" align="center">
-                  <div className="space-y-3">
-                    <p className="text-sm font-medium">
-                      Let {selectedFriend.username || selectedFriend.firstName || "your friend"} know that you would like them to create some available time.
-                    </p>
-                    <Button 
-                      className="w-full bg-purple-600 hover:bg-purple-700"
-                      onClick={() => {
-                        createAvailabilityKnock(selectedFriend.id, {
-                          onSuccess: () => {
-                            toast({
-                              title: "Request sent!",
-                              description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
-                            });
-                            setIsFriendProfileOpen(false);
-                          },
-                          onError: (error: Error) => {
-                            let errorMessage = "Failed to send request";
-                            try {
-                              const errorText = error.message.split(": ").slice(1).join(": ");
-                              const parsed = JSON.parse(errorText);
-                              if (parsed.message) {
-                                errorMessage = parsed.message;
-                              }
-                            } catch {
-                              // Use default message if parsing fails
-                            }
-                            toast({
-                              title: "Error",
-                              description: errorMessage,
-                              variant: "destructive",
-                            });
-                          },
-                        });
-                      }}
-                      disabled={isCreatingKnock}
-                      data-testid="button-send-knock-profile"
-                    >
-                      {isCreatingKnock ? "Sending..." : "Send Request"}
-                    </Button>
-                  </div>
-                </PopoverContent>
-              </Popover>
-
-              {/* Mute / Unmute */}
-              {selectedFriendship?.isMuted ? (
                 <Button
-                  variant="outline"
-                  className="w-full gap-2 text-muted-foreground"
+                  className="w-full bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   onClick={() => {
-                    if (selectedFriendship) unmuteFriend(selectedFriendship.id);
-                    toast({ title: `${friendDisplayName} unmuted` });
+                    removeFriend(selectedFriendship!.id);
+                    setIsFriendProfileOpen(false);
+                    setSelectedFriend(undefined);
                   }}
-                  data-testid="button-unmute-friend-profile"
+                  data-testid="button-confirm-delete-friend-profile"
                 >
-                  <Volume2 className="w-4 h-4" />
-                  Unmute {friendDisplayName}
+                  Yes, Remove Friend
                 </Button>
-              ) : (
+                <Button variant="outline" className="w-full" onClick={() => setShowDeleteConfirmProfile(false)} data-testid="button-cancel-delete-friend">
+                  Cancel
+                </Button>
+              </div>
+            ) : showMuteConfirmProfile ? (
+              /* Inline mute confirmation */
+              <div className="space-y-4 py-2">
+                <div className="text-center space-y-2">
+                  <h3 className="text-lg font-semibold">Mute {friendDisplayName}?</h3>
+                  <p className="text-sm text-muted-foreground">
+                    They won't see events you create, except events where you're both attending or where you specifically invite them. You can unmute anytime.
+                  </p>
+                </div>
+                <Button
+                  className="w-full"
+                  onClick={() => {
+                    if (selectedFriendship) muteFriend(selectedFriendship.id);
+                    toast({ title: `${friendDisplayName} muted` });
+                    setShowMuteConfirmProfile(false);
+                  }}
+                  data-testid="button-confirm-mute-friend-profile"
+                >
+                  Mute Friend
+                </Button>
+                <Button variant="outline" className="w-full" onClick={() => setShowMuteConfirmProfile(false)} data-testid="button-cancel-mute-friend">
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              /* Normal profile view */
+              <div className="space-y-4">
+                <div className="flex flex-col items-center gap-3">
+                  <Avatar className="h-24 w-24 border-2 border-purple-200">
+                    <AvatarImage src={selectedFriend.profileImageUrl || undefined} />
+                    <AvatarFallback className="text-3xl bg-purple-100 text-purple-700">
+                      {friendDisplayName[0].toUpperCase()}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="text-center">
+                    <h3 className="text-xl font-semibold">{selectedFriend.username || 'No username'}</h3>
+                    {(selectedFriend.firstName || selectedFriend.lastName) && (
+                      <p className="text-muted-foreground text-sm">
+                        {selectedFriend.firstName} {selectedFriend.lastName}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {friendsSinceDate && (
+                  <div className="text-center py-3 bg-purple-50 dark:bg-purple-900/30 rounded-lg border border-purple-100 dark:border-purple-800">
+                    <p className="text-sm text-purple-700 dark:text-purple-300 font-medium">
+                      Knock friends since {friendsSinceDate}
+                    </p>
+                  </div>
+                )}
+
+                {/* Knock for Availability */}
                 <Button
                   variant="outline"
-                  className="w-full gap-2 text-muted-foreground"
-                  onClick={() => setShowMuteConfirmProfile(true)}
-                  data-testid="button-mute-friend-profile"
+                  className="w-full gap-2 bg-purple-50 dark:bg-purple-900/30 border-purple-200 dark:border-purple-700 text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900/50"
+                  onClick={() => {
+                    createAvailabilityKnock(selectedFriend.id, {
+                      onSuccess: () => {
+                        toast({
+                          title: "Request sent!",
+                          description: `${selectedFriend.username || selectedFriend.firstName || "Your friend"} will be notified to add available time.`,
+                        });
+                        setIsFriendProfileOpen(false);
+                      },
+                      onError: (error: Error) => {
+                        let errorMessage = "Failed to send request";
+                        try {
+                          const errorText = error.message.split(": ").slice(1).join(": ");
+                          const parsed = JSON.parse(errorText);
+                          if (parsed.message) errorMessage = parsed.message;
+                        } catch { /* use default */ }
+                        toast({ title: "Error", description: errorMessage, variant: "destructive" });
+                      },
+                    });
+                  }}
+                  disabled={isCreatingKnock}
+                  data-testid="button-knock-friend-profile"
                 >
-                  <VolumeX className="w-4 h-4" />
-                  Mute {friendDisplayName}
+                  <Hand className="w-4 h-4" />
+                  {isCreatingKnock ? "Sending..." : "Knock for Availability"}
                 </Button>
-              )}
 
-              {/* Remove Friend */}
-              <Button
-                variant="outline"
-                className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
-                onClick={() => setShowDeleteConfirmProfile(true)}
-                data-testid="button-remove-friend-profile"
-              >
-                <UserMinus className="w-4 h-4" />
-                Remove Friend
-              </Button>
-            </div>
-          )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsFriendProfileOpen(false)} data-testid="button-close-friend-profile">
-              Close
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+                {/* Mute / Unmute */}
+                {selectedFriendship?.isMuted ? (
+                  <Button
+                    variant="outline"
+                    className="w-full gap-2 text-muted-foreground"
+                    onClick={() => {
+                      if (selectedFriendship) unmuteFriend(selectedFriendship.id);
+                      toast({ title: `${friendDisplayName} unmuted` });
+                    }}
+                    data-testid="button-unmute-friend-profile"
+                  >
+                    <Volume2 className="w-4 h-4" />
+                    Unmute {friendDisplayName}
+                  </Button>
+                ) : (
+                  <Button
+                    variant="outline"
+                    className="w-full gap-2 text-muted-foreground"
+                    onClick={() => setShowMuteConfirmProfile(true)}
+                    data-testid="button-mute-friend-profile"
+                  >
+                    <VolumeX className="w-4 h-4" />
+                    Mute {friendDisplayName}
+                  </Button>
+                )}
 
-      {/* Delete Friend Confirmation (from profile dialog) */}
-      <AlertDialog open={showDeleteConfirmProfile} onOpenChange={setShowDeleteConfirmProfile}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Remove {friendDisplayName}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to remove {friendDisplayName} as a friend? You will no longer see each other's calendars and they will be removed from your friend groups.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              onClick={() => {
-                if (selectedFriendship) {
-                  removeFriend(selectedFriendship.id);
-                  setIsFriendProfileOpen(false);
-                  setSelectedFriend(undefined);
-                }
-              }}
-              data-testid="button-confirm-delete-friend-profile"
-            >
-              Remove Friend
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+                {/* Remove Friend */}
+                <Button
+                  variant="outline"
+                  className="w-full gap-2 text-destructive border-destructive/30 hover:bg-destructive/10"
+                  onClick={() => setShowDeleteConfirmProfile(true)}
+                  data-testid="button-remove-friend-profile"
+                >
+                  <UserMinus className="w-4 h-4" />
+                  Remove Friend
+                </Button>
 
-      {/* Mute Friend Confirmation (from profile dialog) */}
-      <AlertDialog open={showMuteConfirmProfile} onOpenChange={setShowMuteConfirmProfile}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mute {friendDisplayName}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to mute {friendDisplayName}? They will no longer be able to see events you create, with two exceptions: events where you are both attending (e.g. a mutual friend invited you both), and events where you specifically invite them. You can unmute them at any time from their profile.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (selectedFriendship) muteFriend(selectedFriendship.id);
-                toast({ title: `${friendDisplayName} muted` });
-              }}
-              data-testid="button-confirm-mute-friend-profile"
-            >
-              Mute Friend
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+                <Button variant="outline" className="w-full" onClick={() => setIsFriendProfileOpen(false)} data-testid="button-close-friend-profile">
+                  Close
+                </Button>
+              </div>
+            )}
+          </SheetContent>
+        </Sheet>
+      )}
 
       <NotificationPermissionPrompt />
     </div>
