@@ -589,8 +589,49 @@ export async function registerRoutes(
         // Add the requester as an attendee
         await storage.joinEvent(newEvent.id, request.requesterId, 'going');
         
-        // Delete the original available slot to mark it as consumed
-        await storage.deleteCalendarEntry(request.availableSlotId);
+        // Trim or split the available slot instead of always deleting it
+        const slotStart = slot.startTime instanceof Date
+          ? slot.startTime
+          : new Date(slot.startTime as unknown as string);
+        const slotEnd = slot.endTime instanceof Date
+          ? slot.endTime
+          : new Date(slot.endTime as unknown as string);
+        
+        const isFullSlot = startTime.getTime() === slotStart.getTime() &&
+          endTime.getTime() === slotEnd.getTime();
+        const usesStart = startTime.getTime() === slotStart.getTime();
+        const usesEnd = endTime.getTime() === slotEnd.getTime();
+
+        if (isFullSlot) {
+          // Entire slot consumed — delete it
+          await storage.deleteCalendarEntry(request.availableSlotId);
+        } else if (usesStart) {
+          // Hangout takes the beginning — slide slot start forward
+          await storage.updateCalendarEntry(request.availableSlotId, { startTime: endTime });
+        } else if (usesEnd) {
+          // Hangout takes the end — slide slot end backward
+          await storage.updateCalendarEntry(request.availableSlotId, { endTime: startTime });
+        } else {
+          // Hangout is in the middle — keep before-portion and create after-portion
+          await storage.updateCalendarEntry(request.availableSlotId, { endTime: startTime });
+          await storage.createCalendarEntry({
+            userId: slot.userId,
+            startTime: endTime,
+            endTime: slotEnd,
+            type: 'available',
+            title: slot.title,
+            description: slot.description || null,
+            openToJoin: slot.openToJoin,
+            visibility: slot.visibility as any,
+            visibleToFriendIds: slot.visibleToFriendIds || [],
+            visibleToGroupId: slot.visibleToGroupId || null,
+            recurrenceType: 'none',
+            recurrenceDays: null,
+            recurrenceEndDate: null,
+            location: slot.location || null,
+            parentEntryId: null,
+          });
+        }
       }
 
       const updated = await storage.updateHangoutRequestStatus(Number(id), status, resultingEventId);
