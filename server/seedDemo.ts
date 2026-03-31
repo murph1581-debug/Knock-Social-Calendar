@@ -71,10 +71,15 @@ const TEST_USERS = [
   },
 ];
 
-function dayOffset(base: Date, days: number, hours: number, minutes = 0): Date {
+// hours/minutes are intended as local MDT (UTC-6) times.
+// The server runs UTC, so we add 6h to convert local → UTC,
+// then carry any overflow into the next day.
+function dayOffset(base: Date, days: number, localHours: number, localMinutes = 0): Date {
+  const utcHours = localHours + 6;
+  const extraDays = Math.floor(utcHours / 24);
   const d = new Date(base);
-  d.setDate(d.getDate() + days);
-  d.setHours(hours, minutes, 0, 0);
+  d.setDate(d.getDate() + days + extraDays);
+  d.setHours(utcHours % 24, localMinutes, 0, 0);
   return d;
 }
 
