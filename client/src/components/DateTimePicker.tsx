@@ -19,7 +19,7 @@ export function DateTimePicker({
   minEndDate,
 }: DateTimePickerProps) {
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="flex flex-col gap-3">
       <div className="flex flex-col gap-1.5">
         <label className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
           <CalendarIcon className="w-3 h-3" />
