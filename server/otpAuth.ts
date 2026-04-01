@@ -295,51 +295,25 @@ export function registerOtpRoutes(app: Express) {
     }
   });
 
-  const REGISTERED_CALLBACK_URLS: Record<string, string> = {
-    "knockcalendar.com": "https://knockcalendar.com/auth/google-mobile-callback",
-    "www.knockcalendar.com": "https://knockcalendar.com/auth/google-mobile-callback",
-    "social-sync-knock-murph1581.replit.app": "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-callback",
-  };
+  // Fixed redirect URIs registered in Google Cloud Console — never dynamic
+  const MOBILE_GOOGLE_REDIRECT_URI = "https://knockcalendar.com/auth/google/callback";
+  const WEB_GOOGLE_REDIRECT_URI = "https://knockcalendar.com/auth/google-mobile-callback";
 
-  function getOAuthRedirectUri(req: any): string {
-    const rawHost = req.headers["x-forwarded-host"] || req.get("host") || "";
-    const host = Array.isArray(rawHost) ? rawHost[0] : rawHost;
-    const referer = (req.headers["referer"] as string) || "";
-
-    console.log(`[getOAuthRedirectUri] host="${host}" referer="${referer}"`);
-
-    // Check if the host exactly matches a registered callback URL
-    if (REGISTERED_CALLBACK_URLS[host]) {
-      console.log(`[getOAuthRedirectUri] matched host: ${REGISTERED_CALLBACK_URLS[host]}`);
-      return REGISTERED_CALLBACK_URLS[host];
-    }
-
-    // Check referer for known origins (handles cases where host is localhost or worf.replit.dev)
-    for (const [domain, callbackUrl] of Object.entries(REGISTERED_CALLBACK_URLS)) {
-      if (referer.includes(domain)) {
-        console.log(`[getOAuthRedirectUri] matched referer domain "${domain}": ${callbackUrl}`);
-        return callbackUrl;
-      }
-    }
-
-    // Default fallback: use the Replit dev URL (registered in Google Cloud Console)
-    const fallback = "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-callback";
-    console.log(`[getOAuthRedirectUri] no match, using fallback: ${fallback} (host="${host}")`);
-    return fallback;
-  }
-
+  // ── Mobile Google OAuth init ─────────────────────────────────────────────
+  // Called via Linking.openURL() from the Expo app — opens in Safari, never WebView.
+  // Always uses MOBILE_GOOGLE_REDIRECT_URI so Replit's __auth/handler is never involved.
   app.get("/auth/google-mobile-init", (req, res) => {
     if (!GOOGLE_CLIENT_SECRET) {
-      console.error("GOOGLE_CLIENT_SECRET is not configured");
+      console.error("[google-mobile-init] GOOGLE_CLIENT_SECRET is not configured");
       return res.status(500).send("Google OAuth is not configured on this server.");
     }
 
     const platform = req.query.platform === "web" ? "web" : "mobile";
+    const redirectUri = platform === "web" ? WEB_GOOGLE_REDIRECT_URI : MOBILE_GOOGLE_REDIRECT_URI;
+
     const state = crypto.randomBytes(32).toString("hex");
     oauthStateStore.set(state, { createdAt: Date.now(), platform });
     setTimeout(() => oauthStateStore.delete(state), 60 * 60 * 1000);
-
-    const redirectUri = getOAuthRedirectUri(req);
 
     const oauthClient = new OAuth2Client(
       GOOGLE_WEB_CLIENT_ID,
@@ -354,7 +328,102 @@ export function registerOtpRoutes(app: Express) {
       state,
     });
 
+    console.log(`[google-mobile-init] platform=${platform} redirect_uri=${redirectUri}`);
     res.redirect(authorizeUrl);
+  });
+
+  // ── Mobile Google OAuth callback ─────────────────────────────────────────
+  // Google redirects here after sign-in when triggered by the iOS app.
+  // Exchanges the code, issues a JWT, then redirects to knock://auth?token=...
+  // so the Expo app can save the token via its deep-link handler.
+  app.get("/auth/google/callback", async (req, res) => {
+    const { code, error, state } = req.query;
+
+    console.log("[google/callback] received:", { code: code ? "present" : "missing", error, state: state ? `${(state as string).substring(0, 8)}...` : "missing" });
+
+    if (error) {
+      console.error("[google/callback] Google returned error:", error);
+      return res.redirect(`knock://auth?error=${encodeURIComponent(error as string)}`);
+    }
+
+    if (!code || !state) {
+      console.error("[google/callback] Missing code or state");
+      return res.redirect("knock://auth?error=missing_params");
+    }
+
+    const stateRecord = oauthStateStore.get(state as string);
+    if (!stateRecord) {
+      console.error("[google/callback] Invalid or expired state:", (state as string).substring(0, 8));
+      return res.redirect("knock://auth?error=invalid_state");
+    }
+    oauthStateStore.delete(state as string);
+
+    if (!GOOGLE_CLIENT_SECRET) {
+      return res.redirect("knock://auth?error=server_misconfigured");
+    }
+
+    const oauthClient = new OAuth2Client(
+      GOOGLE_WEB_CLIENT_ID,
+      GOOGLE_CLIENT_SECRET,
+      MOBILE_GOOGLE_REDIRECT_URI
+    );
+
+    try {
+      const { tokens } = await oauthClient.getToken(code as string);
+      oauthClient.setCredentials(tokens);
+
+      const idToken = tokens.id_token;
+      if (!idToken) {
+        console.error("[google/callback] No id_token in response");
+        return res.redirect("knock://auth?error=no_id_token");
+      }
+
+      const ticket = await oauthClient.verifyIdToken({
+        idToken,
+        audience: GOOGLE_WEB_CLIENT_ID,
+      });
+
+      const payload = ticket.getPayload();
+      if (!payload || !payload.email) {
+        return res.redirect("knock://auth?error=invalid_payload");
+      }
+
+      const email = payload.email.toLowerCase();
+      const googleId = payload.sub;
+      const firstName = payload.given_name || "";
+      const lastName = payload.family_name || "";
+      const profileImageUrl = payload.picture || "";
+
+      console.log(`[google/callback] Authenticated: ${email}`);
+
+      let [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
+
+      if (!user) {
+        console.log(`[google/callback] Creating new user for ${email}`);
+        [user] = await db
+          .insert(users)
+          .values({
+            id: `google-${googleId}`,
+            email,
+            firstName,
+            lastName,
+            profileImageUrl,
+          })
+          .returning();
+      }
+
+      const token = jwt.sign(
+        { email, type: "google" },
+        JWT_SECRET,
+        { expiresIn: "7d" }
+      );
+
+      console.log(`[google/callback] Redirecting to knock:// deep link`);
+      res.redirect(`knock://auth?token=${encodeURIComponent(token)}`);
+    } catch (err: any) {
+      console.error("[google/callback] Error:", err.message || err);
+      res.redirect(`knock://auth?error=${encodeURIComponent("auth_failed")}`);
+    }
   });
 
   app.get("/auth/google-mobile-callback", async (req, res) => {
