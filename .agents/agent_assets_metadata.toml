@@ -1,0 +1,13 @@
+uploads = []
+
+[[generated]]
+id = "rQD6j0EsMHD8CkbBJGIuX"
+uri = "file://attached_assets/knock-logo-1024.png"
+type = "image"
+title = "knock app logo 1024"
+
+[[outputs]]
+id = "T7R5cT4WHFSWX8bR61u4U"
+uri = "file://attached_assets/knock-logo-1024.png"
+type = "image"
+title = "Knock App Logo (1024×1024)"
