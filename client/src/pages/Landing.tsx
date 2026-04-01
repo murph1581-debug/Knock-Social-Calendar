@@ -20,16 +20,6 @@ function isOnProductionOrigin(): boolean {
   return PRODUCTION_ORIGINS.some(o => window.location.hostname.endsWith(o));
 }
 
-function getGoogleInitUrl(): string {
-  if (isWebView()) {
-    return "https://knockcalendar.com/auth/google-mobile-init";
-  }
-  if (isOnProductionOrigin()) {
-    return "/auth/google-mobile-init?platform=web";
-  }
-  return "https://social-sync-knock-murph1581.replit.app/auth/google-mobile-init?platform=web";
-}
-
 type AuthStep = "initial" | "email" | "otp";
 
 export default function Landing() {
@@ -178,17 +168,14 @@ export default function Landing() {
               >
                 Log In
               </Button>
-              <Button
-                type="button"
-                size="lg"
-                variant="outline"
-                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white dark:bg-white text-gray-800 dark:text-gray-800 hover:bg-gray-50 dark:hover:bg-gray-50"
-                onClick={() => { window.location.href = getGoogleInitUrl(); }}
+              <a
+                href="/auth/google"
                 data-testid="button-google-signin"
+                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white text-gray-800 hover:bg-gray-50 flex items-center justify-center no-underline"
               >
                 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
                 Continue with Google
-              </Button>
+              </a>
               {showApple && (
                 <Button
                   type="button"
@@ -243,17 +230,14 @@ export default function Landing() {
                   data-testid="input-email"
                 />
               </div>
-              <Button
-                type="button"
-                size="lg"
-                variant="outline"
-                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white dark:bg-white text-gray-800 dark:text-gray-800 hover:bg-gray-50 dark:hover:bg-gray-50"
-                onClick={() => { window.location.href = getGoogleInitUrl(); }}
+              <a
+                href="/auth/google"
                 data-testid="button-google-signin-email"
+                className="w-full h-14 text-lg rounded-full hover:scale-[1.02] transition-transform font-semibold border-2 border-orange-200 bg-white text-gray-800 hover:bg-gray-50 flex items-center justify-center no-underline"
               >
                 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="" className="w-5 h-5 mr-3" />
                 Continue with Google
-              </Button>
+              </a>
               {showApple && (
                 <Button
                   type="button"
