@@ -8,7 +8,7 @@ import { registerObjectStorageRoutes } from "./replit_integrations/object_storag
 import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
 import { registerOtpRoutes } from "./otpAuth";
 import { authStorage } from "./replit_integrations/auth/storage";
-import { seedDemoData, removeDemoData } from "./seedDemo";
+import { seedDemoData, removeDemoData, seedKnockDemoData, removeKnockDemoData } from "./seedDemo";
 
 export async function registerRoutes(
   httpServer: Server,
@@ -1198,6 +1198,34 @@ export async function registerRoutes(
         return res.status(403).json({ error: "Not authorized" });
       }
       const log = await removeDemoData();
+      res.json({ success: true, log });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Seed knock-demo account (knockcalendardemo@gmail.com)
+  app.post("/api/admin/seed-knock-demo", isAuthenticated, async (req: any, res) => {
+    try {
+      const allowedEmails = ["ned.murphy15@gmail.com", "knockcalendardemo@gmail.com"];
+      if (req.user?.id !== "53129215" && !allowedEmails.includes(req.user?.email)) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      const log = await seedKnockDemoData();
+      res.json({ success: true, log });
+    } catch (err: any) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // Remove knock-demo seed data
+  app.post("/api/admin/remove-knock-demo", isAuthenticated, async (req: any, res) => {
+    try {
+      const allowedEmails = ["ned.murphy15@gmail.com", "knockcalendardemo@gmail.com"];
+      if (req.user?.id !== "53129215" && !allowedEmails.includes(req.user?.email)) {
+        return res.status(403).json({ error: "Not authorized" });
+      }
+      const log = await removeKnockDemoData();
       res.json({ success: true, log });
     } catch (err: any) {
       res.status(500).json({ error: err.message });

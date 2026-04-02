@@ -1,6 +1,6 @@
 import { db } from "./db";
 import { users, friendships, calendarEntries, eventAttendees } from "@shared/schema";
-import { eq, and } from "drizzle-orm";
+import { eq, and, inArray } from "drizzle-orm";
 
 const NED_ID = "53129215";
 
@@ -326,6 +326,375 @@ export async function seedDemoData(): Promise<string[]> {
   }
 
   log.push("✅ Demo seeding complete!");
+  return log;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Knock-Demo account seed  (knockcalendardemo@gmail.com / knock-demo)
+// ─────────────────────────────────────────────────────────────────────────────
+
+const KNOCK_DEMO_EMAIL = "knockcalendardemo@gmail.com";
+
+// Reuse 5 of the existing friend profiles (same avatars/names the user liked)
+const KD_FRIENDS = TEST_USERS.slice(0, 5); // Alice, Bob, Carol, David, Emma
+
+export async function seedKnockDemoData(): Promise<string[]> {
+  const log: string[] = [];
+
+  // ── Resolve demo user ──────────────────────────────────────────────────────
+  const [demoUser] = await db.select().from(users).where(eq(users.email, KNOCK_DEMO_EMAIL)).limit(1);
+  if (!demoUser) throw new Error(`Demo user ${KNOCK_DEMO_EMAIL} not found — please create the account first.`);
+  const DEMO_ID = demoUser.id;
+  log.push(`Seeding for: ${demoUser.username} (id=${DEMO_ID})`);
+
+  // ── Ensure friend accounts exist ───────────────────────────────────────────
+  for (const u of KD_FRIENDS) {
+    const [existing] = await db.select().from(users).where(eq(users.id, u.id)).limit(1);
+    if (!existing) {
+      await db.insert(users).values(u);
+      log.push(`Created friend: ${u.username}`);
+    }
+  }
+
+  // ── Ensure friendships exist ───────────────────────────────────────────────
+  for (const u of KD_FRIENDS) {
+    const [existing] = await db.select().from(friendships).where(
+      and(eq(friendships.requesterId, DEMO_ID), eq(friendships.receiverId, u.id))
+    ).limit(1);
+    if (!existing) {
+      await db.insert(friendships).values({ requesterId: DEMO_ID, receiverId: u.id, status: "accepted" });
+      log.push(`Friendship: knock-demo <-> ${u.username}`);
+    }
+  }
+
+  // ── Idempotency guard ──────────────────────────────────────────────────────
+  const [alreadySeeded] = await db.select().from(calendarEntries)
+    .where(and(eq(calendarEntries.userId, DEMO_ID), eq(calendarEntries.title, "available")))
+    .limit(1);
+  if (alreadySeeded) {
+    log.push("Events already seeded for knock-demo — skipping.");
+    return log;
+  }
+
+  // ── Calendar base ─────────────────────────────────────────────────────────
+  // Start from this week's Monday
+  const now = new Date();
+  const day = now.getDay();
+  const monday = new Date(now);
+  monday.setDate(monday.getDate() + (day === 0 ? -6 : 1 - day));
+  monday.setHours(0, 0, 0, 0);
+  log.push(`Week base: ${monday.toDateString()}`);
+
+  // d(daysFromMonday, localHour, localMin?) → UTC Date
+  // Local = MDT / UTC-6
+  function d(days: number, localHour: number, localMin = 0): Date {
+    const utcH = localHour + 6;
+    const dt = new Date(monday);
+    dt.setDate(dt.getDate() + days + Math.floor(utcH / 24));
+    dt.setHours(utcH % 24, localMin, 0, 0);
+    return dt;
+  }
+
+  const [aliceId, bobId, carolId, davidId, emmaId] = KD_FRIENDS.map(f => f.id);
+
+  // ── Helper: create event entry + add owner as attendee ─────────────────────
+  async function addEntry(data: {
+    type: "available" | "event" | "unavailable";
+    title: string;
+    start: Date; end: Date;
+    description?: string;
+    location?: string;
+    openToJoin?: boolean;
+    visibility?: "all_friends" | "only_me";
+  }) {
+    const [entry] = await db.insert(calendarEntries).values({
+      userId: DEMO_ID,
+      type: data.type,
+      title: data.title,
+      startTime: data.start,
+      endTime: data.end,
+      description: data.description ?? null,
+      location: data.location ?? null,
+      openToJoin: data.openToJoin ?? false,
+      visibility: data.visibility ?? "all_friends",
+    }).returning();
+    // Owner must be an attendee with "going" so the event shows blue
+    if (data.type === "event") {
+      await db.insert(eventAttendees).values({ entryId: entry.id, userId: DEMO_ID, status: "going" });
+    }
+    return entry;
+  }
+
+  // Helper: add a friend as a "going" attendee on a demo-user event
+  async function addFriend(entryId: number, friendId: string) {
+    await db.insert(eventAttendees).values({ entryId, userId: friendId, status: "going" });
+  }
+
+  // ── WEEK 1 ─────────────────────────────────────────────────────────────────
+
+  // Monday (day 0)
+  await addEntry({ type: "available", title: "available", start: d(0,8), end: d(0,10), openToJoin: true });
+  const coffeeWithBob = await addEntry({ type: "event", title: "Coffee with Bob", start: d(0,10), end: d(0,11), location: "Blue Bottle Coffee" });
+  await addFriend(coffeeWithBob.id, bobId);
+  await addEntry({ type: "event", title: "Team Standup", start: d(0,9), end: d(0,9,30), location: "Zoom" });
+  await addEntry({ type: "available", title: "available", start: d(0,17), end: d(0,19), openToJoin: true });
+
+  // Tuesday (day 1)
+  await addEntry({ type: "available", title: "available", start: d(1,9), end: d(1,11), openToJoin: true });
+  await addEntry({ type: "event", title: "Yoga Class", start: d(1,7), end: d(1,8), location: "Core Power Yoga" });
+  await addEntry({ type: "event", title: "Dinner out", start: d(1,19), end: d(1,21), location: "Bestia" });
+
+  // Wednesday (day 2)
+  const lunchCarol = await addEntry({ type: "event", title: "Lunch with Carol", start: d(2,12), end: d(2,13), location: "Sweetgreen" });
+  await addFriend(lunchCarol.id, carolId);
+  await addEntry({ type: "available", title: "available", start: d(2,14), end: d(2,16), openToJoin: true });
+  const happyHourW1 = await addEntry({ type: "event", title: "Happy Hour", start: d(2,17,30), end: d(2,19), location: "The Overlook Bar", openToJoin: true });
+  await addFriend(happyHourW1.id, aliceId);
+  await addFriend(happyHourW1.id, bobId);
+
+  // Thursday (day 3)
+  await addEntry({ type: "unavailable", title: "unavailable", start: d(3,9), end: d(3,10,30) });
+  await addEntry({ type: "available", title: "available", start: d(3,11), end: d(3,13), openToJoin: true });
+  const basketball = await addEntry({ type: "event", title: "Basketball", start: d(3,18), end: d(3,20), location: "LA Fitness", openToJoin: true });
+  await addFriend(basketball.id, bobId);
+  await addFriend(basketball.id, davidId);
+
+  // Friday (day 4)
+  await addEntry({ type: "available", title: "available", start: d(4,8), end: d(4,12), openToJoin: true });
+  const gameNightW1 = await addEntry({ type: "event", title: "Game Night", start: d(4,19), end: d(4,22), location: "Carol's place" });
+  await addFriend(gameNightW1.id, aliceId);
+  await addFriend(gameNightW1.id, carolId);
+  await addFriend(gameNightW1.id, emmaId);
+
+  // Saturday (day 5)
+  const brunchW1 = await addEntry({ type: "event", title: "Weekend Brunch", start: d(5,10), end: d(5,12), location: "Sqirl", openToJoin: true });
+  await addFriend(brunchW1.id, aliceId);
+  await addFriend(brunchW1.id, emmaId);
+  await addEntry({ type: "available", title: "available", start: d(5,14), end: d(5,17), openToJoin: true });
+  await addEntry({ type: "event", title: "Dinner with family", start: d(5,19), end: d(5,21), location: "Home" });
+
+  // Sunday (day 6)
+  await addEntry({ type: "available", title: "available", start: d(6,10), end: d(6,13), openToJoin: true });
+  await addEntry({ type: "event", title: "Family Dinner", start: d(6,17), end: d(6,20), location: "Home" });
+
+  // ── WEEK 2 ─────────────────────────────────────────────────────────────────
+  // (days 7–13 = next Monday through Sunday)
+
+  // Monday (day 7)
+  await addEntry({ type: "available", title: "available", start: d(7,7), end: d(7,9), openToJoin: true });
+  await addEntry({ type: "event", title: "Team Standup", start: d(7,9), end: d(7,9,30), location: "Zoom" });
+  await addEntry({ type: "available", title: "available", start: d(7,17), end: d(7,19), openToJoin: true });
+
+  // Tuesday (day 8)
+  await addEntry({ type: "available", title: "available", start: d(8,9), end: d(8,11), openToJoin: true });
+  const coffeeW2 = await addEntry({ type: "event", title: "Coffee with Alice", start: d(8,11), end: d(8,12), location: "Alfred Coffee" });
+  await addFriend(coffeeW2.id, aliceId);
+  await addEntry({ type: "event", title: "Gym", start: d(8,17), end: d(8,18,30), location: "LA Fitness" });
+
+  // Wednesday (day 9)
+  await addEntry({ type: "available", title: "available", start: d(9,9), end: d(9,11), openToJoin: true });
+  const lunchW2 = await addEntry({ type: "event", title: "Lunch with David", start: d(9,12), end: d(9,13), location: "Tender Greens" });
+  await addFriend(lunchW2.id, davidId);
+  const bookClub = await addEntry({ type: "event", title: "Book Club", start: d(9,19), end: d(9,21), location: "Barnes & Noble" });
+  await addFriend(bookClub.id, emmaId);
+  await addFriend(bookClub.id, carolId);
+
+  // Thursday (day 10)
+  await addEntry({ type: "available", title: "available", start: d(10,9), end: d(10,13), openToJoin: true });
+  const hike = await addEntry({ type: "event", title: "Griffith Park Hike", start: d(10,14), end: d(10,17), location: "Griffith Park", openToJoin: true });
+  await addFriend(hike.id, davidId);
+  await addEntry({ type: "event", title: "Dinner out", start: d(10,19), end: d(10,21), location: "Nobu" });
+
+  // Friday (day 11)
+  await addEntry({ type: "available", title: "available", start: d(11,8), end: d(11,12), openToJoin: true });
+  const happyHourW2 = await addEntry({ type: "event", title: "Happy Hour", start: d(11,17), end: d(11,20), location: "The Overlook Bar", openToJoin: true });
+  await addFriend(happyHourW2.id, aliceId);
+  await addFriend(happyHourW2.id, bobId);
+  await addFriend(happyHourW2.id, carolId);
+  await addFriend(happyHourW2.id, davidId);
+  await addFriend(happyHourW2.id, emmaId);
+
+  // Saturday (day 12)
+  const tennis = await addEntry({ type: "event", title: "Tennis", start: d(12,9), end: d(12,11), location: "Griffith Park Courts" });
+  await addFriend(tennis.id, davidId);
+  await addEntry({ type: "available", title: "available", start: d(12,14), end: d(12,17), openToJoin: true });
+  await addEntry({ type: "event", title: "Cooking Class", start: d(12,18), end: d(12,20), location: "Sur La Table" });
+
+  // Sunday (day 13)
+  await addEntry({ type: "available", title: "available", start: d(13,11), end: d(13,14), openToJoin: true });
+  await addEntry({ type: "event", title: "Movie Night", start: d(13,19), end: d(13,21,30), location: "The Landmark" });
+
+  log.push(`Created 2 weeks of events for knock-demo`);
+
+  // ── Friend calendar entries ─────────────────────────────────────────────────
+  // So the demo user can browse friends' calendars during the App Store review
+
+  type FriendEv = { dayOff: number; sh: number; sm?: number; eh: number; em?: number; type: "available"|"event"|"unavailable"; title: string; loc?: string };
+
+  const friendSchedules: { userId: string; events: FriendEv[] }[] = [
+    {
+      userId: aliceId,
+      events: [
+        { dayOff: 0, sh: 6, eh: 7, type: "event", title: "Morning Pilates", loc: "Studio B" },
+        { dayOff: 0, sh: 12, eh: 13, type: "event", title: "Lunch with friends", loc: "Sweetgreen" },
+        { dayOff: 1, sh: 9, eh: 12, type: "available", title: "available" },
+        { dayOff: 2, sh: 18, eh: 20, type: "event", title: "Book Club", loc: "Barnes & Noble" },
+        { dayOff: 3, sh: 7, eh: 8, type: "event", title: "Morning Run", loc: "Runyon Canyon" },
+        { dayOff: 4, sh: 14, eh: 18, type: "available", title: "available" },
+        { dayOff: 5, sh: 10, eh: 12, type: "event", title: "Brunch", loc: "Sqirl" },
+        { dayOff: 6, sh: 15, eh: 18, type: "available", title: "available" },
+        { dayOff: 7, sh: 8, eh: 10, type: "available", title: "available" },
+        { dayOff: 8, sh: 7, eh: 8, type: "event", title: "Pilates Class", loc: "Studio 10" },
+        { dayOff: 9, sh: 15, eh: 18, type: "available", title: "available" },
+        { dayOff: 10, sh: 14, eh: 16, type: "event", title: "Gallery Visit", loc: "LACMA" },
+        { dayOff: 11, sh: 18, eh: 21, type: "event", title: "Rooftop Drinks", loc: "The NoMad Hotel" },
+        { dayOff: 12, sh: 10, eh: 12, type: "event", title: "Saturday Brunch", loc: "République" },
+      ],
+    },
+    {
+      userId: bobId,
+      events: [
+        { dayOff: 0, sh: 7, eh: 8, type: "event", title: "Morning Run", loc: "Griffith Park" },
+        { dayOff: 1, sh: 9, eh: 12, type: "available", title: "available" },
+        { dayOff: 2, sh: 12, eh: 13, type: "event", title: "Team Lunch", loc: "Sweetgreen" },
+        { dayOff: 3, sh: 18, eh: 21, type: "event", title: "Brewery Tour", loc: "Angel City Brewery" },
+        { dayOff: 4, sh: 9, eh: 12, type: "available", title: "available" },
+        { dayOff: 5, sh: 8, eh: 12, type: "event", title: "Hiking Trip", loc: "Echo Mountain" },
+        { dayOff: 7, sh: 7, eh: 8, type: "event", title: "Morning Run", loc: "Griffith Park" },
+        { dayOff: 8, sh: 10, eh: 11, type: "event", title: "Dentist", loc: "Dr. Smith" },
+        { dayOff: 9, sh: 12, eh: 13, type: "available", title: "available" },
+        { dayOff: 10, sh: 18, eh: 20, type: "event", title: "Trivia Night", loc: "The Roost" },
+        { dayOff: 11, sh: 14, eh: 17, type: "available", title: "available" },
+        { dayOff: 12, sh: 10, eh: 14, type: "event", title: "Farmers Market", loc: "Hollywood Farmers Market" },
+      ],
+    },
+    {
+      userId: carolId,
+      events: [
+        { dayOff: 0, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
+        { dayOff: 1, sh: 14, eh: 16, type: "available", title: "available" },
+        { dayOff: 2, sh: 19, eh: 21, type: "event", title: "Game Night", loc: "Home" },
+        { dayOff: 3, sh: 12, eh: 13, type: "event", title: "Working Lunch", loc: "Office" },
+        { dayOff: 4, sh: 16, eh: 18, type: "available", title: "available" },
+        { dayOff: 5, sh: 11, eh: 14, type: "event", title: "Cooking Class", loc: "Sur La Table" },
+        { dayOff: 7, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
+        { dayOff: 8, sh: 12, eh: 14, type: "available", title: "available" },
+        { dayOff: 9, sh: 18, eh: 20, type: "event", title: "Pottery Class", loc: "LA Pottery" },
+        { dayOff: 10, sh: 13, eh: 16, type: "available", title: "available" },
+        { dayOff: 11, sh: 19, eh: 22, type: "event", title: "Concert", loc: "Hollywood Bowl" },
+        { dayOff: 12, sh: 9, eh: 12, type: "event", title: "Yoga Retreat", loc: "Malibu" },
+      ],
+    },
+    {
+      userId: davidId,
+      events: [
+        { dayOff: 0, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
+        { dayOff: 1, sh: 12, eh: 13, type: "available", title: "available" },
+        { dayOff: 2, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
+        { dayOff: 3, sh: 12, eh: 13, type: "event", title: "Team Lunch", loc: "Tender Greens" },
+        { dayOff: 4, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
+        { dayOff: 5, sh: 9, eh: 12, type: "event", title: "Tennis", loc: "Griffith Park Courts" },
+        { dayOff: 6, sh: 14, eh: 17, type: "available", title: "available" },
+        { dayOff: 7, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
+        { dayOff: 8, sh: 12, eh: 13, type: "available", title: "available" },
+        { dayOff: 9, sh: 17, eh: 19, type: "event", title: "Soccer", loc: "Exposition Park" },
+        { dayOff: 10, sh: 7, eh: 8, type: "event", title: "Morning Swim", loc: "Culver City Plunge" },
+        { dayOff: 11, sh: 9, eh: 12, type: "available", title: "available" },
+        { dayOff: 12, sh: 8, eh: 12, type: "event", title: "Golf", loc: "Rancho Park Golf" },
+      ],
+    },
+    {
+      userId: emmaId,
+      events: [
+        { dayOff: 0, sh: 8, eh: 11, type: "available", title: "available" },
+        { dayOff: 1, sh: 7, eh: 8, type: "event", title: "Pilates Class", loc: "Studio 10" },
+        { dayOff: 2, sh: 15, eh: 18, type: "available", title: "available" },
+        { dayOff: 3, sh: 14, eh: 16, type: "event", title: "Gallery Visit", loc: "LACMA" },
+        { dayOff: 4, sh: 18, eh: 21, type: "event", title: "Rooftop Drinks", loc: "The NoMad Hotel" },
+        { dayOff: 5, sh: 10, eh: 12, type: "event", title: "Saturday Brunch", loc: "République" },
+        { dayOff: 6, sh: 13, eh: 16, type: "available", title: "available" },
+        { dayOff: 7, sh: 9, eh: 11, type: "available", title: "available" },
+        { dayOff: 8, sh: 17, eh: 19, type: "event", title: "Spin Class", loc: "SoulCycle" },
+        { dayOff: 9, sh: 12, eh: 13, type: "available", title: "available" },
+        { dayOff: 10, sh: 19, eh: 21, type: "event", title: "Dinner with friends", loc: "Bestia" },
+        { dayOff: 11, sh: 10, eh: 14, type: "available", title: "available" },
+        { dayOff: 12, sh: 11, eh: 13, type: "event", title: "Brunch", loc: "Sqirl" },
+      ],
+    },
+  ];
+
+  let friendEventCount = 0;
+  for (const { userId: friendId, events } of friendSchedules) {
+    for (const ev of events) {
+      const start = d(ev.dayOff, ev.sh, ev.sm ?? 0);
+      const end = d(ev.dayOff, ev.eh, ev.em ?? 0);
+      await db.insert(calendarEntries).values({
+        userId: friendId,
+        type: ev.type,
+        title: ev.title,
+        startTime: start,
+        endTime: end,
+        location: ev.loc ?? null,
+        openToJoin: false,
+        visibility: "all_friends",
+      });
+      friendEventCount++;
+    }
+  }
+  log.push(`Created ${friendEventCount} events across 5 friends`);
+  log.push("✅ knock-demo seeding complete!");
+  return log;
+}
+
+export async function removeKnockDemoData(): Promise<string[]> {
+  const log: string[] = [];
+
+  const [demoUser] = await db.select().from(users).where(eq(users.email, KNOCK_DEMO_EMAIL)).limit(1);
+  if (!demoUser) {
+    log.push("Demo user not found — nothing to remove.");
+    return log;
+  }
+  const DEMO_ID = demoUser.id;
+
+  // Remove demo user's events and attendee rows
+  const demoEntries = await db.select().from(calendarEntries).where(eq(calendarEntries.userId, DEMO_ID));
+  for (const entry of demoEntries) {
+    await db.delete(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
+  }
+  await db.delete(calendarEntries).where(eq(calendarEntries.userId, DEMO_ID));
+
+  // Remove friend events seeded by this function (2-week window)
+  const friendIds = KD_FRIENDS.map(f => f.id);
+  const now = new Date();
+  const day = now.getDay();
+  const monday = new Date(now);
+  monday.setDate(monday.getDate() + (day === 0 ? -6 : 1 - day));
+  monday.setHours(0, 0, 0, 0);
+  const twoWeeksLater = new Date(monday);
+  twoWeeksLater.setDate(twoWeeksLater.getDate() + 14);
+
+  for (const friendId of friendIds) {
+    const friendEntries = await db.select().from(calendarEntries)
+      .where(eq(calendarEntries.userId, friendId));
+    for (const entry of friendEntries) {
+      const t = new Date(entry.startTime as unknown as string);
+      if (t >= monday && t <= twoWeeksLater) {
+        await db.delete(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
+        await db.delete(calendarEntries).where(eq(calendarEntries.id, entry.id));
+      }
+    }
+    // Remove attendee rows where friend joined demo user's events
+    await db.delete(eventAttendees).where(eq(eventAttendees.userId, friendId));
+  }
+
+  // Remove friendships between demo user and these friends
+  for (const friendId of friendIds) {
+    await db.delete(friendships).where(
+      and(eq(friendships.requesterId, DEMO_ID), eq(friendships.receiverId, friendId))
+    );
+  }
+
+  log.push("✅ knock-demo data removed.");
   return log;
 }
 
