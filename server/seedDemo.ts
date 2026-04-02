@@ -193,10 +193,10 @@ export async function seedDemoData(): Promise<string[]> {
       events: [
         { dayOff: 0, startH: 6, endH: 7, type: "event", title: "Morning Pilates 🧘", location: "Studio B" },
         { dayOff: 0, startH: 12, endH: 13, type: "event", title: "Lunch with Ned", location: "The Taco Stand" },
-        { dayOff: 1, startH: 9, endH: 12, type: "available", title: "Free morning!" },
+        { dayOff: 1, startH: 9, endH: 12, type: "available", title: "available" },
         { dayOff: 2, startH: 18, endH: 20, type: "event", title: "Book Club 📚", location: "Barnes & Noble" },
         { dayOff: 3, startH: 7, endH: 8, type: "event", title: "Morning Run 🏃", location: "Runyon Canyon" },
-        { dayOff: 4, startH: 14, endH: 18, type: "available", title: "Free Friday afternoon" },
+        { dayOff: 4, startH: 14, endH: 18, type: "available", title: "available" },
         { dayOff: 5, startH: 10, endH: 12, type: "event", title: "Brunch 🥑", location: "Sqirl" },
       ],
     },
@@ -207,7 +207,7 @@ export async function seedDemoData(): Promise<string[]> {
         { dayOff: 1, startH: 10, endH: 11, type: "event", title: "Coffee with Ned", location: "Blue Bottle Coffee" },
         { dayOff: 2, startH: 12, endH: 13, type: "event", title: "Team Lunch", location: "Sweetgreen" },
         { dayOff: 3, startH: 18, endH: 21, type: "event", title: "Brewery Tour 🍺", location: "Angel City Brewery" },
-        { dayOff: 4, startH: 9, endH: 12, type: "available", title: "Free morning" },
+        { dayOff: 4, startH: 9, endH: 12, type: "available", title: "available" },
         { dayOff: 5, startH: 8, endH: 12, type: "event", title: "Hiking Trip 🥾", location: "Echo Mountain" },
       ],
     },
@@ -215,10 +215,10 @@ export async function seedDemoData(): Promise<string[]> {
       userId: "demo-carol-003",
       events: [
         { dayOff: 0, startH: 9, endH: 10, type: "event", title: "Team Meeting", location: "Office" },
-        { dayOff: 1, startH: 14, endH: 16, type: "available", title: "Free afternoon!" },
+        { dayOff: 1, startH: 14, endH: 16, type: "available", title: "available" },
         { dayOff: 2, startH: 19, endH: 21, type: "event", title: "Game Night 🎲", location: "Home" },
-        { dayOff: 3, startH: 12, endH: 13, type: "event", title: "Working lunch", location: "Deskside" },
-        { dayOff: 4, startH: 16, endH: 18, type: "available", title: "Friday free time" },
+        { dayOff: 3, startH: 12, endH: 13, type: "event", title: "Working Lunch", location: "Office" },
+        { dayOff: 4, startH: 16, endH: 18, type: "available", title: "available" },
         { dayOff: 5, startH: 11, endH: 14, type: "event", title: "Cooking Class 👨‍🍳", location: "Sur La Table" },
       ],
     },
@@ -226,7 +226,7 @@ export async function seedDemoData(): Promise<string[]> {
       userId: "demo-david-004",
       events: [
         { dayOff: 0, startH: 6, endH: 7, type: "event", title: "Gym 💪", location: "LA Fitness" },
-        { dayOff: 1, startH: 12, endH: 13, type: "available", title: "Lunch break free" },
+        { dayOff: 1, startH: 12, endH: 13, type: "available", title: "available" },
         { dayOff: 2, startH: 6, endH: 7, type: "event", title: "Gym 💪", location: "LA Fitness" },
         { dayOff: 3, startH: 12, endH: 13, type: "event", title: "Team Lunch 🥗", location: "Tender Greens" },
         { dayOff: 4, startH: 6, endH: 7, type: "event", title: "Gym 💪", location: "LA Fitness" },
@@ -236,9 +236,9 @@ export async function seedDemoData(): Promise<string[]> {
     {
       userId: "demo-emma-005",
       events: [
-        { dayOff: 0, startH: 8, endH: 11, type: "available", title: "Free Monday morning!" },
+        { dayOff: 0, startH: 8, endH: 11, type: "available", title: "available" },
         { dayOff: 1, startH: 7, endH: 8, type: "event", title: "Pilates Class", location: "Studio 10" },
-        { dayOff: 2, startH: 15, endH: 18, type: "available", title: "Open Wednesday PM" },
+        { dayOff: 2, startH: 15, endH: 18, type: "available", title: "available" },
         { dayOff: 3, startH: 14, endH: 16, type: "event", title: "Gallery Visit 🎨", location: "LACMA" },
         { dayOff: 4, startH: 18, endH: 21, type: "event", title: "Rooftop Drinks 🍹", location: "The NoMad Hotel" },
         { dayOff: 5, startH: 10, endH: 12, type: "event", title: "Saturday Brunch 🥞", location: "République" },
@@ -248,8 +248,8 @@ export async function seedDemoData(): Promise<string[]> {
       userId: "demo-frank-006",
       events: [
         { dayOff: 0, startH: 9, endH: 10, type: "event", title: "Weekly Planning", location: "Office" },
-        { dayOff: 1, startH: 14, endH: 17, type: "available", title: "Open Tuesday PM" },
-        { dayOff: 2, startH: 13, endH: 16, type: "available", title: "Free Wednesday afternoon" },
+        { dayOff: 1, startH: 14, endH: 17, type: "available", title: "available" },
+        { dayOff: 2, startH: 13, endH: 16, type: "available", title: "available" },
         { dayOff: 3, startH: 18, endH: 20, type: "event", title: "Wine Tasting 🍷", location: "Malibu Wine Safaris" },
         { dayOff: 4, startH: 17, endH: 20, type: "event", title: "Wine Tasting 🍷", location: "Wine and Eggs" },
         { dayOff: 5, startH: 7, endH: 12, type: "event", title: "Golf ⛳", location: "Rancho Park Golf" },
@@ -259,9 +259,9 @@ export async function seedDemoData(): Promise<string[]> {
       userId: "demo-grace-007",
       events: [
         { dayOff: 0, startH: 7, endH: 8, type: "event", title: "Spin Class 🚴", location: "SoulCycle" },
-        { dayOff: 1, startH: 12, endH: 13, type: "available", title: "Free lunch hour" },
+        { dayOff: 1, startH: 12, endH: 13, type: "available", title: "available" },
         { dayOff: 2, startH: 18, endH: 20, type: "event", title: "Dinner with friends", location: "Bestia" },
-        { dayOff: 3, startH: 9, endH: 11, type: "available", title: "Open Thursday morning" },
+        { dayOff: 3, startH: 9, endH: 11, type: "available", title: "available" },
         { dayOff: 4, startH: 12, endH: 13, type: "event", title: "Lunch with Ned 🍣", location: "Nobu" },
         { dayOff: 5, startH: 10, endH: 13, type: "event", title: "Farmers Market 🍅", location: "Hollywood Farmers Market" },
       ],
@@ -269,10 +269,10 @@ export async function seedDemoData(): Promise<string[]> {
     {
       userId: "demo-henry-008",
       events: [
-        { dayOff: 0, startH: 8, endH: 10, type: "available", title: "Monday morning free" },
+        { dayOff: 0, startH: 8, endH: 10, type: "available", title: "available" },
         { dayOff: 1, startH: 12, endH: 13, type: "event", title: "Client Lunch", location: "Perino's" },
         { dayOff: 2, startH: 17, endH: 19, type: "event", title: "Soccer ⚽", location: "Exposition Park" },
-        { dayOff: 3, startH: 13, endH: 16, type: "available", title: "Open Thursday afternoon" },
+        { dayOff: 3, startH: 13, endH: 16, type: "available", title: "available" },
         { dayOff: 4, startH: 7, endH: 8, type: "event", title: "Morning Swim 🏊", location: "Culver City Plunge" },
         { dayOff: 5, startH: 12, endH: 15, type: "event", title: "BBQ at the park 🔥", location: "Elysian Park" },
       ],
@@ -625,6 +625,13 @@ export async function seedKnockDemoData(): Promise<string[]> {
 
   let friendEventCount = 0;
   for (const { userId: friendId, events } of friendSchedules) {
+    // Skip if friend already has events (prevents doubles when Ned seed ran first)
+    const [existingFriendEvent] = await db.select().from(calendarEntries)
+      .where(eq(calendarEntries.userId, friendId)).limit(1);
+    if (existingFriendEvent) {
+      log.push(`Skipping friend ${friendId} — already has events`);
+      continue;
+    }
     for (const ev of events) {
       const start = d(ev.dayOff, ev.sh, ev.sm ?? 0);
       const end = d(ev.dayOff, ev.eh, ev.em ?? 0);
@@ -663,29 +670,19 @@ export async function removeKnockDemoData(): Promise<string[]> {
   }
   await db.delete(calendarEntries).where(eq(calendarEntries.userId, DEMO_ID));
 
-  // Remove friend events seeded by this function (2-week window)
+  // Remove ALL friend events (clears both old Ned-seed events and knock-demo events)
   const friendIds = KD_FRIENDS.map(f => f.id);
-  const now = new Date();
-  const day = now.getDay();
-  const monday = new Date(now);
-  monday.setDate(monday.getDate() + (day === 0 ? -6 : 1 - day));
-  monday.setHours(0, 0, 0, 0);
-  const twoWeeksLater = new Date(monday);
-  twoWeeksLater.setDate(twoWeeksLater.getDate() + 14);
-
   for (const friendId of friendIds) {
     const friendEntries = await db.select().from(calendarEntries)
       .where(eq(calendarEntries.userId, friendId));
     for (const entry of friendEntries) {
-      const t = new Date(entry.startTime as unknown as string);
-      if (t >= monday && t <= twoWeeksLater) {
-        await db.delete(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
-        await db.delete(calendarEntries).where(eq(calendarEntries.id, entry.id));
-      }
+      await db.delete(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
+      await db.delete(calendarEntries).where(eq(calendarEntries.id, entry.id));
     }
     // Remove attendee rows where friend joined demo user's events
     await db.delete(eventAttendees).where(eq(eventAttendees.userId, friendId));
   }
+  log.push(`Cleared all events for ${friendIds.length} friends`);
 
   // Remove friendships between demo user and these friends
   for (const friendId of friendIds) {
