@@ -361,6 +361,8 @@ export class DatabaseStorage implements IStorage {
       entries = entries.filter(e => {
         // Private events are never visible to anyone but the owner
         if (e.visibility === 'only_me') return false;
+        // Unavailable blocks are always private — friends see a blank space
+        if (e.type === 'unavailable') return false;
         // If owner has muted the viewer, restrict visibility with two exceptions:
         // 1. Events the viewer is actively attending (going/maybe) — shared attendance
         // 2. Events the owner specifically invited the viewer to — explicit invite overrides mute
