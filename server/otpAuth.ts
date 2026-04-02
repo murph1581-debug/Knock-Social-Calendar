@@ -307,6 +307,12 @@ export function registerOtpRoutes(app: Express) {
 
   const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID || GOOGLE_WEB_CLIENT_ID;
 
+  // Diagnostic: confirm secrets are loading from environment variables
+  console.log("[google-oauth] GOOGLE_CLIENT_ID source:", process.env.GOOGLE_CLIENT_ID ? "env var" : "hardcoded fallback");
+  console.log("[google-oauth] GOOGLE_CLIENT_ID prefix:", GOOGLE_CLIENT_ID.substring(0, 20) + "...");
+  console.log("[google-oauth] GOOGLE_CLIENT_SECRET source:", process.env.GOOGLE_CLIENT_SECRET ? "env var" : "MISSING - empty string fallback");
+  console.log("[google-oauth] GOOGLE_CLIENT_SECRET prefix:", GOOGLE_CLIENT_SECRET ? GOOGLE_CLIENT_SECRET.substring(0, 5) + "..." : "(empty)");
+
   passport.use(
     new GoogleStrategy(
       {
