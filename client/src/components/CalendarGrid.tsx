@@ -1024,7 +1024,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       )}
 
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
-      <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={!isMobile ? { scrollbarGutter: 'stable' } : undefined}>
+      <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={{ scrollbarGutter: 'stable' }}>
         <div className={cn("shrink-0 p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor(), isMobile ? "w-10" : "w-12")}>
           <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen} modal>
             <PopoverTrigger asChild>
