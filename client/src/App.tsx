@@ -9,6 +9,7 @@ import { Loader2 } from "lucide-react";
 
 import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
+import Privacy from "@/pages/Privacy";
 import NotFound from "@/pages/not-found";
 
 function Router() {
@@ -24,6 +25,9 @@ function Router() {
 
   return (
     <Switch>
+      <Route path="/privacy">
+        <Privacy />
+      </Route>
       <Route path="/">
         {user ? <Dashboard /> : <Landing />}
       </Route>

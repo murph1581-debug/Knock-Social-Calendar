@@ -1,0 +1,70 @@
+Privacy Policy for Knock
+Last updated: April 4, 2026
+Overview
+Knock ("we," "us," or "our") is a social calendar app that helps people get together in real life. We take your privacy seriously and are committed to protecting your personal information.
+Information We Collect
+When you use Knock, we collect the following information:
+
+Account Information: Your name, email address, and profile photo when you sign up via Google or Apple
+Calendar Data: Events and availability you choose to add to your Knock calendar
+Friend Connections: The friends and groups you connect with on Knock
+Location Data: Your approximate location, used only to show local events and activities happening in your area. We do not store or share your precise location.
+Usage Data: Basic information about how you use the app to help us improve it
+
+How We Use Your Information
+We use your information to:
+
+Create and manage your Knock account
+Display your calendar and availability to friends you choose
+Enable you to connect and make plans with friends
+Show local events happening in your area based on your location
+Send you notifications when a friend knocks on your door, invites you to an event, or marks themselves as available
+Improve and maintain the Knock app
+
+Push Notifications
+Knock uses push notifications to alert you when:
+
+A friend knocks on your door to hang out
+A friend invites you to an event
+A friend marks themselves as available
+You can disable notifications at any time in your iPhone Settings.
+
+Location
+Knock requests access to your location to show local events and activities in your area. Your location is not stored on our servers or shared with third parties. You can disable location access at any time in your iPhone Settings.
+Information Sharing
+
+We only share your information with friends you explicitly connect with on Knock
+We do not sell your personal information to third parties
+We do not share your data with advertisers
+
+Data Storage
+Your data is stored securely on our servers. We use industry-standard security measures to protect your information.
+Your Choices
+
+You control which friends can see your calendar and availability
+You can delete your account at any time by contacting us at support@knockcalendar.com
+You can remove friends at any time
+You can disable location access or notifications in your iPhone Settings at any time
+
+Children's Privacy
+Knock is not intended for children under the age of 13. We do not knowingly collect personal information from children under 13.
+Third Party Services
+Knock uses Google and Apple for authentication. Their privacy policies apply to the login process:
+
+Google Privacy Policy: https://policies.google.com/privacy
+Apple Privacy Policy: https://www.apple.com/legal/privacy
+
+Knock uses third party APIs to display local events in your area. No personally identifiable information is shared with these services.
+Changes to This Policy
+We may update this privacy policy from time to time. We will notify users of any significant changes.
+Contact Us
+If you have any questions about this privacy policy, please contact us at:
+support@knockcalendar.com
+
+When you get to the App Privacy questionnaire you'll need to declare:
+
+Location — used for local events, not linked to identity
+Name, Email, Photos — collected for account creation
+Push Notifications — used for friend activity alerts
+
+Go ahead and paste the updated policy into Replit Agent to create the /privacy page
