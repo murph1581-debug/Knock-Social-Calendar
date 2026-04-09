@@ -108,6 +108,9 @@ export interface IStorage {
   createRecommendations(recommenderId: string, friendIds: string[]): Promise<void>;
   getPendingRecommendations(userId: string): Promise<FriendRecommendationResponse[]>;
   respondToRecommendation(id: number, userId: string, action: 'accept' | 'decline'): Promise<void>;
+
+  // Account deletion
+  deleteAccount(userId: string): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -1325,6 +1328,57 @@ export class DatabaseStorage implements IStorage {
     await db.update(friendRecommendations)
       .set({ status: action === 'accept' ? 'accepted' : 'declined' })
       .where(and(eq(friendRecommendations.id, id), eq(friendRecommendations.recommendedToId, userId)));
+  }
+
+  async deleteAccount(userId: string): Promise<void> {
+    const ownedEntries = await db.select({ id: calendarEntries.id })
+      .from(calendarEntries)
+      .where(eq(calendarEntries.userId, userId));
+    const ownedEntryIds = ownedEntries.map(e => e.id);
+
+    await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+    await db.delete(availabilityKnocks).where(
+      or(eq(availabilityKnocks.requesterId, userId), eq(availabilityKnocks.receiverId, userId))
+    );
+    await db.delete(eventJoinNotifications).where(
+      or(eq(eventJoinNotifications.hostId, userId), eq(eventJoinNotifications.joinerId, userId))
+    );
+    await db.delete(eventChangeNotifications).where(eq(eventChangeNotifications.userId, userId));
+    await db.delete(friendRecommendations).where(
+      or(
+        eq(friendRecommendations.recommenderId, userId),
+        eq(friendRecommendations.recommendedUserId, userId),
+        eq(friendRecommendations.recommendedToId, userId)
+      )
+    );
+
+    if (ownedEntryIds.length > 0) {
+      await db.delete(eventJoinNotifications).where(inArray(eventJoinNotifications.entryId, ownedEntryIds));
+      await db.delete(eventChangeNotifications).where(inArray(eventChangeNotifications.entryId, ownedEntryIds));
+      await db.delete(eventItineraryItems).where(inArray(eventItineraryItems.entryId, ownedEntryIds));
+      await db.delete(eventMessages).where(inArray(eventMessages.entryId, ownedEntryIds));
+      await db.delete(eventAttendees).where(inArray(eventAttendees.entryId, ownedEntryIds));
+    }
+    await db.delete(eventItineraryItems).where(eq(eventItineraryItems.createdBy, userId));
+    await db.delete(eventMessages).where(eq(eventMessages.hostId, userId));
+    await db.delete(eventAttendees).where(eq(eventAttendees.userId, userId));
+    await db.delete(hangoutRequests).where(eq(hangoutRequests.requesterId, userId));
+
+    const userGroups = await db.select({ id: friendGroups.id })
+      .from(friendGroups)
+      .where(eq(friendGroups.userId, userId));
+    const userGroupIds = userGroups.map(g => g.id);
+    await db.delete(friendGroupMembers).where(eq(friendGroupMembers.friendId, userId));
+    if (userGroupIds.length > 0) {
+      await db.delete(friendGroupMembers).where(inArray(friendGroupMembers.groupId, userGroupIds));
+      await db.delete(friendGroups).where(eq(friendGroups.userId, userId));
+    }
+
+    await db.delete(friendships).where(
+      or(eq(friendships.requesterId, userId), eq(friendships.receiverId, userId))
+    );
+    await db.delete(calendarEntries).where(eq(calendarEntries.userId, userId));
+    await db.delete(users).where(eq(users.id, userId));
   }
 }
 

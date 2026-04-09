@@ -477,6 +477,17 @@ export async function registerRoutes(
     );
   }
 
+  app.delete("/api/user", isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    try {
+      await storage.deleteAccount(userId);
+      res.json({ message: "Account deleted successfully" });
+    } catch (error: any) {
+      console.error("Account deletion error:", error);
+      res.status(500).json({ message: "Failed to delete account. Please try again." });
+    }
+  });
+
   app.patch(api.profile.update.path, isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;
     const updates = api.profile.update.input.parse(req.body);

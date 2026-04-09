@@ -77,6 +77,8 @@ export default function Dashboard() {
   const [showMuteConfirmProfile, setShowMuteConfirmProfile] = useState(false);
   const [showKnockConfirmProfile, setShowKnockConfirmProfile] = useState(false);
   const [isConfirmUsernameChangeOpen, setIsConfirmUsernameChangeOpen] = useState(false);
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
+  const [isDeletingAccount, setIsDeletingAccount] = useState(false);
   
   const [condensedView, setCondensedView] = useState(() => {
     return localStorage.getItem("knockCondensedView") === "true";
@@ -487,6 +489,22 @@ export default function Dashboard() {
         });
       },
     });
+  };
+
+  const handleDeleteAccount = async () => {
+    setIsDeletingAccount(true);
+    try {
+      const { authFetch } = await import("@/lib/queryClient");
+      const res = await authFetch("/api/user", { method: "DELETE" });
+      if (!res.ok) throw new Error("Delete failed");
+      toast({ title: "Account deleted", description: "Your account has been permanently deleted." });
+      logout();
+    } catch {
+      toast({ title: "Deletion failed", description: "Could not delete your account. Please try again.", variant: "destructive" });
+    } finally {
+      setIsDeletingAccount(false);
+      setIsDeleteAccountOpen(false);
+    }
   };
 
   const handleSaveProfile = () => {
@@ -1097,6 +1115,16 @@ export default function Dashboard() {
               </div>
             </div>
           </div>
+          <div className="pt-2 border-t">
+            <Button
+              variant="ghost"
+              className="w-full text-destructive hover:text-destructive hover:bg-destructive/10 text-sm"
+              onClick={() => { setIsProfileDialogOpen(false); setIsDeleteAccountOpen(true); }}
+              data-testid="button-open-delete-account"
+            >
+              Delete Account
+            </Button>
+          </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsProfileDialogOpen(false)} data-testid="button-cancel-profile">
               Cancel
@@ -1144,6 +1172,36 @@ export default function Dashboard() {
               data-testid="button-confirm-username-change"
             >
               Yes, change it
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Account Confirmation Dialog */}
+      <Dialog open={isDeleteAccountOpen} onOpenChange={setIsDeleteAccountOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete Account?</DialogTitle>
+            <DialogDescription>
+              This will permanently delete your account and all associated data. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-2 space-y-2 text-sm text-muted-foreground">
+            <p>• All your calendar entries, events, and availability slots will be deleted.</p>
+            <p>• All your friendships and friend groups will be removed.</p>
+            <p>• Your profile, username, and photos will be erased.</p>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setIsDeleteAccountOpen(false)} data-testid="button-cancel-delete-account">
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleDeleteAccount}
+              disabled={isDeletingAccount}
+              data-testid="button-confirm-delete-account"
+            >
+              {isDeletingAccount ? <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Deleting...</> : "Yes, Delete My Account"}
             </Button>
           </DialogFooter>
         </DialogContent>
