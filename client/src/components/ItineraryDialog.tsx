@@ -1,9 +1,8 @@
 import { useState, useRef, useMemo } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { ScrollArea } from "@/components/ui/scroll-area";
 import { useItinerary } from "@/hooks/use-itinerary";
 import { useUpload } from "@/hooks/use-upload";
 import { useToast } from "@/hooks/use-toast";
@@ -19,9 +18,40 @@ type ItineraryDialogProps = {
   canEdit: boolean;
 };
 
+async function compressImage(file: File, maxWidth = 1200, quality = 0.82): Promise<File> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      let { width, height } = img;
+      if (width > maxWidth) {
+        height = Math.round((height * maxWidth) / width);
+        width = maxWidth;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) { resolve(file); return; }
+      ctx.drawImage(img, 0, 0, width, height);
+      canvas.toBlob(
+        (blob) => {
+          if (!blob) { resolve(file); return; }
+          resolve(new File([blob], file.name.replace(/\.[^/.]+$/, ".jpg"), { type: "image/jpeg" }));
+        },
+        "image/jpeg",
+        quality
+      );
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+    img.src = url;
+  });
+}
+
 export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit }: ItineraryDialogProps) {
   const { items, isLoading, createItem, updateItem, deleteItem } = useItinerary(entryId);
-  const { uploadFile, isUploading: uploadIsUploading } = useUpload();
+  const { uploadFile } = useUpload();
   const { toast } = useToast();
   const [newDescription, setNewDescription] = useState("");
   const [newPhotoUrl, setNewPhotoUrl] = useState<string | null>(null);
@@ -32,86 +62,59 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
   const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
+  const editingItemIdRef = useRef<number | null>(null);
 
-  const allPhotos = useMemo(() => {
-    return items.filter((item) => item.photoUrl).map((item) => item.photoUrl as string);
-  }, [items]);
+  const allPhotos = useMemo(
+    () => items.filter((item) => item.photoUrl).map((item) => item.photoUrl as string),
+    [items]
+  );
 
   const openPhotoViewer = (photoUrl: string) => {
     const index = allPhotos.indexOf(photoUrl);
-    if (index >= 0) {
-      setPhotoViewerIndex(index);
-      setPhotoViewerOpen(true);
-    }
+    if (index >= 0) { setPhotoViewerIndex(index); setPhotoViewerOpen(true); }
   };
 
-  const handlePhotoUpload = async (file: File, isEdit?: boolean) => {
+  const handlePhotoUpload = async (file: File): Promise<string | null> => {
     setIsUploading(true);
     try {
-      const result = await uploadFile(file);
-      
-      if (!result) throw new Error('Failed to upload photo');
-      
-      if (isEdit) {
-        return result.objectPath;
-      } else {
-        setNewPhotoUrl(result.objectPath);
-      }
+      const compressed = await compressImage(file);
+      const result = await uploadFile(compressed);
+      if (!result) throw new Error("Upload returned null");
+      return result.objectPath;
     } catch (error) {
-      toast({
-        title: "Upload failed",
-        description: "Could not upload the photo. Please try again.",
-        variant: "destructive",
-      });
+      toast({ title: "Upload failed", description: "Could not upload the photo. Please try again.", variant: "destructive" });
+      return null;
     } finally {
       setIsUploading(false);
     }
-    return null;
+  };
+
+  const handleFileSelected = async (file: File) => {
+    const url = await handlePhotoUpload(file);
+    if (url) setNewPhotoUrl(url);
   };
 
   const handleAddItem = async () => {
     if (!newDescription && !newPhotoUrl) {
-      toast({
-        title: "Add content",
-        description: "Please add a photo or description.",
-        variant: "destructive",
-      });
+      toast({ title: "Add content", description: "Please add a photo or description.", variant: "destructive" });
       return;
     }
-
     try {
-      await createItem.mutateAsync({
-        photoUrl: newPhotoUrl || undefined,
-        description: newDescription || undefined,
-      });
+      await createItem.mutateAsync({ photoUrl: newPhotoUrl || undefined, description: newDescription || undefined });
       setNewDescription("");
       setNewPhotoUrl(null);
-      toast({
-        title: "Added to itinerary",
-        description: "Your item was added successfully.",
-      });
-    } catch (error) {
-      toast({
-        title: "Failed to add",
-        description: "Could not add the item. Please try again.",
-        variant: "destructive",
-      });
+      toast({ title: "Added to itinerary", description: "Your item was added successfully." });
+    } catch {
+      toast({ title: "Failed to add", description: "Could not add the item. Please try again.", variant: "destructive" });
     }
   };
 
   const handleDeleteItem = async (id: number) => {
     try {
       await deleteItem.mutateAsync(id);
-      toast({
-        title: "Removed",
-        description: "Item removed from itinerary.",
-      });
-    } catch (error) {
-      toast({
-        title: "Failed to remove",
-        description: "Could not remove the item. Please try again.",
-        variant: "destructive",
-      });
+      toast({ title: "Removed", description: "Item removed from itinerary." });
+    } catch {
+      toast({ title: "Failed to remove", description: "Could not remove the item. Please try again.", variant: "destructive" });
     }
   };
 
@@ -122,53 +125,52 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
 
   const handleSaveEdit = async (item: EventItineraryItemResponse) => {
     try {
-      await updateItem.mutateAsync({
-        id: item.id,
-        description: editDescription,
-      });
+      await updateItem.mutateAsync({ id: item.id, description: editDescription });
       setEditingId(null);
-      toast({
-        title: "Updated",
-        description: "Item updated successfully.",
-      });
-    } catch (error) {
-      toast({
-        title: "Failed to update",
-        description: "Could not update the item. Please try again.",
-        variant: "destructive",
-      });
+      toast({ title: "Updated", description: "Item updated successfully." });
+    } catch {
+      toast({ title: "Failed to update", description: "Could not update the item. Please try again.", variant: "destructive" });
     }
   };
 
   const handleUpdatePhoto = async (id: number, file: File) => {
-    setIsUploading(true);
-    try {
-      const url = await handlePhotoUpload(file, true);
-      if (url) {
+    const url = await handlePhotoUpload(file);
+    if (url) {
+      try {
         await updateItem.mutateAsync({ id, photoUrl: url });
-        toast({
-          title: "Photo updated",
-          description: "The photo was updated successfully.",
-        });
+        toast({ title: "Photo updated", description: "The photo was updated successfully." });
+      } catch {
+        toast({ title: "Failed to update", description: "Could not update the photo.", variant: "destructive" });
       }
-    } finally {
-      setIsUploading(false);
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent 
-        className="sm:max-w-[500px] max-h-[90vh] overflow-y-auto"
-        onOpenAutoFocus={(e) => e.preventDefault()}
-      >
-        <DialogHeader>
-          <DialogTitle>Event Itinerary</DialogTitle>
-          <DialogDescription>{eventTitle}</DialogDescription>
-        </DialogHeader>
+    <>
+      <Dialog open={isOpen} onOpenChange={onClose}>
+        <DialogContent
+          className="p-0 gap-0 sm:max-w-[500px] w-full max-h-[92dvh] flex flex-col overflow-hidden"
+          onOpenAutoFocus={(e) => e.preventDefault()}
+        >
+          {/* Sticky header with prominent close button */}
+          <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b shrink-0">
+            <div>
+              <DialogTitle className="text-base font-semibold leading-tight">Event Itinerary</DialogTitle>
+              <DialogDescription className="text-xs text-muted-foreground mt-0.5">{eventTitle}</DialogDescription>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-9 w-9 rounded-full shrink-0"
+              onClick={onClose}
+              data-testid="button-close-itinerary"
+            >
+              <X className="h-5 w-5" />
+            </Button>
+          </div>
 
-        <ScrollArea className="max-h-[50vh]">
-          <div className="space-y-4 pr-2">
+          {/* Scrollable content area */}
+          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {isLoading && (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -199,45 +201,19 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                     <div className="flex items-center gap-1">
                       {editingId === item.id ? (
                         <>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => setEditingId(null)}
-                            data-testid={`button-cancel-edit-${item.id}`}
-                          >
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditingId(null)} data-testid={`button-cancel-edit-${item.id}`}>
                             <X className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-green-600"
-                            onClick={() => handleSaveEdit(item)}
-                            disabled={updateItem.isPending}
-                            data-testid={`button-save-edit-${item.id}`}
-                          >
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={() => handleSaveEdit(item)} disabled={updateItem.isPending} data-testid={`button-save-edit-${item.id}`}>
                             <Check className="h-4 w-4" />
                           </Button>
                         </>
                       ) : (
                         <>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7"
-                            onClick={() => handleStartEdit(item)}
-                            data-testid={`button-edit-${item.id}`}
-                          >
+                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleStartEdit(item)} data-testid={`button-edit-${item.id}`}>
                             <Edit2 className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-7 w-7 text-muted-foreground"
-                            onClick={() => handleDeleteItem(item.id)}
-                            disabled={deleteItem.isPending}
-                            data-testid={`button-delete-${item.id}`}
-                          >
+                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleDeleteItem(item.id)} disabled={deleteItem.isPending} data-testid={`button-delete-${item.id}`}>
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </>
@@ -262,6 +238,7 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                         className="absolute bottom-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity h-7 text-xs"
                         onClick={(e) => {
                           e.stopPropagation();
+                          editingItemIdRef.current = item.id;
                           editFileInputRef.current?.click();
                         }}
                         disabled={isUploading}
@@ -270,17 +247,6 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                         Change
                       </Button>
                     )}
-                    <input
-                      ref={editFileInputRef}
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleUpdatePhoto(item.id, file);
-                        e.target.value = '';
-                      }}
-                    />
                   </div>
                 )}
 
@@ -293,39 +259,26 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                     data-testid={`textarea-edit-${item.id}`}
                   />
                 ) : (
-                  item.description && (
-                    <p className="text-sm text-foreground whitespace-pre-wrap">{item.description}</p>
-                  )
+                  item.description && <p className="text-sm text-foreground whitespace-pre-wrap">{item.description}</p>
                 )}
               </div>
             ))}
           </div>
-        </ScrollArea>
 
-        {canEdit && (
-          <div className="space-y-3 pt-3 border-t">
-            <p className="text-sm font-medium">Add to itinerary</p>
-            
-            {newPhotoUrl && (
-              <div className="relative">
-                <img
-                  src={newPhotoUrl}
-                  alt="New item preview"
-                  className="w-full rounded-md object-cover max-h-32"
-                />
-                <Button
-                  variant="secondary"
-                  size="icon"
-                  className="absolute top-2 right-2 h-7 w-7"
-                  onClick={() => setNewPhotoUrl(null)}
-                  data-testid="button-remove-new-photo"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </div>
-            )}
+          {/* Add form — pinned to bottom */}
+          {canEdit && (
+            <div className="shrink-0 px-4 pb-4 pt-3 border-t space-y-3 bg-background">
+              <p className="text-sm font-medium">Add to itinerary</p>
 
-            <div className="flex gap-2">
+              {newPhotoUrl && (
+                <div className="relative">
+                  <img src={newPhotoUrl} alt="New item preview" className="w-full rounded-md object-cover max-h-32" />
+                  <Button variant="secondary" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => setNewPhotoUrl(null)} data-testid="button-remove-new-photo">
+                    <X className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+
               <Button
                 variant="outline"
                 size="sm"
@@ -334,51 +287,57 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                 disabled={isUploading}
                 data-testid="button-add-photo"
               >
-                {isUploading ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <ImageIcon className="h-4 w-4" />
-                )}
+                {isUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <ImageIcon className="h-4 w-4" />}
                 Photo
               </Button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) handlePhotoUpload(file);
-                  e.target.value = '';
-                }}
+
+              <Textarea
+                value={newDescription}
+                onChange={(e) => setNewDescription(e.target.value)}
+                placeholder="Add a description, notes, or details..."
+                className="text-sm resize-none"
+                rows={2}
+                data-testid="textarea-new-description"
               />
+
+              <Button
+                onClick={handleAddItem}
+                disabled={createItem.isPending || (!newDescription && !newPhotoUrl)}
+                className="w-full gap-1"
+                data-testid="button-add-item"
+              >
+                {createItem.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+                Add to Itinerary
+              </Button>
             </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
-            <Textarea
-              value={newDescription}
-              onChange={(e) => setNewDescription(e.target.value)}
-              placeholder="Add a description, notes, or details..."
-              className="text-sm resize-none"
-              rows={2}
-              data-testid="textarea-new-description"
-            />
-
-            <Button
-              onClick={handleAddItem}
-              disabled={createItem.isPending || (!newDescription && !newPhotoUrl)}
-              className="w-full gap-1"
-              data-testid="button-add-item"
-            >
-              {createItem.isPending ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Plus className="h-4 w-4" />
-              )}
-              Add to Itinerary
-            </Button>
-          </div>
-        )}
-      </DialogContent>
+      {/* Hidden file inputs — outside the dialog to avoid iOS WebView layering issues */}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/heic,image/heif,image/webp"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          if (file) await handleFileSelected(file);
+        }}
+      />
+      <input
+        ref={editFileInputRef}
+        type="file"
+        accept="image/jpeg,image/png,image/heic,image/heif,image/webp"
+        className="hidden"
+        onChange={async (e) => {
+          const file = e.target.files?.[0];
+          e.target.value = "";
+          const id = editingItemIdRef.current;
+          if (file && id !== null) await handleUpdatePhoto(id, file);
+        }}
+      />
 
       <PhotoViewer
         photos={allPhotos}
@@ -386,6 +345,6 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
         isOpen={photoViewerOpen}
         onClose={() => setPhotoViewerOpen(false)}
       />
-    </Dialog>
+    </>
   );
 }
