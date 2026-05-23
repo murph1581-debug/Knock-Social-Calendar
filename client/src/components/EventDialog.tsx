@@ -4,7 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format, addHours, addMonths, startOfHour, parseISO } from "date-fns";
 import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin, List, MessageSquare, Send, Bell, Pencil, Trash2, X } from "lucide-react";
-import { ItineraryDialog } from "./ItineraryDialog";
+import { ItineraryContent } from "./ItineraryDialog";
+import { ChevronDown, ChevronUp } from "lucide-react";
 import { useItinerary } from "@/hooks/use-itinerary";
 import { useEventMessages } from "@/hooks/use-event-messages";
 import { DateTimePicker } from "./DateTimePicker";
@@ -84,7 +85,7 @@ export function EventDialog({
   const { friends } = useFriends();
   const [showInviteSection, setShowInviteSection] = useState(false);
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
-  const [showItineraryDialog, setShowItineraryDialog] = useState(false);
+  const [showItinerary, setShowItinerary] = useState(false);
   const [hasUserMadeChanges, setHasUserMadeChanges] = useState(false);
   const [showFriendPickerDialog, setShowFriendPickerDialog] = useState(false);
   const [showGroupPickerDialog, setShowGroupPickerDialog] = useState(false);
@@ -308,40 +309,47 @@ export function EventDialog({
           )}
         </DialogHeader>
 
-        {/* Itinerary Quick Access - shown at top for existing events */}
+        {/* Itinerary - inline expand/collapse, no modal */}
         {existingEvent && existingEvent.type === "event" && (
-          <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border">
-            <div className="flex items-center gap-2">
-              <List className="w-4 h-4 text-muted-foreground" />
-              <span className="text-sm font-medium">
-                {itineraryItems.length > 0 
-                  ? `Itinerary (${itineraryItems.length} ${itineraryItems.length === 1 ? 'item' : 'items'})`
-                  : "Event Itinerary"}
-              </span>
-            </div>
-            <Button
+          <div className="bg-muted/50 rounded-lg border overflow-hidden">
+            <button
               type="button"
-              variant="outline"
-              size="sm"
-              className="h-9 px-4"
+              className="w-full flex items-center justify-between p-3 active:bg-muted/80 transition-colors"
               style={{ touchAction: "manipulation" }}
-              onClick={(e) => {
-                e.preventDefault();
-                e.stopPropagation();
-                // Defer to next tick so the current touch/click event finishes
-                // propagating before the Sheet mounts — otherwise Radix sees
-                // the in-flight pointer-up as a click-outside and immediately
-                // closes the sheet.
-                setTimeout(() => setShowItineraryDialog(true), 0);
-              }}
+              onClick={() => setShowItinerary((v) => !v)}
               data-testid="button-view-itinerary"
             >
-              {itineraryItems.length > 0 
-                ? "View" 
-                : (isOwner || (existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe')))
-                  ? "Add"
-                  : "View"}
-            </Button>
+              <div className="flex items-center gap-2">
+                <List className="w-4 h-4 text-muted-foreground" />
+                <span className="text-sm font-medium">
+                  {itineraryItems.length > 0
+                    ? `Itinerary (${itineraryItems.length} ${itineraryItems.length === 1 ? 'item' : 'items'})`
+                    : "Event Itinerary"}
+                </span>
+              </div>
+              <div className="flex items-center gap-1 text-sm font-medium text-muted-foreground">
+                <span>
+                  {showItinerary
+                    ? "Hide"
+                    : itineraryItems.length > 0
+                      ? "View"
+                      : (isOwner || (existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe')))
+                        ? "Add"
+                        : "View"}
+                </span>
+                {showItinerary
+                  ? <ChevronUp className="w-4 h-4" />
+                  : <ChevronDown className="w-4 h-4" />}
+              </div>
+            </button>
+            {showItinerary && (
+              <div className="px-3 pb-3 pt-1 bg-background border-t">
+                <ItineraryContent
+                  entryId={existingEvent.id}
+                  canEdit={isOwner || (existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe')) || false}
+                />
+              </div>
+            )}
           </div>
         )}
 
@@ -1205,15 +1213,6 @@ export function EventDialog({
           </form>
         </Form>
       </DialogContent>
-
-      {/* Itinerary Dialog */}
-      <ItineraryDialog
-        isOpen={showItineraryDialog}
-        onClose={() => setShowItineraryDialog(false)}
-        entryId={existingEvent?.id || null}
-        eventTitle={existingEvent?.title || "Event"}
-        canEdit={isOwner || (existingEvent?.isAttendee && (existingEvent?.viewerAttendanceStatus === 'going' || existingEvent?.viewerAttendanceStatus === 'maybe')) || false}
-      />
 
       {/* Friend Picker Dialog */}
       <Dialog open={showFriendPickerDialog} onOpenChange={setShowFriendPickerDialog}>
