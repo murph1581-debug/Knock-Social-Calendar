@@ -171,7 +171,7 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
         */}
         <SheetContent
           side="bottom"
-          className="h-[92dvh] flex flex-col p-0 rounded-t-xl [&>button:last-child]:hidden"
+          className="h-[92dvh] flex flex-col p-0 rounded-t-xl [&>button:last-child]:hidden z-[70]"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           {/* Sticky header — single X button, always visible */}
