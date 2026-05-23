@@ -1099,23 +1099,31 @@ export function EventDialog({
                 
                 {showInviteSection && uninvitedFriends.length > 0 && (
                   <div className="flex flex-wrap gap-2 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    {uninvitedFriends.map(f => (
-                      <Button
-                        key={f.friend.id}
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="gap-1 h-7"
-                        onClick={() => onInvite(f.friend.id)}
-                        data-testid={`button-invite-${f.friend.id}`}
-                      >
-                        <Avatar className="w-4 h-4">
-                          <AvatarImage src={f.friend.profileImageUrl || undefined} />
-                          <AvatarFallback className="text-[8px]">{(f.friend.firstName || "U")[0]}</AvatarFallback>
-                        </Avatar>
-                        {f.friend.firstName}
-                      </Button>
-                    ))}
+                    {uninvitedFriends.map(f => {
+                      const displayName =
+                        f.friend.firstName ||
+                        (f.friend.username ? `@${f.friend.username}` : null) ||
+                        f.friend.email ||
+                        "Friend";
+                      const initial = (f.friend.firstName || f.friend.username || f.friend.email || "?")[0].toUpperCase();
+                      return (
+                        <Button
+                          key={f.friend.id}
+                          type="button"
+                          variant="secondary"
+                          size="sm"
+                          className="gap-1 h-7"
+                          onClick={() => onInvite(f.friend.id)}
+                          data-testid={`button-invite-${f.friend.id}`}
+                        >
+                          <Avatar className="w-4 h-4">
+                            <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                            <AvatarFallback className="text-[8px]">{initial}</AvatarFallback>
+                          </Avatar>
+                          {displayName}
+                        </Button>
+                      );
+                    })}
                   </div>
                 )}
                 {showInviteSection && uninvitedFriends.length === 0 && (
@@ -1136,7 +1144,7 @@ export function EventDialog({
                       className="mr-auto"
                       data-testid="button-delete-event"
                     >
-                      Delete
+                      Delete Event
                     </Button>
                   )}
                   <Button type="button" variant="outline" onClick={onClose} data-testid="button-cancel">
