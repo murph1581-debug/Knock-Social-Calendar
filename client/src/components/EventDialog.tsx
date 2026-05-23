@@ -85,6 +85,7 @@ export function EventDialog({
   const { groups } = useGroups();
   const { friends } = useFriends();
   const [showGuestsSection, setShowGuestsSection] = useState(false);
+  const [guestsTab, setGuestsTab] = useState<"friends" | "groups">("friends");
   // Whether everyone in your friends list can see this event (visibility=all_friends).
   // When false, only friends explicitly in selectedFriendIds (Can see) or
   // invitedFriendIds (Invited) are granted visibility.
@@ -827,8 +828,40 @@ export function EventDialog({
                         />
                       </div>
 
+                      {/* Friends / Groups segmented tabs */}
+                      <div className="flex gap-1 p-1 rounded-lg bg-purple-100/60 dark:bg-purple-900/30">
+                        <button
+                          type="button"
+                          onClick={() => setGuestsTab("friends")}
+                          className={cn(
+                            "flex-1 py-1.5 rounded-md text-xs font-medium transition-all",
+                            guestsTab === "friends"
+                              ? "bg-background shadow-sm text-purple-900 dark:text-purple-200"
+                              : "text-purple-700/70 dark:text-purple-300/70"
+                          )}
+                          data-testid="tab-guests-friends"
+                          aria-pressed={guestsTab === "friends"}
+                        >
+                          Friends
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setGuestsTab("groups")}
+                          className={cn(
+                            "flex-1 py-1.5 rounded-md text-xs font-medium transition-all",
+                            guestsTab === "groups"
+                              ? "bg-background shadow-sm text-purple-900 dark:text-purple-200"
+                              : "text-purple-700/70 dark:text-purple-300/70"
+                          )}
+                          data-testid="tab-guests-groups"
+                          aria-pressed={guestsTab === "groups"}
+                        >
+                          Groups
+                        </button>
+                      </div>
+
                       {/* Friend list with two checkboxes per row */}
-                      {friends.length === 0 ? (
+                      {guestsTab === "friends" && (friends.length === 0 ? (
                         <p className="text-xs text-muted-foreground italic text-center py-3">No friends yet</p>
                       ) : (
                         <>
@@ -913,7 +946,107 @@ export function EventDialog({
                             <strong>Can see</strong> shows the event on their calendar. <strong>Invite</strong> also sends them a notification. Invited friends automatically get visibility.
                           </p>
                         </>
-                      )}
+                      ))}
+
+                      {/* Group list — bulk add/remove members per group */}
+                      {guestsTab === "groups" && (groups.length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic text-center py-3">No groups yet. Create one from the Friends page.</p>
+                      ) : (
+                        <>
+                          <div className="flex items-center px-2 text-[10px] uppercase font-semibold text-muted-foreground tracking-wide">
+                            <div className="flex-1">Group</div>
+                            <div className="w-16 text-center">Can see</div>
+                            <div className="w-16 text-center">Invite</div>
+                          </div>
+                          <div className="max-h-64 overflow-y-auto space-y-1 -mx-1 px-1" style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}>
+                            {groups.map(g => {
+                              const memberIds = g.members.map(m => m.id);
+                              if (memberIds.length === 0) {
+                                return (
+                                  <div key={g.id} className="flex items-center gap-2 px-2 py-1.5 rounded-md opacity-60" data-testid={`row-group-${g.id}`}>
+                                    <div className="w-7 h-7 shrink-0 rounded-full bg-purple-100 dark:bg-purple-900 flex items-center justify-center">
+                                      <Users className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm font-medium truncate">{g.name}</p>
+                                      <p className="text-[10px] text-muted-foreground">Empty group</p>
+                                    </div>
+                                    <div className="w-16 flex justify-center"><Checkbox checked={false} disabled /></div>
+                                    <div className="w-16 flex justify-center"><Checkbox checked={false} disabled /></div>
+                                  </div>
+                                );
+                              }
+                              const canSeeCount = memberIds.filter(id => selectedFriendIds.includes(id) || invitedFriendIds.has(id)).length;
+                              const inviteCount = memberIds.filter(id => invitedFriendIds.has(id)).length;
+                              const allCanSee = allFriendsCanSee || canSeeCount === memberIds.length;
+                              const someCanSee = !allCanSee && canSeeCount > 0;
+                              const allInvited = inviteCount === memberIds.length;
+                              const someInvited = !allInvited && inviteCount > 0;
+                              const canSeeChecked: boolean | "indeterminate" = allCanSee ? true : someCanSee ? "indeterminate" : false;
+                              const inviteChecked: boolean | "indeterminate" = allInvited ? true : someInvited ? "indeterminate" : false;
+                              return (
+                                <div
+                                  key={g.id}
+                                  className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/50"
+                                  data-testid={`row-group-${g.id}`}
+                                >
+                                  <div className="w-7 h-7 shrink-0 rounded-full bg-purple-100 dark:bg-purple-900 flex items-center justify-center">
+                                    <Users className="w-3.5 h-3.5 text-purple-600 dark:text-purple-300" />
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium truncate">{g.name}</p>
+                                    <p className="text-[10px] text-muted-foreground">
+                                      {memberIds.length} member{memberIds.length === 1 ? "" : "s"}
+                                    </p>
+                                  </div>
+                                  <div className="w-16 flex justify-center">
+                                    <Checkbox
+                                      checked={canSeeChecked}
+                                      disabled={isReadOnly || allFriendsCanSee}
+                                      onCheckedChange={(checked) => {
+                                        const turnOn = checked === true || checked === "indeterminate";
+                                        setSelectedFriendIds(prev => {
+                                          if (turnOn) {
+                                            const next = new Set(prev);
+                                            memberIds.forEach(id => next.add(id));
+                                            return Array.from(next);
+                                          }
+                                          // Don't strip members that are still invited; their invite already grants visibility.
+                                          return prev.filter(id => !memberIds.includes(id) || invitedFriendIds.has(id));
+                                        });
+                                        setHasUserMadeChanges(true);
+                                      }}
+                                      data-testid={`checkbox-group-cansee-${g.id}`}
+                                      aria-label={`${g.name} can see this event`}
+                                    />
+                                  </div>
+                                  <div className="w-16 flex justify-center">
+                                    <Checkbox
+                                      checked={inviteChecked}
+                                      disabled={isReadOnly}
+                                      onCheckedChange={(checked) => {
+                                        const turnOn = checked === true || checked === "indeterminate";
+                                        setInvitedFriendIds(prev => {
+                                          const next = new Set(prev);
+                                          if (turnOn) memberIds.forEach(id => next.add(id));
+                                          else memberIds.forEach(id => next.delete(id));
+                                          return next;
+                                        });
+                                        setHasUserMadeChanges(true);
+                                      }}
+                                      data-testid={`checkbox-group-invite-${g.id}`}
+                                      aria-label={`Personally invite ${g.name}`}
+                                    />
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <p className="text-[10px] text-muted-foreground italic px-1">
+                            Toggling a group adds or removes <strong>all its members</strong> at once. You can fine-tune individual people on the Friends tab.
+                          </p>
+                        </>
+                      ))}
 
                       {/* RSVP toggle — only when actually inviting/granting specific friends */}
                       {!allFriendsCanSee && (selectedFriendIds.length + invitedFriendIds.size > 0) && (
