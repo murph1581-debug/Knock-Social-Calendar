@@ -209,7 +209,8 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
 
             {items.map((item) => (
               <div key={item.id} className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border space-y-2">
-                <div className="flex items-start justify-between gap-2">
+                {/* Top row: avatar + username + delete (only delete stays top-right) */}
+                <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <Avatar className="w-5 h-5">
                       <AvatarImage src={item.creator?.profileImageUrl || undefined} />
@@ -219,31 +220,14 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                     </Avatar>
                     <span>{item.creator?.username || item.creator?.firstName || "Someone"}</span>
                   </div>
-                  {canEdit && (
-                    <div className="flex items-center gap-1">
-                      {editingId === item.id ? (
-                        <>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditingId(null)} data-testid={`button-cancel-edit-${item.id}`}>
-                            <X className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={() => handleSaveEdit(item)} disabled={updateItem.isPending} data-testid={`button-save-edit-${item.id}`}>
-                            <Check className="h-4 w-4" />
-                          </Button>
-                        </>
-                      ) : (
-                        <>
-                          <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => handleStartEdit(item)} data-testid={`button-edit-${item.id}`}>
-                            <Edit2 className="h-4 w-4" />
-                          </Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleDeleteItem(item.id)} disabled={deleteItem.isPending} data-testid={`button-delete-${item.id}`}>
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
-                        </>
-                      )}
-                    </div>
+                  {canEdit && editingId !== item.id && (
+                    <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleDeleteItem(item.id)} disabled={deleteItem.isPending} data-testid={`button-delete-${item.id}`}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
                   )}
                 </div>
 
+                {/* Photo */}
                 {item.photoUrl && (
                   <div className="relative group">
                     <img
@@ -253,7 +237,7 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                       onClick={() => openPhotoViewer(item.photoUrl!)}
                       data-testid={`photo-thumbnail-${item.id}`}
                     />
-                    {canEdit && (
+                    {canEdit && editingId !== item.id && (
                       <Button
                         variant="secondary"
                         size="sm"
@@ -272,16 +256,37 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
                   </div>
                 )}
 
+                {/* Description / Edit textarea — pencil and save/cancel sit at the bottom right */}
                 {editingId === item.id ? (
-                  <Textarea
-                    value={editDescription}
-                    onChange={(e) => setEditDescription(e.target.value)}
-                    className="text-sm"
-                    placeholder="Description..."
-                    data-testid={`textarea-edit-${item.id}`}
-                  />
+                  <div className="space-y-1">
+                    <Textarea
+                      value={editDescription}
+                      onChange={(e) => setEditDescription(e.target.value)}
+                      className="text-sm"
+                      placeholder="Description..."
+                      data-testid={`textarea-edit-${item.id}`}
+                    />
+                    <div className="flex justify-end gap-1">
+                      <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditingId(null)} data-testid={`button-cancel-edit-${item.id}`}>
+                        <X className="h-4 w-4" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={() => handleSaveEdit(item)} disabled={updateItem.isPending} data-testid={`button-save-edit-${item.id}`}>
+                        <Check className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
                 ) : (
-                  item.description && <p className="text-sm text-foreground whitespace-pre-wrap">{item.description}</p>
+                  <div className="flex items-end justify-between gap-2">
+                    {item.description
+                      ? <p className="text-sm text-foreground whitespace-pre-wrap flex-1">{item.description}</p>
+                      : <span className="flex-1" />
+                    }
+                    {canEdit && (
+                      <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" onClick={() => handleStartEdit(item)} data-testid={`button-edit-${item.id}`}>
+                        <Edit2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
                 )}
               </div>
             ))}
