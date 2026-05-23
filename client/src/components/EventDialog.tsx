@@ -342,7 +342,7 @@ export function EventDialog({
       visibility,
       visibleToGroupId: null, // group selection is no longer exposed in the unified UI
       visibleToFriendIds,
-      requiresRsvp: visibility === "specific_friends" ? values.requiresRsvp : false,
+      requiresRsvp: visibility === "specific_friends" && invitedFriendIds.size > 0 ? values.requiresRsvp : false,
       openToJoin: visibility === "only_me" ? false : values.openToJoin,
       inviteFriendIds,
       recurrenceType: values.recurrenceType || "none",
@@ -1048,8 +1048,8 @@ export function EventDialog({
                         </>
                       ))}
 
-                      {/* RSVP toggle — only when actually inviting/granting specific friends */}
-                      {!allFriendsCanSee && (selectedFriendIds.length + invitedFriendIds.size > 0) && (
+                      {/* RSVP toggle — only when at least one friend is actually invited (can-see alone doesn't count) */}
+                      {invitedFriendIds.size > 0 && (
                         <FormField
                           control={form.control}
                           name="requiresRsvp"
@@ -1061,7 +1061,7 @@ export function EventDialog({
                                   <FormLabel className="text-sm font-medium">Request RSVP</FormLabel>
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                  Send formal invitations and track responses
+                                  Sends formal invitations to <strong>invited guests only</strong> and tracks their responses. Friends with view-only access won't be asked to RSVP.
                                 </p>
                               </div>
                               <FormControl>
