@@ -865,11 +865,56 @@ export function EventDialog({
                         <p className="text-xs text-muted-foreground italic text-center py-3">No friends yet</p>
                       ) : (
                         <>
-                          <div className="flex items-center px-2 text-[10px] uppercase font-semibold text-muted-foreground tracking-wide">
-                            <div className="flex-1">Friend</div>
-                            <div className="w-16 text-center">Can see</div>
-                            <div className="w-16 text-center">Invite</div>
-                          </div>
+                          {(() => {
+                            const allFriendIds = friends.map(f => f?.friend?.id).filter(Boolean) as string[];
+                            const canSeeCount = allFriendIds.filter(id => selectedFriendIds.includes(id) || invitedFriendIds.has(id)).length;
+                            const inviteCount = allFriendIds.filter(id => invitedFriendIds.has(id)).length;
+                            const allCanSee = allFriendsCanSee || (allFriendIds.length > 0 && canSeeCount === allFriendIds.length);
+                            const allInvited = allFriendIds.length > 0 && inviteCount === allFriendIds.length;
+                            const canSeeHeader: boolean | "indeterminate" = allCanSee ? true : canSeeCount > 0 ? "indeterminate" : false;
+                            const inviteHeader: boolean | "indeterminate" = allInvited ? true : inviteCount > 0 ? "indeterminate" : false;
+                            return (
+                              <div className="flex items-center px-2 text-[10px] uppercase font-semibold text-muted-foreground tracking-wide">
+                                <div className="flex-1">Friend</div>
+                                <div className="w-16 flex flex-col items-center gap-1">
+                                  <span>Can see</span>
+                                  <Checkbox
+                                    checked={canSeeHeader}
+                                    disabled={isReadOnly || allFriendsCanSee || allFriendIds.length === 0}
+                                    onCheckedChange={(checked) => {
+                                      const turnOn = checked === true || checked === "indeterminate";
+                                      setSelectedFriendIds(prev => {
+                                        if (turnOn) return Array.from(new Set([...prev, ...allFriendIds]));
+                                        return prev.filter(id => !allFriendIds.includes(id) || invitedFriendIds.has(id));
+                                      });
+                                      setHasUserMadeChanges(true);
+                                    }}
+                                    data-testid="checkbox-cansee-all-friends"
+                                    aria-label="Toggle Can see for all friends"
+                                  />
+                                </div>
+                                <div className="w-16 flex flex-col items-center gap-1">
+                                  <span>Invite</span>
+                                  <Checkbox
+                                    checked={inviteHeader}
+                                    disabled={isReadOnly || allFriendIds.length === 0}
+                                    onCheckedChange={(checked) => {
+                                      const turnOn = checked === true || checked === "indeterminate";
+                                      setInvitedFriendIds(prev => {
+                                        const next = new Set(prev);
+                                        if (turnOn) allFriendIds.forEach(id => next.add(id));
+                                        else allFriendIds.forEach(id => next.delete(id));
+                                        return next;
+                                      });
+                                      setHasUserMadeChanges(true);
+                                    }}
+                                    data-testid="checkbox-invite-all-friends"
+                                    aria-label="Toggle Invite for all friends"
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })()}
                           <div className="max-h-64 overflow-y-auto space-y-1 -mx-1 px-1" style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}>
                             {friends.map(f => {
                               if (!f?.friend?.id) return null;
