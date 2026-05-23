@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -70,6 +70,25 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
   const editFileInputRef = useRef<HTMLInputElement>(null);
   const editingItemIdRef = useRef<number | null>(null);
   const itemsScrollRef = useRef<HTMLDivElement>(null);
+  const justOpenedRef = useRef(false);
+
+  // Mark "just opened" for 250ms whenever the sheet opens so any stray
+  // close event from the in-flight pointer/click that triggered opening
+  // gets ignored.
+  useEffect(() => {
+    if (isOpen) {
+      justOpenedRef.current = true;
+      const t = setTimeout(() => { justOpenedRef.current = false; }, 250);
+      return () => clearTimeout(t);
+    }
+  }, [isOpen]);
+
+  const handleOpenChange = (open: boolean) => {
+    if (!open) {
+      if (justOpenedRef.current) return;
+      onClose();
+    }
+  };
 
   const allPhotos = useMemo(
     () => items.filter((item) => item.photoUrl).map((item) => item.photoUrl as string),
@@ -163,7 +182,7 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
 
   return (
     <>
-      <Sheet open={isOpen} onOpenChange={onClose}>
+      <Sheet open={isOpen} onOpenChange={handleOpenChange}>
         {/*
           h-[92dvh]: covers 92% of dynamic viewport height (shrinks when keyboard opens)
           [&>button:last-child]:hidden: hides Sheet's built-in auto-rendered close button

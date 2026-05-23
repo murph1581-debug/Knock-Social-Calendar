@@ -328,7 +328,11 @@ export function EventDialog({
               onClick={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
-                setShowItineraryDialog(true);
+                // Defer to next tick so the current touch/click event finishes
+                // propagating before the Sheet mounts — otherwise Radix sees
+                // the in-flight pointer-up as a click-outside and immediately
+                // closes the sheet.
+                setTimeout(() => setShowItineraryDialog(true), 0);
               }}
               data-testid="button-view-itinerary"
             >
