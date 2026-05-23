@@ -166,6 +166,7 @@ export const api = {
         startTime: z.string(),
         endTime: z.string(),
         recurrenceEndDate: z.string().nullable().optional(),
+        inviteFriendIds: z.array(z.string()).optional(),
       }),
       responses: {
         201: z.any(),
@@ -179,6 +180,7 @@ export const api = {
         startTime: z.string().optional(),
         endTime: z.string().optional(),
         recurrenceEndDate: z.string().nullable().optional(),
+        inviteFriendIds: z.array(z.string()).optional(),
       }),
       responses: {
         200: z.any(),

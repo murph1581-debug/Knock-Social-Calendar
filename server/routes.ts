@@ -229,37 +229,35 @@ export async function registerRoutes(
       return res.status(400).json({ message: "End time must be after start time" });
     }
     
+    // Strip transport-only fields (not columns on calendar_entries)
+    const { inviteFriendIds: _inviteFriendIdsCreate, ...createPayload } = body as any;
     const entry = await storage.createCalendarEntry({
-      ...body,
+      ...createPayload,
       userId,
       startTime,
       endTime,
       recurrenceEndDate: body.recurrenceEndDate ? new Date(body.recurrenceEndDate) : null
     });
     
-    // Auto-invite friends when RSVP is required
+    // Build the set of friends to invite. Two sources:
+    //  1. Explicit inviteFriendIds (always invited, regardless of RSVP)
+    //  2. Auto-invite from visibility list when requiresRsvp is on (legacy)
+    const friendsToInvite = new Set<string>((body as any).inviteFriendIds || []);
     if ((body as any).requiresRsvp) {
-      let friendsToInvite: string[] = [];
-      
       if (body.visibility === "specific_friends" && body.visibleToFriendIds) {
-        friendsToInvite = body.visibleToFriendIds;
+        body.visibleToFriendIds.forEach(id => friendsToInvite.add(id));
       } else if (body.visibility === "specific_group" && body.visibleToGroupId) {
         const groups = await storage.getGroups(userId);
         const group = groups.find(g => g.id === body.visibleToGroupId);
-        if (group) {
-          friendsToInvite = group.members.map(m => m.id);
-        }
+        if (group) group.members.forEach(m => friendsToInvite.add(m.id));
       }
-      
-      // Get host info for notifications
+    }
+
+    if (friendsToInvite.size > 0) {
       const host = await storage.getUser(userId);
       const hostName = host?.username || host?.firstName || 'Someone';
-      
-      // Invite each friend with 'invited' status and send push notification
       for (const friendId of friendsToInvite) {
         await storage.inviteToEvent(entry.id, friendId);
-        
-        // Send push notification to invited friend
         sendPushNotification(friendId, {
           type: 'rsvp_invite',
           title: 'Event Invitation',
@@ -285,7 +283,9 @@ export async function registerRoutes(
     }
 
     const body = api.calendar.update.input.parse(req.body);
-    const updates: any = { ...body };
+    // Strip transport-only fields (not columns on calendar_entries)
+    const { inviteFriendIds: _inviteFriendIdsUpdate, ...updateBody } = body as any;
+    const updates: any = { ...updateBody };
     const newStartTime = body.startTime ? new Date(body.startTime) : null;
     const newEndTime = body.endTime ? new Date(body.endTime) : null;
     if (newStartTime) updates.startTime = newStartTime;
@@ -299,6 +299,38 @@ export async function registerRoutes(
                        (newEndTime && newEndTime.getTime() !== oldEndTime.getTime());
 
     const updated = await storage.updateCalendarEntry(Number(id), updates);
+
+    // Reconcile invites: invite any new friends in inviteFriendIds, and
+    // uninvite anyone previously in 'invited' status who is no longer listed.
+    // Friends who have already responded (going/maybe/declined) are never auto-removed.
+    if ((body as any).inviteFriendIds !== undefined) {
+      const desired = new Set<string>((body as any).inviteFriendIds || []);
+      const currentInvited = new Set<string>(
+        (existing.attendees || []).filter(a => a.status === 'invited').map(a => a.userId)
+      );
+      const allCurrent = new Set<string>((existing.attendees || []).map(a => a.userId));
+
+      const toInvite = [...desired].filter(fid => !allCurrent.has(fid));
+      const toUninvite = [...currentInvited].filter(fid => !desired.has(fid));
+
+      if (toInvite.length > 0) {
+        const host = await storage.getUser(userId);
+        const hostName = host?.username || host?.firstName || 'Someone';
+        for (const friendId of toInvite) {
+          await storage.inviteToEvent(Number(id), friendId);
+          sendPushNotification(friendId, {
+            type: 'rsvp_invite',
+            title: 'Event Invitation',
+            body: `${hostName} invited you to: ${existing.title}`,
+            tag: `rsvp-${id}-${friendId}`,
+            data: { eventId: Number(id) }
+          }).catch(console.error);
+        }
+      }
+      for (const friendId of toUninvite) {
+        await storage.leaveEvent(Number(id), friendId);
+      }
+    }
 
     // If time changed and there are attendees, create notifications
     if (timeChanged && existing.attendees && existing.attendees.length > 0) {

@@ -85,7 +85,9 @@ export function EventDialog({
   const { groups } = useGroups();
   const { friends } = useFriends();
   const [showInviteSection, setShowInviteSection] = useState(false);
-  const [selectedInviteIds, setSelectedInviteIds] = useState<Set<string>>(new Set());
+  // Friends to personally invite (notify). Subset of guests; also unioned into
+  // visibleToFriendIds on submit so server can grant visibility.
+  const [invitedFriendIds, setInvitedFriendIds] = useState<Set<string>>(new Set());
   const [showAttendeesList, setShowAttendeesList] = useState(false);
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
   const [showItinerary, setShowItinerary] = useState(false);
@@ -206,8 +208,6 @@ export function EventDialog({
         };
         form.reset(initialValues);
       }
-      // Store initial values for change detection
-      initialValuesRef.current = JSON.stringify(initialValues);
       setHasUserMadeChanges(false);
       setShowInviteSection(false);
       setEndTimeManuallySet(false);
@@ -215,7 +215,25 @@ export function EventDialog({
       setCurrentVisibility(initialValues.visibility);
       setCurrentType(initialValues.type);
       setCurrentRecurrenceType(initialValues.recurrenceType || "none");
-      setSelectedFriendIds(initialValues.visibleToFriendIds || []);
+      // Seed Invited set from existing attendees with status='invited'
+      const invitedFromAttendees: string[] = (existingEvent as any)?.attendees
+        ?.filter((a: any) => a.status === 'invited')
+        .map((a: any) => a.userId) || [];
+      setInvitedFriendIds(new Set(invitedFromAttendees));
+      // For specific_friends mode, union invited attendees into the visible
+      // list so they appear as guests in the unified list.
+      const baseVisible = initialValues.visibleToFriendIds || [];
+      const merged = initialValues.visibility === "specific_friends"
+        ? Array.from(new Set([...baseVisible, ...invitedFromAttendees]))
+        : baseVisible;
+      setSelectedFriendIds(merged);
+      // Store initial values for change detection — must match the shape
+      // used in the dirty-check effect (includes guest + invited state).
+      initialValuesRef.current = JSON.stringify({
+        ...initialValues,
+        visibleToFriendIds: merged,
+        invitedFriendIds: [...invitedFromAttendees].sort(),
+      });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, selectedDate, existingEvent]);
@@ -231,18 +249,23 @@ export function EventDialog({
     // Compare current form values with initial values to detect changes
     const currentValuesStr = JSON.stringify({
       ...formValues,
-      visibleToFriendIds: selectedFriendIds
+      visibleToFriendIds: selectedFriendIds,
+      invitedFriendIds: Array.from(invitedFriendIds).sort(),
     });
     if (initialValuesRef.current && currentValuesStr !== initialValuesRef.current) {
       setHasUserMadeChanges(true);
     }
-  }, [formValues, selectedFriendIds, isOpen, existingEvent]);
+  }, [formValues, selectedFriendIds, invitedFriendIds, isOpen, existingEvent]);
 
   const handleSubmit = (values: EventFormValues) => {
     if (values.startTime && values.endTime && new Date(values.endTime) <= new Date(values.startTime)) {
       toast({ title: "End time must be after the start time", variant: "destructive" });
       return;
     }
+    // Invited friends always carry over; for specific_friends mode they're
+    // already in selectedFriendIds (so visibility is granted); for other modes
+    // they're sent via inviteFriendIds for the server to invite directly.
+    const inviteFriendIds = values.visibility === "only_me" ? [] : Array.from(invitedFriendIds);
     const submissionData = {
       ...values,
       title: values.type === "available" ? "Available" : values.title,
@@ -252,6 +275,7 @@ export function EventDialog({
       visibleToFriendIds: values.visibility === "specific_friends" ? selectedFriendIds : null,
       requiresRsvp: (values.visibility === "specific_group" || values.visibility === "specific_friends") ? values.requiresRsvp : false,
       openToJoin: values.visibility === "only_me" ? false : values.openToJoin,
+      inviteFriendIds,
       recurrenceType: values.recurrenceType || "none",
       recurrenceDays: values.recurrenceType === "custom" ? values.recurrenceDays : null,
       recurrenceEndDate: values.recurrenceType !== "none" && values.recurrenceEndDate 
@@ -275,6 +299,13 @@ export function EventDialog({
 
   const attendeeUserIds = existingEvent?.attendees?.map(a => a.userId) || [];
   const uninvitedFriends = friends.filter(f => !attendeeUserIds.includes(f.friend.id));
+  // Friends eligible for the "personally invite" picker: anyone except those
+  // who have already responded (going/maybe/declined). Already-invited friends
+  // stay in the list so the host can un-invite them.
+  const respondedUserIds = (existingEvent?.attendees || [])
+    .filter((a: any) => a.status !== 'invited')
+    .map((a: any) => a.userId);
+  const invitableFriends = friends.filter(f => f.friend?.id && !respondedUserIds.includes(f.friend.id));
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -805,37 +836,107 @@ export function EventDialog({
                       >
                         <span className="flex items-center gap-2">
                           <Users className="w-4 h-4" />
-                          {selectedFriendIds.length === 0 
-                            ? "Select friends..." 
-                            : `${selectedFriendIds.length} friend${selectedFriendIds.length === 1 ? '' : 's'} selected`
+                          {selectedFriendIds.length === 0
+                            ? "Add guests..."
+                            : `${selectedFriendIds.length} guest${selectedFriendIds.length === 1 ? '' : 's'}`
                           }
                         </span>
                         <UserPlus className="w-4 h-4 opacity-50" />
                       </Button>
                       {selectedFriendIds.length > 0 && (
-                        <div className="flex flex-wrap gap-1">
+                        <div className="space-y-1">
                           {selectedFriendIds.map(friendId => {
                             const f = friends.find(fr => fr.friend?.id === friendId);
-                            const name = f?.friend?.username || f?.friend?.firstName || "Friend";
+                            const name = f?.friend?.firstName
+                              || (f?.friend?.username ? `@${f.friend.username}` : null)
+                              || f?.friend?.email
+                              || "Friend";
+                            const initial = (f?.friend?.firstName || f?.friend?.username || f?.friend?.email || "?")[0].toUpperCase();
+                            const isInvited = invitedFriendIds.has(friendId);
+                            const attendee = existingEvent?.attendees?.find((a: any) => a.userId === friendId);
+                            const hasResponded = attendee && attendee.status !== 'invited';
                             return (
-                              <Badge key={friendId} variant="secondary" className="text-xs flex items-center gap-1">
-                                {name}
-                                {!isReadOnly && (
+                              <div
+                                key={friendId}
+                                className="flex items-center gap-2 px-2 py-1.5 rounded-md border bg-background"
+                                data-testid={`row-guest-${friendId}`}
+                              >
+                                <Avatar className="w-6 h-6 shrink-0">
+                                  <AvatarImage src={f?.friend?.profileImageUrl || undefined} />
+                                  <AvatarFallback className="text-[10px]">{initial}</AvatarFallback>
+                                </Avatar>
+                                <span className="text-sm font-medium flex-1 min-w-0 truncate">{name}</span>
+                                {hasResponded ? (
+                                  <Badge variant="outline" className="text-[10px] h-5 capitalize">
+                                    {attendee.status}
+                                  </Badge>
+                                ) : (
+                                  <div className="inline-flex rounded-md border overflow-hidden text-[11px]" role="group">
+                                    <button
+                                      type="button"
+                                      disabled={isReadOnly}
+                                      onClick={() => {
+                                        setInvitedFriendIds(prev => {
+                                          const next = new Set(prev);
+                                          next.delete(friendId);
+                                          return next;
+                                        });
+                                      }}
+                                      className={cn(
+                                        "px-2 py-0.5 transition-colors",
+                                        !isInvited ? "bg-blue-100 text-blue-700 font-medium" : "bg-background text-muted-foreground hover:bg-muted"
+                                      )}
+                                      data-testid={`button-role-cansee-${friendId}`}
+                                      aria-pressed={!isInvited}
+                                    >
+                                      Can see
+                                    </button>
+                                    <button
+                                      type="button"
+                                      disabled={isReadOnly}
+                                      onClick={() => {
+                                        setInvitedFriendIds(prev => {
+                                          const next = new Set(prev);
+                                          next.add(friendId);
+                                          return next;
+                                        });
+                                      }}
+                                      className={cn(
+                                        "px-2 py-0.5 border-l transition-colors",
+                                        isInvited ? "bg-purple-600 text-white font-medium" : "bg-background text-muted-foreground hover:bg-muted"
+                                      )}
+                                      data-testid={`button-role-invited-${friendId}`}
+                                      aria-pressed={isInvited}
+                                    >
+                                      Invited
+                                    </button>
+                                  </div>
+                                )}
+                                {!isReadOnly && !hasResponded && (
                                   <button
                                     type="button"
                                     onClick={() => {
                                       setSelectedFriendIds(prev => prev.filter(id => id !== friendId));
+                                      setInvitedFriendIds(prev => {
+                                        const next = new Set(prev);
+                                        next.delete(friendId);
+                                        return next;
+                                      });
                                       setHasUserMadeChanges(true);
                                     }}
-                                    className="ml-1 hover:text-destructive"
+                                    className="text-muted-foreground hover:text-destructive shrink-0"
                                     data-testid={`button-remove-friend-${friendId}`}
+                                    aria-label="Remove guest"
                                   >
-                                    ×
+                                    <X className="w-4 h-4" />
                                   </button>
                                 )}
-                              </Badge>
+                              </div>
                             );
                           })}
+                          <p className="text-[10px] text-muted-foreground px-1 pt-1">
+                            <span className="text-blue-700 font-medium">Can see</span> — shows on their calendar. <span className="text-purple-700 font-medium">Invited</span> — also sends a notification.
+                          </p>
                         </div>
                       )}
                     </div>
@@ -1101,46 +1202,59 @@ export function EventDialog({
               </div>
             )}
 
-            {/* Invite Friends Section (Owner only, for events) */}
-            {isOwner && existingEvent && existingEvent.type === "event" && onInvite && (
+            {/* Personally Invite Specific Friends
+                Shown for events when visibility isn't already gated on specific friends
+                (in which case the unified guest list at the top handles invites). */}
+            {isOwner
+              && watchedType === "event"
+              && watchedVisibility !== "specific_friends"
+              && watchedVisibility !== "only_me" && (
               <div className="space-y-2">
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   className="gap-2 w-full justify-between"
-                  onClick={() => {
-                    setShowInviteSection(!showInviteSection);
-                    if (showInviteSection) setSelectedInviteIds(new Set());
-                  }}
+                  onClick={() => setShowInviteSection(!showInviteSection)}
                   data-testid="button-toggle-invite"
+                  disabled={isReadOnly}
                 >
                   <span className="flex items-center gap-2">
                     <UserPlus className="w-4 h-4" />
-                    Invite Friends
+                    Personally invite friends
+                    {invitedFriendIds.size > 0 && (
+                      <Badge className="bg-purple-600 text-white text-[10px] h-4 px-1.5">
+                        {invitedFriendIds.size}
+                      </Badge>
+                    )}
                   </span>
                   {showInviteSection
                     ? <ChevronUp className="w-4 h-4" />
                     : <ChevronDown className="w-4 h-4" />}
                 </Button>
 
-                {showInviteSection && uninvitedFriends.length > 0 && (
-                  <div className="space-y-2 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                {showInviteSection && invitableFriends.length > 0 && (
+                  <div className="space-y-2 p-3 bg-purple-50 rounded-lg border border-purple-100">
+                    <p className="text-[11px] text-purple-900">
+                      Selected friends will get a notification about this event.
+                      {watchedVisibility === "all_friends" && " They can already see it."}
+                    </p>
                     <div className="flex flex-wrap gap-2">
-                      {uninvitedFriends.map(f => {
+                      {invitableFriends.map(f => {
                         const displayName =
                           f.friend.firstName ||
                           (f.friend.username ? `@${f.friend.username}` : null) ||
                           f.friend.email ||
                           "Friend";
                         const initial = (f.friend.firstName || f.friend.username || f.friend.email || "?")[0].toUpperCase();
-                        const isSelected = selectedInviteIds.has(f.friend.id);
+                        const isSelected = invitedFriendIds.has(f.friend.id);
                         return (
                           <button
                             key={f.friend.id}
                             type="button"
+                            disabled={isReadOnly}
                             onClick={() => {
-                              setSelectedInviteIds(prev => {
+                              setInvitedFriendIds(prev => {
                                 const next = new Set(prev);
                                 if (next.has(f.friend.id)) next.delete(f.friend.id);
                                 else next.add(f.friend.id);
@@ -1167,27 +1281,13 @@ export function EventDialog({
                         );
                       })}
                     </div>
-                    <Button
-                      type="button"
-                      size="sm"
-                      className="w-full bg-purple-600 hover:bg-purple-700 text-white"
-                      disabled={selectedInviteIds.size === 0 || isProcessing}
-                      onClick={() => {
-                        const ids = Array.from(selectedInviteIds);
-                        ids.forEach(id => onInvite(id));
-                        setSelectedInviteIds(new Set());
-                        setShowInviteSection(false);
-                      }}
-                      data-testid="button-send-invites"
-                    >
-                      {selectedInviteIds.size === 0
-                        ? "Select friends to invite"
-                        : `Invite ${selectedInviteIds.size} Friend${selectedInviteIds.size === 1 ? "" : "s"}`}
-                    </Button>
+                    <p className="text-[10px] text-muted-foreground italic">
+                      Invites are sent when you {existingEvent ? "save changes" : "create the event"}.
+                    </p>
                   </div>
                 )}
-                {showInviteSection && uninvitedFriends.length === 0 && (
-                  <p className="text-xs text-muted-foreground">All friends have been invited!</p>
+                {showInviteSection && invitableFriends.length === 0 && (
+                  <p className="text-xs text-muted-foreground">No friends available to invite.</p>
                 )}
               </div>
             )}
@@ -1322,6 +1422,15 @@ export function EventDialog({
                               ? prev.filter(id => id !== friendId)
                               : [...prev, friendId]
                           );
+                          if (isChecked) {
+                            // Unchecking a guest also removes any Invited role
+                            setInvitedFriendIds(prev => {
+                              if (!prev.has(friendId)) return prev;
+                              const next = new Set(prev);
+                              next.delete(friendId);
+                              return next;
+                            });
+                          }
                           setHasUserMadeChanges(true);
                         }}
                         className="h-5 w-5"
@@ -1353,7 +1462,14 @@ export function EventDialog({
                 variant="outline"
                 size="sm"
                 onClick={() => {
+                  const cleared = new Set(selectedFriendIds);
                   setSelectedFriendIds([]);
+                  // Also clear Invited role for any guest being removed
+                  setInvitedFriendIds(prev => {
+                    const next = new Set(prev);
+                    cleared.forEach(id => next.delete(id));
+                    return next;
+                  });
                   setHasUserMadeChanges(true);
                 }}
                 disabled={selectedFriendIds.length === 0}
