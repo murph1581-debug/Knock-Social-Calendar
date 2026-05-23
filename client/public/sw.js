@@ -1,4 +1,4 @@
-const CACHE_NAME = 'knock-v2';
+const CACHE_NAME = 'knock-v3';
 const STATIC_ASSETS = [
   '/',
   '/favicon.png',
