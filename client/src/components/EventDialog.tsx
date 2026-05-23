@@ -310,13 +310,7 @@ export function EventDialog({
 
         {/* Itinerary Quick Access - shown at top for existing events */}
         {existingEvent && existingEvent.type === "event" && (
-          <div
-            className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border cursor-pointer active:bg-muted/80 transition-colors"
-            style={{ touchAction: "manipulation" }}
-            onPointerDown={() => setShowItineraryDialog(true)}
-            data-testid="button-view-itinerary"
-            role="button"
-          >
+          <div className="flex items-center justify-between p-3 bg-muted/50 rounded-lg border">
             <div className="flex items-center gap-2">
               <List className="w-4 h-4 text-muted-foreground" />
               <span className="text-sm font-medium">
@@ -325,13 +319,25 @@ export function EventDialog({
                   : "Event Itinerary"}
               </span>
             </div>
-            <span className="text-sm font-medium border rounded-md px-3 py-1 bg-background pointer-events-none">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-9 px-4"
+              style={{ touchAction: "manipulation" }}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                setShowItineraryDialog(true);
+              }}
+              data-testid="button-view-itinerary"
+            >
               {itineraryItems.length > 0 
                 ? "View" 
                 : (isOwner || (existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe')))
                   ? "Add"
                   : "View"}
-            </span>
+            </Button>
           </div>
         )}
 
