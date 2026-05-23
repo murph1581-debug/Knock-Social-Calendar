@@ -86,6 +86,7 @@ export function EventDialog({
   const { friends } = useFriends();
   const [showInviteSection, setShowInviteSection] = useState(false);
   const [selectedInviteIds, setSelectedInviteIds] = useState<Set<string>>(new Set());
+  const [showAttendeesList, setShowAttendeesList] = useState(false);
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
   const [showItinerary, setShowItinerary] = useState(false);
   const [hasUserMadeChanges, setHasUserMadeChanges] = useState(false);
@@ -1047,10 +1048,25 @@ export function EventDialog({
             {/* Regular Attendees Section - for events without RSVP */}
             {existingEvent && !(existingEvent as any).requiresRsvp && existingEvent.attendees && existingEvent.attendees.length > 0 && (
               <div className="space-y-3 p-3 bg-blue-50 rounded-lg border border-blue-200">
-                <div className="flex items-center gap-2">
-                  <Users className="w-4 h-4 text-blue-600" />
-                  <span className="text-sm font-medium text-blue-800">Joining event with you</span>
-                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowAttendeesList(v => !v)}
+                  style={{ touchAction: "manipulation" }}
+                  className="w-full flex items-center justify-between gap-2 -m-1 p-1 rounded hover:bg-blue-100/60 active:bg-blue-100"
+                  data-testid="button-toggle-attendees"
+                  aria-expanded={showAttendeesList}
+                >
+                  <span className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-blue-600" />
+                    <span className="text-sm font-medium text-blue-800">
+                      Joining event with you ({existingEvent.attendees.length})
+                    </span>
+                  </span>
+                  {showAttendeesList
+                    ? <ChevronUp className="w-4 h-4 text-blue-600" />
+                    : <ChevronDown className="w-4 h-4 text-blue-600" />}
+                </button>
+                {showAttendeesList && (
                 <div className="space-y-2">
                   {existingEvent.attendees.map(att => (
                     <div key={att.id} className="flex items-center gap-2 bg-white rounded-lg px-3 py-2 shadow-sm">
@@ -1081,6 +1097,7 @@ export function EventDialog({
                     </div>
                   ))}
                 </div>
+                )}
               </div>
             )}
 
