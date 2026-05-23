@@ -330,7 +330,7 @@ function DesktopDateTimePicker({ startValue, endValue, onStartChange, onEndChang
       {/* Start */}
       <div className="flex flex-col gap-1 p-2 rounded-lg border border-input bg-muted/30">
         <span className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium flex items-center gap-1">
-          <CalendarIcon className="w-2.5 h-2.5" /> Start
+          <CalendarIcon className="w-2.5 h-2.5" /> Start Time
         </span>
         <DatePickerPopover value={startDate} onChange={handleStartDate} open={startDateOpen} onOpenChange={setStartDateOpen} disabled={disabled} />
         <TimePickerPopover value={startDate} onChange={handleStartTime} open={startTimeOpen} onOpenChange={setStartTimeOpen} disabled={disabled} />
@@ -338,7 +338,7 @@ function DesktopDateTimePicker({ startValue, endValue, onStartChange, onEndChang
       {/* End */}
       <div className="flex flex-col gap-1 p-2 rounded-lg border border-input bg-muted/30">
         <span className="text-[10px] uppercase tracking-wide text-muted-foreground font-medium flex items-center gap-1">
-          <CalendarIcon className="w-2.5 h-2.5" /> End
+          <CalendarIcon className="w-2.5 h-2.5" /> End Time
         </span>
         <DatePickerPopover value={endDate} onChange={handleEndDate} open={endDateOpen} onOpenChange={setEndDateOpen} disabled={disabled} />
         <TimePickerPopover value={endDate} onChange={handleEndTime} open={endTimeOpen} onOpenChange={setEndTimeOpen} disabled={disabled} />
@@ -348,25 +348,30 @@ function DesktopDateTimePicker({ startValue, endValue, onStartChange, onEndChang
 }
 
 function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange, disabled }: DateTimePickerProps) {
+  // accent-color steers the OS-native picker's blue UI (today number, selected
+  // date circle, and confirm checkmark) to our brand orange on iOS/Android.
+  const accentStyle = { accentColor: "hsl(var(--primary))" } as React.CSSProperties;
   return (
     <div className="grid grid-cols-2 gap-2">
       <div className="flex flex-col gap-1">
         <label className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
-          <CalendarIcon className="w-2.5 h-2.5" /> Start
+          <CalendarIcon className="w-2.5 h-2.5" /> Start Time
         </label>
         <input
           type="datetime-local" value={startValue} onChange={(e) => onStartChange(e.target.value)}
           disabled={disabled} data-testid="input-start-datetime"
+          style={accentStyle}
           className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed [color-scheme:light] dark:[color-scheme:dark]"
         />
       </div>
       <div className="flex flex-col gap-1">
         <label className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
-          <CalendarIcon className="w-2.5 h-2.5" /> End
+          <CalendarIcon className="w-2.5 h-2.5" /> End Time
         </label>
         <input
           type="datetime-local" value={endValue} onChange={(e) => onEndChange(e.target.value)}
           disabled={disabled} data-testid="input-end-datetime"
+          style={accentStyle}
           className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed [color-scheme:light] dark:[color-scheme:dark]"
         />
       </div>
