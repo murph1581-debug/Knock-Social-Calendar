@@ -348,31 +348,32 @@ function DesktopDateTimePicker({ startValue, endValue, onStartChange, onEndChang
 }
 
 function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange, disabled }: DateTimePickerProps) {
-  // accent-color steers the OS-native picker's blue UI (today number, selected
-  // date circle, and confirm checkmark) to our brand orange on iOS/Android.
+  // accent-color steers the OS-native picker's blue UI (selected-date circle
+  // and confirm checkmark) to our brand orange on iOS/Android. "Today" stays
+  // in the OS's default blue, so today and the selected date never collide.
   const accentStyle = { accentColor: "hsl(var(--primary))" } as React.CSSProperties;
   return (
-    <div className="grid grid-cols-2 gap-2">
-      <div className="flex flex-col gap-1">
-        <label className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
-          <CalendarIcon className="w-2.5 h-2.5" /> Start Time
+    <div className="grid grid-cols-2 gap-3">
+      <div className="flex flex-col gap-1.5">
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <CalendarIcon className="w-3.5 h-3.5 text-primary" /> Choose start time
         </label>
         <input
           type="datetime-local" value={startValue} onChange={(e) => onStartChange(e.target.value)}
           disabled={disabled} data-testid="input-start-datetime"
           style={accentStyle}
-          className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed [color-scheme:light] dark:[color-scheme:dark]"
+          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed [color-scheme:light] dark:[color-scheme:dark]"
         />
       </div>
-      <div className="flex flex-col gap-1">
-        <label className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground uppercase tracking-wide">
-          <CalendarIcon className="w-2.5 h-2.5" /> End Time
+      <div className="flex flex-col gap-1.5">
+        <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+          <CalendarIcon className="w-3.5 h-3.5 text-primary" /> Choose end time
         </label>
         <input
           type="datetime-local" value={endValue} onChange={(e) => onEndChange(e.target.value)}
           disabled={disabled} data-testid="input-end-datetime"
           style={accentStyle}
-          className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed [color-scheme:light] dark:[color-scheme:dark]"
+          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed [color-scheme:light] dark:[color-scheme:dark]"
         />
       </div>
     </div>
@@ -380,6 +381,10 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
 }
 
 export function DateTimePicker(props: DateTimePickerProps) {
-  const isTouch = useTouchDevice();
-  return isTouch ? <MobileDateTimePicker {...props} /> : <DesktopDateTimePicker {...props} />;
+  // Use the native datetime-local picker everywhere. It's clean on iOS, and
+  // browsers on desktop/Android render their own equivalent. accentColor
+  // tints the OS picker's selected date / confirm UI to our brand orange,
+  // while "today" stays in the OS's default blue — so the two are visually
+  // distinct.
+  return <MobileDateTimePicker {...props} />;
 }
