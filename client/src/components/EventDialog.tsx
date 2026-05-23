@@ -84,7 +84,11 @@ export function EventDialog({
 }: EventDialogProps) {
   const { groups } = useGroups();
   const { friends } = useFriends();
-  const [showInviteSection, setShowInviteSection] = useState(false);
+  const [showGuestsSection, setShowGuestsSection] = useState(false);
+  // Whether everyone in your friends list can see this event (visibility=all_friends).
+  // When false, only friends explicitly in selectedFriendIds (Can see) or
+  // invitedFriendIds (Invited) are granted visibility.
+  const [allFriendsCanSee, setAllFriendsCanSee] = useState(true);
   // Friends to personally invite (notify). Subset of guests; also unioned into
   // visibleToFriendIds on submit so server can grant visibility.
   const [invitedFriendIds, setInvitedFriendIds] = useState<Set<string>>(new Set());
@@ -92,7 +96,6 @@ export function EventDialog({
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
   const [showItinerary, setShowItinerary] = useState(false);
   const [hasUserMadeChanges, setHasUserMadeChanges] = useState(false);
-  const [showFriendPickerDialog, setShowFriendPickerDialog] = useState(false);
   const [showGroupPickerDialog, setShowGroupPickerDialog] = useState(false);
   const { items: itineraryItems } = useItinerary(existingEvent?.id || null);
   const { messages, createMessage, updateMessage, deleteMessage, remindRsvp } = useEventMessages(existingEvent?.id || null);
@@ -130,14 +133,22 @@ export function EventDialog({
   });
 
   // Local state for values that need to trigger re-renders
+  // selectedFriendIds = "Can see" list (visibleToFriendIds when specific_friends)
   const [selectedFriendIds, setSelectedFriendIds] = useState<string[]>([]);
-  const [currentVisibility, setCurrentVisibility] = useState("all_friends");
   const [currentType, setCurrentType] = useState("event");
   const [currentRecurrenceType, setCurrentRecurrenceType] = useState("none");
-  
-  
+
+  // Visibility is now derived from the unified Guests state:
+  //   - allFriendsCanSee=true  → "all_friends"
+  //   - any can-see or invited → "specific_friends" (with union as visibleToFriendIds)
+  //   - otherwise              → "only_me"
+  const derivedVisibility: "all_friends" | "specific_friends" | "only_me" =
+    allFriendsCanSee
+      ? "all_friends"
+      : (selectedFriendIds.length + invitedFriendIds.size > 0 ? "specific_friends" : "only_me");
+
   // Aliases for compatibility
-  const watchedVisibility = currentVisibility;
+  const watchedVisibility = derivedVisibility;
   const watchedType = currentType;
   const watchedStartTime = form.getValues("startTime") || "";
   const watchedEndTime = form.getValues("endTime") || "";
@@ -209,10 +220,9 @@ export function EventDialog({
         form.reset(initialValues);
       }
       setHasUserMadeChanges(false);
-      setShowInviteSection(false);
+      setShowGuestsSection(false);
       setEndTimeManuallySet(false);
       // Sync local state with initial form values
-      setCurrentVisibility(initialValues.visibility);
       setCurrentType(initialValues.type);
       setCurrentRecurrenceType(initialValues.recurrenceType || "none");
       // Seed Invited set from existing attendees with status='invited'
@@ -220,23 +230,75 @@ export function EventDialog({
         ?.filter((a: any) => a.status === 'invited')
         .map((a: any) => a.userId) || [];
       setInvitedFriendIds(new Set(invitedFromAttendees));
-      // For specific_friends mode, union invited attendees into the visible
-      // list so they appear as guests in the unified list.
-      const baseVisible = initialValues.visibleToFriendIds || [];
-      const merged = initialValues.visibility === "specific_friends"
-        ? Array.from(new Set([...baseVisible, ...invitedFromAttendees]))
-        : baseVisible;
-      setSelectedFriendIds(merged);
+
+      // Derive unified Guests state from the legacy visibility model.
+      // - all_friends     → master toggle ON, empty can-see list
+      // - specific_friends → master OFF, can-see = visibleToFriendIds
+      // - specific_group   → master OFF, expand group members into can-see
+      // - only_me          → master OFF, empty
+      const vis = initialValues.visibility;
+      let allCanSee = false;
+      let canSeeIds: string[] = [];
+      if (vis === "all_friends") {
+        allCanSee = true;
+      } else if (vis === "specific_friends") {
+        canSeeIds = initialValues.visibleToFriendIds || [];
+      } else if (vis === "specific_group") {
+        const gid = initialValues.visibleToGroupId;
+        const grp = gid != null ? groups.find(g => g.id === gid) : undefined;
+        canSeeIds = grp ? grp.members.map(m => m.id) : [];
+      }
+      // Union invited attendees into can-see so they appear in the guest list.
+      const mergedCanSee = Array.from(new Set([...canSeeIds, ...invitedFromAttendees]));
+      setAllFriendsCanSee(allCanSee);
+      setSelectedFriendIds(mergedCanSee);
+
       // Store initial values for change detection — must match the shape
       // used in the dirty-check effect (includes guest + invited state).
       initialValuesRef.current = JSON.stringify({
         ...initialValues,
-        visibleToFriendIds: merged,
+        allFriendsCanSee: allCanSee,
+        visibleToFriendIds: mergedCanSee,
         invitedFriendIds: [...invitedFromAttendees].sort(),
       });
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, selectedDate, existingEvent]);
+
+  // Rehydrate guest list for legacy specific_group events once `groups`
+  // arrives. The main init effect above runs synchronously when the dialog
+  // opens, but the groups query may resolve later — without this, a legacy
+  // group event opens with an empty guest list and would silently drop its
+  // group members on save.
+  useEffect(() => {
+    if (!isOpen || !existingEvent) return;
+    if (existingEvent.visibility !== "specific_group") return;
+    if (!existingEvent.visibleToGroupId) return;
+    if (groups.length === 0) return;
+    const grp = groups.find(g => g.id === existingEvent.visibleToGroupId);
+    if (!grp) return;
+    const groupMemberIds = grp.members.map(m => m.id);
+    setSelectedFriendIds(prev => {
+      // Only hydrate if we currently have nothing from this group. Don't
+      // clobber whatever the user has been editing.
+      const hasAnyGroupMember = groupMemberIds.some(id => prev.includes(id));
+      if (hasAnyGroupMember || prev.length > 0) return prev;
+      const invitedIds = Array.from(invitedFriendIds);
+      const merged = Array.from(new Set([...groupMemberIds, ...invitedIds]));
+      // Refresh the dirty-check baseline so this hydration doesn't mark the
+      // form as edited.
+      if (initialValuesRef.current) {
+        try {
+          const base = JSON.parse(initialValuesRef.current);
+          initialValuesRef.current = JSON.stringify({
+            ...base,
+            visibleToFriendIds: merged,
+          });
+        } catch { /* ignore */ }
+      }
+      return merged;
+    });
+  }, [isOpen, existingEvent, groups, invitedFriendIds]);
 
 
   // Read-only if: viewing someone else's event OR it's a past event
@@ -249,32 +311,38 @@ export function EventDialog({
     // Compare current form values with initial values to detect changes
     const currentValuesStr = JSON.stringify({
       ...formValues,
+      allFriendsCanSee,
       visibleToFriendIds: selectedFriendIds,
       invitedFriendIds: Array.from(invitedFriendIds).sort(),
     });
     if (initialValuesRef.current && currentValuesStr !== initialValuesRef.current) {
       setHasUserMadeChanges(true);
     }
-  }, [formValues, selectedFriendIds, invitedFriendIds, isOpen, existingEvent]);
+  }, [formValues, selectedFriendIds, invitedFriendIds, allFriendsCanSee, isOpen, existingEvent]);
 
   const handleSubmit = (values: EventFormValues) => {
     if (values.startTime && values.endTime && new Date(values.endTime) <= new Date(values.startTime)) {
       toast({ title: "End time must be after the start time", variant: "destructive" });
       return;
     }
-    // Invited friends always carry over; for specific_friends mode they're
-    // already in selectedFriendIds (so visibility is granted); for other modes
-    // they're sent via inviteFriendIds for the server to invite directly.
-    const inviteFriendIds = values.visibility === "only_me" ? [] : Array.from(invitedFriendIds);
+    // Derive visibility from the unified Guests state. Single source of truth.
+    const visibility = derivedVisibility;
+    // For specific_friends, the visible list is the union of can-see + invited.
+    const visibleToFriendIds = visibility === "specific_friends"
+      ? Array.from(new Set([...selectedFriendIds, ...Array.from(invitedFriendIds)]))
+      : null;
+    // Invited friends carry over for any non-private event.
+    const inviteFriendIds = visibility === "only_me" ? [] : Array.from(invitedFriendIds);
     const submissionData = {
       ...values,
       title: values.type === "available" ? "Available" : values.title,
       startTime: new Date(values.startTime).toISOString(),
       endTime: new Date(values.endTime).toISOString(),
-      visibleToGroupId: values.visibility === "specific_group" ? values.visibleToGroupId : null,
-      visibleToFriendIds: values.visibility === "specific_friends" ? selectedFriendIds : null,
-      requiresRsvp: (values.visibility === "specific_group" || values.visibility === "specific_friends") ? values.requiresRsvp : false,
-      openToJoin: values.visibility === "only_me" ? false : values.openToJoin,
+      visibility,
+      visibleToGroupId: null, // group selection is no longer exposed in the unified UI
+      visibleToFriendIds,
+      requiresRsvp: visibility === "specific_friends" ? values.requiresRsvp : false,
+      openToJoin: visibility === "only_me" ? false : values.openToJoin,
       inviteFriendIds,
       recurrenceType: values.recurrenceType || "none",
       recurrenceDays: values.recurrenceType === "custom" ? values.recurrenceDays : null,
@@ -295,17 +363,12 @@ export function EventDialog({
     }
   };
 
-  const selectedGroup = groups.find(g => g.id === form.getValues("visibleToGroupId"));
 
   const attendeeUserIds = existingEvent?.attendees?.map(a => a.userId) || [];
   const uninvitedFriends = friends.filter(f => !attendeeUserIds.includes(f.friend.id));
   // Friends eligible for the "personally invite" picker: anyone except those
   // who have already responded (going/maybe/declined). Already-invited friends
   // stay in the list so the host can un-invite them.
-  const respondedUserIds = (existingEvent?.attendees || [])
-    .filter((a: any) => a.status !== 'invited')
-    .map((a: any) => a.userId);
-  const invitableFriends = friends.filter(f => f.friend?.id && !respondedUserIds.includes(f.friend.id));
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -389,40 +452,47 @@ export function EventDialog({
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+            {/* Event / Set Availability segmented tabs — clean Google-Calendar style */}
             {isOwner && !existingEvent && (
-              <div className="flex items-center space-x-2 p-3 bg-green-50 dark:bg-green-950 rounded-lg border border-green-200 dark:border-green-800">
-                <Checkbox
-                  id="availableTimeSlot"
-                  checked={watchedType === "available"}
-                  onCheckedChange={(checked) => {
-                    if (checked) {
-                      form.setValue("type", "available");
-                      form.setValue("title", "Available");
-                      form.setValue("openToJoin", true);
-                      setCurrentType("available");
-                    } else {
-                      form.setValue("type", "event");
-                      form.setValue("title", "");
-                      form.setValue("openToJoin", true);
-                      setCurrentType("event");
-                    }
+              <div className="flex gap-1 p-1 rounded-lg bg-muted">
+                <button
+                  type="button"
+                  onClick={() => {
+                    form.setValue("type", "event");
+                    form.setValue("title", "");
+                    form.setValue("openToJoin", true);
+                    setCurrentType("event");
                   }}
-                  data-testid="checkbox-available-time-slot"
-                />
-                <label
-                  htmlFor="availableTimeSlot"
-                  className="text-sm font-medium leading-none cursor-pointer"
+                  className={cn(
+                    "flex-1 py-2 rounded-md text-sm font-medium transition-all",
+                    watchedType === "event"
+                      ? "bg-background shadow-sm text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  data-testid="tab-type-event"
+                  aria-pressed={watchedType === "event"}
                 >
-                  Set an availability window
-                </label>
-              </div>
-            )}
-
-            {isOwner && !existingEvent && watchedType !== "available" && (
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-border" />
-                <span className="text-xs text-muted-foreground font-medium uppercase">or</span>
-                <div className="flex-1 h-px bg-border" />
+                  Event
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    form.setValue("type", "available");
+                    form.setValue("title", "Available");
+                    form.setValue("openToJoin", true);
+                    setCurrentType("available");
+                  }}
+                  className={cn(
+                    "flex-1 py-2 rounded-md text-sm font-medium transition-all",
+                    watchedType === "available"
+                      ? "bg-background shadow-sm text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  data-testid="tab-type-available"
+                  aria-pressed={watchedType === "available"}
+                >
+                  Set Availability
+                </button>
               </div>
             )}
 
@@ -707,270 +777,205 @@ export function EventDialog({
                   />
                 )}
 
-                {/* Visibility + Recurrence — side by side */}
-                <div className="space-y-3 p-3 bg-muted/50 rounded-lg border">
-                  <div className="grid grid-cols-2 gap-3">
-                    {/* Who can see this */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                        <Users className="w-3.5 h-3.5" />
-                        Who can see this?
-                      </div>
-                      <FormField
-                        control={form.control}
-                        name="visibility"
-                        render={({ field }) => (
-                          <FormItem>
-                            <Select 
-                              onValueChange={(value) => {
-                                field.onChange(value);
-                                setCurrentVisibility(value);
-                                if (value === "only_me") {
-                                  form.setValue("openToJoin", false);
-                                } else if (value === "all_friends" && watchedType !== "available") {
-                                  form.setValue("openToJoin", true);
-                                }
-                              }} 
-                              value={field.value} 
-                              disabled={isReadOnly}
-                            >
-                              <FormControl>
-                                <SelectTrigger data-testid="select-visibility" className="bg-background text-foreground border-2 text-xs h-9">
-                                  <SelectValue placeholder="Select visibility" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
-                                <SelectItem value="only_me">Only me (Private)</SelectItem>
-                                <SelectItem value="all_friends">All Friends</SelectItem>
-                                <SelectItem value="specific_group">Specific Group</SelectItem>
-                                <SelectItem value="specific_friends">Specific Friends</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </FormItem>
-                        )}
-                      />
+                {/* ===== GUESTS — unified Who-can-see + Personally-invite ===== */}
+                <div className="rounded-lg border bg-muted/50 overflow-hidden">
+                  <button
+                    type="button"
+                    onClick={() => setShowGuestsSection(v => !v)}
+                    className="w-full flex items-center justify-between p-3 hover-elevate"
+                    data-testid="button-toggle-guests"
+                    style={{ touchAction: "manipulation" }}
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Users className="w-4 h-4 text-muted-foreground shrink-0" />
+                      <span className="text-sm font-medium">Guests</span>
+                      <span className="text-xs text-muted-foreground truncate">
+                        {allFriendsCanSee
+                          ? `All friends can see${invitedFriendIds.size > 0 ? ` · ${invitedFriendIds.size} invited` : ""}`
+                          : (selectedFriendIds.length + invitedFriendIds.size === 0
+                              ? "Only me"
+                              : `${selectedFriendIds.length} can see · ${invitedFriendIds.size} invited`)}
+                      </span>
                     </div>
+                    {showGuestsSection
+                      ? <ChevronUp className="w-4 h-4 shrink-0" />
+                      : <ChevronDown className="w-4 h-4 shrink-0" />}
+                  </button>
 
-                    {/* Repeat */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                        <Repeat className="w-3.5 h-3.5" />
-                        Repeat
-                      </div>
-                      <FormField
-                        control={form.control}
-                        name="recurrenceType"
-                        render={({ field }) => (
-                          <FormItem>
-                            <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
-                              <FormControl>
-                                <SelectTrigger data-testid="select-recurrence" className="bg-background text-foreground border-2 text-xs h-9">
-                                  <SelectValue placeholder="Does not repeat" />
-                                </SelectTrigger>
-                              </FormControl>
-                              <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
-                                <SelectItem value="none">Does not repeat</SelectItem>
-                                <SelectItem value="daily">Every day</SelectItem>
-                                <SelectItem value="weekly">Every week</SelectItem>
-                                <SelectItem value="biweekly">Every 2 weeks</SelectItem>
-                                <SelectItem value="monthly">Every month</SelectItem>
-                                <SelectItem value="custom">Custom days</SelectItem>
-                              </SelectContent>
-                            </Select>
-                          </FormItem>
-                        )}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Expanded visibility content */}
-                  {watchedVisibility === "specific_group" && (
-                    <FormField
-                      control={form.control}
-                      name="visibleToGroupId"
-                      render={({ field }) => (
-                        <FormItem>
-                          <Select 
-                            onValueChange={(val) => field.onChange(val ? Number(val) : null)} 
-                            value={field.value?.toString() || ""}
-                            disabled={isReadOnly}
-                          >
-                            <FormControl>
-                              <SelectTrigger data-testid="select-group" className="border-2 border-border bg-muted/50 text-foreground font-medium [&>span]:text-foreground">
-                                <SelectValue placeholder="Select a group..." />
-                              </SelectTrigger>
-                            </FormControl>
-                            <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
-                              {groups.map(group => (
-                                <SelectItem key={group.id} value={group.id.toString()}>
-                                  {group.name} ({group.members.length} members)
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          <FormMessage />
-                        </FormItem>
-                      )}
-                    />
-                  )}
-
-                  {selectedGroup && watchedVisibility === "specific_group" && (
-                    <div className="flex flex-wrap gap-1">
-                      {selectedGroup.members.map(m => (
-                        <Badge key={m.id} variant="secondary" className="text-xs">
-                          {m.firstName || m.email}
-                        </Badge>
-                      ))}
-                    </div>
-                  )}
-
-                  {watchedVisibility === "specific_friends" && (
-                    <div className="space-y-2">
-                      <Button
-                        type="button"
-                        variant="outline"
-                        className="w-full justify-between border-2 border-border bg-muted/50"
-                        onClick={() => setShowFriendPickerDialog(true)}
-                        disabled={isReadOnly}
-                        data-testid="button-open-friend-picker"
-                      >
-                        <span className="flex items-center gap-2">
-                          <Users className="w-4 h-4" />
-                          {selectedFriendIds.length === 0
-                            ? "Add guests..."
-                            : `${selectedFriendIds.length} guest${selectedFriendIds.length === 1 ? '' : 's'}`
-                          }
-                        </span>
-                        <UserPlus className="w-4 h-4 opacity-50" />
-                      </Button>
-                      {selectedFriendIds.length > 0 && (
-                        <div className="space-y-1">
-                          {selectedFriendIds.map(friendId => {
-                            const f = friends.find(fr => fr.friend?.id === friendId);
-                            const name = f?.friend?.firstName
-                              || (f?.friend?.username ? `@${f.friend.username}` : null)
-                              || f?.friend?.email
-                              || "Friend";
-                            const initial = (f?.friend?.firstName || f?.friend?.username || f?.friend?.email || "?")[0].toUpperCase();
-                            const isInvited = invitedFriendIds.has(friendId);
-                            const attendee = existingEvent?.attendees?.find((a: any) => a.userId === friendId);
-                            const hasResponded = attendee && attendee.status !== 'invited';
-                            return (
-                              <div
-                                key={friendId}
-                                className="flex items-center gap-2 px-2 py-1.5 rounded-md border bg-background"
-                                data-testid={`row-guest-${friendId}`}
-                              >
-                                <Avatar className="w-6 h-6 shrink-0">
-                                  <AvatarImage src={f?.friend?.profileImageUrl || undefined} />
-                                  <AvatarFallback className="text-[10px]">{initial}</AvatarFallback>
-                                </Avatar>
-                                <span className="text-sm font-medium flex-1 min-w-0 truncate">{name}</span>
-                                {hasResponded ? (
-                                  <Badge variant="outline" className="text-[10px] h-5 capitalize">
-                                    {attendee.status}
-                                  </Badge>
-                                ) : (
-                                  <div className="inline-flex rounded-md border overflow-hidden text-[11px]" role="group">
-                                    <button
-                                      type="button"
-                                      disabled={isReadOnly}
-                                      onClick={() => {
-                                        setInvitedFriendIds(prev => {
-                                          const next = new Set(prev);
-                                          next.delete(friendId);
-                                          return next;
-                                        });
-                                      }}
-                                      className={cn(
-                                        "px-2 py-0.5 transition-colors",
-                                        !isInvited ? "bg-blue-100 text-blue-700 font-medium" : "bg-background text-muted-foreground hover:bg-muted"
-                                      )}
-                                      data-testid={`button-role-cansee-${friendId}`}
-                                      aria-pressed={!isInvited}
-                                    >
-                                      Can see
-                                    </button>
-                                    <button
-                                      type="button"
-                                      disabled={isReadOnly}
-                                      onClick={() => {
-                                        setInvitedFriendIds(prev => {
-                                          const next = new Set(prev);
-                                          next.add(friendId);
-                                          return next;
-                                        });
-                                      }}
-                                      className={cn(
-                                        "px-2 py-0.5 border-l transition-colors",
-                                        isInvited ? "bg-purple-600 text-white font-medium" : "bg-background text-muted-foreground hover:bg-muted"
-                                      )}
-                                      data-testid={`button-role-invited-${friendId}`}
-                                      aria-pressed={isInvited}
-                                    >
-                                      Invited
-                                    </button>
-                                  </div>
-                                )}
-                                {!isReadOnly && !hasResponded && (
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setSelectedFriendIds(prev => prev.filter(id => id !== friendId));
-                                      setInvitedFriendIds(prev => {
-                                        const next = new Set(prev);
-                                        next.delete(friendId);
-                                        return next;
-                                      });
-                                      setHasUserMadeChanges(true);
-                                    }}
-                                    className="text-muted-foreground hover:text-destructive shrink-0"
-                                    data-testid={`button-remove-friend-${friendId}`}
-                                    aria-label="Remove guest"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </button>
-                                )}
-                              </div>
-                            );
-                          })}
-                          <p className="text-[10px] text-muted-foreground px-1 pt-1">
-                            <span className="text-blue-700 font-medium">Can see</span> — shows on their calendar. <span className="text-purple-700 font-medium">Invited</span> — also sends a notification.
-                          </p>
+                  {showGuestsSection && (
+                    <div className="border-t bg-background p-3 space-y-3">
+                      {/* Master toggle */}
+                      <div className="flex items-center justify-between p-2 rounded-md border">
+                        <div className="min-w-0 pr-2">
+                          <div className="text-sm font-medium">All friends can see</div>
+                          <div className="text-xs text-muted-foreground">Everyone in your friends list will see this event</div>
                         </div>
+                        <Switch
+                          checked={allFriendsCanSee}
+                          disabled={isReadOnly}
+                          onCheckedChange={(checked) => {
+                            setAllFriendsCanSee(checked);
+                            if (checked) {
+                              // Switching to All Friends clears the per-friend
+                              // "Can see" list (invites preserved).
+                              setSelectedFriendIds([]);
+                              if (watchedType !== "available") form.setValue("openToJoin", true);
+                            }
+                            setHasUserMadeChanges(true);
+                          }}
+                          data-testid="switch-all-friends-can-see"
+                        />
+                      </div>
+
+                      {/* Friend list with two checkboxes per row */}
+                      {friends.length === 0 ? (
+                        <p className="text-xs text-muted-foreground italic text-center py-3">No friends yet</p>
+                      ) : (
+                        <>
+                          <div className="flex items-center px-2 text-[10px] uppercase font-semibold text-muted-foreground tracking-wide">
+                            <div className="flex-1">Friend</div>
+                            <div className="w-16 text-center">Can see</div>
+                            <div className="w-16 text-center">Invite</div>
+                          </div>
+                          <div className="max-h-64 overflow-y-auto space-y-1 -mx-1 px-1" style={{ touchAction: "pan-y", WebkitOverflowScrolling: "touch" }}>
+                            {friends.map(f => {
+                              if (!f?.friend?.id) return null;
+                              const friendId = f.friend.id;
+                              const name = f.friend.firstName
+                                || (f.friend.username ? `@${f.friend.username}` : null)
+                                || f.friend.email
+                                || "Friend";
+                              const initial = name[0]?.toUpperCase() || "?";
+                              const isInvited = invitedFriendIds.has(friendId);
+                              const isInCanSeeList = selectedFriendIds.includes(friendId);
+                              const canSee = allFriendsCanSee || isInCanSeeList || isInvited;
+                              const attendee = existingEvent?.attendees?.find((a: any) => a.userId === friendId);
+                              const hasResponded = attendee && attendee.status !== 'invited';
+                              return (
+                                <div
+                                  key={friendId}
+                                  className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/50"
+                                  data-testid={`row-guest-${friendId}`}
+                                >
+                                  <Avatar className="w-7 h-7 shrink-0">
+                                    <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                                    <AvatarFallback className="text-[10px]">{initial}</AvatarFallback>
+                                  </Avatar>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="text-sm font-medium truncate">{name}</p>
+                                  </div>
+                                  {hasResponded ? (
+                                    <Badge variant="outline" className="text-[10px] h-5 capitalize w-[136px] justify-center">
+                                      {attendee.status === 'going' ? 'Going' : attendee.status === 'maybe' ? 'Maybe' : attendee.status === 'declined' ? 'Declined' : attendee.status}
+                                    </Badge>
+                                  ) : (
+                                    <>
+                                      <div className="w-16 flex justify-center">
+                                        <Checkbox
+                                          checked={canSee}
+                                          disabled={isReadOnly || allFriendsCanSee || isInvited}
+                                          onCheckedChange={(checked) => {
+                                            if (checked) {
+                                              setSelectedFriendIds(prev => prev.includes(friendId) ? prev : [...prev, friendId]);
+                                            } else {
+                                              setSelectedFriendIds(prev => prev.filter(id => id !== friendId));
+                                            }
+                                            setHasUserMadeChanges(true);
+                                          }}
+                                          data-testid={`checkbox-cansee-${friendId}`}
+                                          aria-label={`${name} can see this event`}
+                                        />
+                                      </div>
+                                      <div className="w-16 flex justify-center">
+                                        <Checkbox
+                                          checked={isInvited}
+                                          disabled={isReadOnly}
+                                          onCheckedChange={(checked) => {
+                                            setInvitedFriendIds(prev => {
+                                              const next = new Set(prev);
+                                              if (checked) next.add(friendId);
+                                              else next.delete(friendId);
+                                              return next;
+                                            });
+                                            setHasUserMadeChanges(true);
+                                          }}
+                                          data-testid={`checkbox-invite-${friendId}`}
+                                          aria-label={`Personally invite ${name}`}
+                                        />
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
+                              );
+                            })}
+                          </div>
+                          <p className="text-[10px] text-muted-foreground italic px-1">
+                            <strong>Can see</strong> shows the event on their calendar. <strong>Invite</strong> also sends them a notification. Invited friends automatically get visibility.
+                          </p>
+                        </>
+                      )}
+
+                      {/* RSVP toggle — only when actually inviting/granting specific friends */}
+                      {!allFriendsCanSee && (selectedFriendIds.length + invitedFriendIds.size > 0) && (
+                        <FormField
+                          control={form.control}
+                          name="requiresRsvp"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border border-purple-200 bg-purple-50 p-3">
+                              <div className="space-y-0.5 min-w-0 pr-2">
+                                <div className="flex items-center gap-2">
+                                  <Mail className="w-4 h-4 text-purple-600" />
+                                  <FormLabel className="text-sm font-medium">Request RSVP</FormLabel>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  Send formal invitations and track responses
+                                </p>
+                              </div>
+                              <FormControl>
+                                <Switch
+                                  checked={field.value}
+                                  onCheckedChange={field.onChange}
+                                  disabled={isReadOnly}
+                                  data-testid="switch-requires-rsvp"
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
                       )}
                     </div>
                   )}
+                </div>
 
-                  {(watchedVisibility === "specific_group" || watchedVisibility === "specific_friends") && (
-                    <FormField
-                      control={form.control}
-                      name="requiresRsvp"
-                      render={({ field }) => (
-                        <FormItem className="flex flex-row items-center justify-between rounded-lg border border-purple-200 bg-purple-50 p-3">
-                          <div className="space-y-0.5">
-                            <div className="flex items-center gap-2">
-                              <Mail className="w-4 h-4 text-purple-600" />
-                              <FormLabel className="text-sm font-medium">Request RSVP</FormLabel>
-                            </div>
-                            <p className="text-xs text-muted-foreground">
-                              Send formal invitations and track responses
-                            </p>
-                          </div>
+                {/* Repeat — standalone row */}
+                <div className="space-y-2 p-3 bg-muted/50 rounded-lg border">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Repeat className="w-3.5 h-3.5" />
+                    Repeat
+                  </div>
+                  <FormField
+                    control={form.control}
+                    name="recurrenceType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
                           <FormControl>
-                            <Switch
-                              checked={field.value}
-                              onCheckedChange={field.onChange}
-                              disabled={isReadOnly}
-                              data-testid="switch-requires-rsvp"
-                            />
+                            <SelectTrigger data-testid="select-recurrence" className="bg-background text-foreground border-2 text-sm h-9">
+                              <SelectValue placeholder="Does not repeat" />
+                            </SelectTrigger>
                           </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                  )}
-
-                  {/* Expanded recurrence content */}
+                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
+                            <SelectItem value="none">Does not repeat</SelectItem>
+                            <SelectItem value="daily">Every day</SelectItem>
+                            <SelectItem value="weekly">Every week</SelectItem>
+                            <SelectItem value="biweekly">Every 2 weeks</SelectItem>
+                            <SelectItem value="monthly">Every month</SelectItem>
+                            <SelectItem value="custom">Custom days</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )}
+                  />
                   {watchedRecurrenceType === "custom" && (
                     <div className="flex flex-wrap gap-1">
                       {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map(day => {
@@ -992,7 +997,6 @@ export function EventDialog({
                       })}
                     </div>
                   )}
-
                   {watchedRecurrenceType && watchedRecurrenceType !== "none" && (
                     <FormField
                       control={form.control}
@@ -1202,96 +1206,6 @@ export function EventDialog({
               </div>
             )}
 
-            {/* Personally Invite Specific Friends
-                Shown for events when visibility isn't already gated on specific friends
-                (in which case the unified guest list at the top handles invites). */}
-            {isOwner
-              && watchedType === "event"
-              && watchedVisibility !== "specific_friends"
-              && watchedVisibility !== "only_me" && (
-              <div className="space-y-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="gap-2 w-full justify-between"
-                  onClick={() => setShowInviteSection(!showInviteSection)}
-                  data-testid="button-toggle-invite"
-                  disabled={isReadOnly}
-                >
-                  <span className="flex items-center gap-2">
-                    <UserPlus className="w-4 h-4" />
-                    Personally invite friends
-                    {invitedFriendIds.size > 0 && (
-                      <Badge className="bg-purple-600 text-white text-[10px] h-4 px-1.5">
-                        {invitedFriendIds.size}
-                      </Badge>
-                    )}
-                  </span>
-                  {showInviteSection
-                    ? <ChevronUp className="w-4 h-4" />
-                    : <ChevronDown className="w-4 h-4" />}
-                </Button>
-
-                {showInviteSection && invitableFriends.length > 0 && (
-                  <div className="space-y-2 p-3 bg-purple-50 rounded-lg border border-purple-100">
-                    <p className="text-[11px] text-purple-900">
-                      Selected friends will get a notification about this event.
-                      {watchedVisibility === "all_friends" && " They can already see it."}
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      {invitableFriends.map(f => {
-                        const displayName =
-                          f.friend.firstName ||
-                          (f.friend.username ? `@${f.friend.username}` : null) ||
-                          f.friend.email ||
-                          "Friend";
-                        const initial = (f.friend.firstName || f.friend.username || f.friend.email || "?")[0].toUpperCase();
-                        const isSelected = invitedFriendIds.has(f.friend.id);
-                        return (
-                          <button
-                            key={f.friend.id}
-                            type="button"
-                            disabled={isReadOnly}
-                            onClick={() => {
-                              setInvitedFriendIds(prev => {
-                                const next = new Set(prev);
-                                if (next.has(f.friend.id)) next.delete(f.friend.id);
-                                else next.add(f.friend.id);
-                                return next;
-                              });
-                            }}
-                            style={{ touchAction: "manipulation" }}
-                            className={cn(
-                              "inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium border transition-colors",
-                              isSelected
-                                ? "bg-purple-600 text-white border-purple-600 hover:bg-purple-700"
-                                : "bg-background text-foreground border-input hover:bg-muted"
-                            )}
-                            data-testid={`button-invite-${f.friend.id}`}
-                            aria-pressed={isSelected}
-                          >
-                            <Avatar className="w-4 h-4">
-                              <AvatarImage src={f.friend.profileImageUrl || undefined} />
-                              <AvatarFallback className="text-[8px]">{initial}</AvatarFallback>
-                            </Avatar>
-                            {displayName}
-                            {isSelected && <Check className="w-3 h-3 ml-0.5" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <p className="text-[10px] text-muted-foreground italic">
-                      Invites are sent when you {existingEvent ? "save changes" : "create the event"}.
-                    </p>
-                  </div>
-                )}
-                {showInviteSection && invitableFriends.length === 0 && (
-                  <p className="text-xs text-muted-foreground">No friends available to invite.</p>
-                )}
-              </div>
-            )}
-
             <DialogFooter className="gap-2 sm:gap-0">
               {isOwner && (
                 <>
@@ -1382,8 +1296,9 @@ export function EventDialog({
         </Form>
       </DialogContent>
 
-      {/* Friend Picker Dialog */}
-      <Dialog open={showFriendPickerDialog} onOpenChange={setShowFriendPickerDialog}>
+      {/* Friend Picker Dialog — removed; unified Guests dropdown supersedes it */}
+      {false && (
+      <Dialog open={false} onOpenChange={() => undefined}>
         <DialogContent className="sm:max-w-[400px] max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
@@ -1480,7 +1395,7 @@ export function EventDialog({
               <Button
                 type="button"
                 size="sm"
-                onClick={() => setShowFriendPickerDialog(false)}
+                onClick={() => undefined}
                 data-testid="button-done-friends"
               >
                 Done
@@ -1489,6 +1404,7 @@ export function EventDialog({
           </div>
         </DialogContent>
       </Dialog>
+      )}
 
       {/* Send Updated Message Dialog */}
       <Dialog open={showSendUpdatedDialog} onOpenChange={setShowSendUpdatedDialog}>
