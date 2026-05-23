@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Switch } from "@/components/ui/switch";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { useGroups } from "@/hooks/use-groups";
@@ -84,6 +85,7 @@ export function EventDialog({
   const { groups } = useGroups();
   const { friends } = useFriends();
   const [showInviteSection, setShowInviteSection] = useState(false);
+  const [selectedInviteIds, setSelectedInviteIds] = useState<Set<string>>(new Set());
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
   const [showItinerary, setShowItinerary] = useState(false);
   const [hasUserMadeChanges, setHasUserMadeChanges] = useState(false);
@@ -1085,45 +1087,86 @@ export function EventDialog({
             {/* Invite Friends Section (Owner only, for events) */}
             {isOwner && existingEvent && existingEvent.type === "event" && onInvite && (
               <div className="space-y-2">
-                <Button 
-                  type="button" 
-                  variant="outline" 
-                  size="sm" 
-                  className="gap-2"
-                  onClick={() => setShowInviteSection(!showInviteSection)}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="gap-2 w-full justify-between"
+                  onClick={() => {
+                    setShowInviteSection(!showInviteSection);
+                    if (showInviteSection) setSelectedInviteIds(new Set());
+                  }}
                   data-testid="button-toggle-invite"
                 >
-                  <UserPlus className="w-4 h-4" />
-                  Invite Friends
+                  <span className="flex items-center gap-2">
+                    <UserPlus className="w-4 h-4" />
+                    Invite Friends
+                  </span>
+                  {showInviteSection
+                    ? <ChevronUp className="w-4 h-4" />
+                    : <ChevronDown className="w-4 h-4" />}
                 </Button>
-                
+
                 {showInviteSection && uninvitedFriends.length > 0 && (
-                  <div className="flex flex-wrap gap-2 p-3 bg-blue-50 rounded-lg border border-blue-100">
-                    {uninvitedFriends.map(f => {
-                      const displayName =
-                        f.friend.firstName ||
-                        (f.friend.username ? `@${f.friend.username}` : null) ||
-                        f.friend.email ||
-                        "Friend";
-                      const initial = (f.friend.firstName || f.friend.username || f.friend.email || "?")[0].toUpperCase();
-                      return (
-                        <Button
-                          key={f.friend.id}
-                          type="button"
-                          variant="secondary"
-                          size="sm"
-                          className="gap-1 h-7"
-                          onClick={() => onInvite(f.friend.id)}
-                          data-testid={`button-invite-${f.friend.id}`}
-                        >
-                          <Avatar className="w-4 h-4">
-                            <AvatarImage src={f.friend.profileImageUrl || undefined} />
-                            <AvatarFallback className="text-[8px]">{initial}</AvatarFallback>
-                          </Avatar>
-                          {displayName}
-                        </Button>
-                      );
-                    })}
+                  <div className="space-y-2 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                    <div className="flex flex-wrap gap-2">
+                      {uninvitedFriends.map(f => {
+                        const displayName =
+                          f.friend.firstName ||
+                          (f.friend.username ? `@${f.friend.username}` : null) ||
+                          f.friend.email ||
+                          "Friend";
+                        const initial = (f.friend.firstName || f.friend.username || f.friend.email || "?")[0].toUpperCase();
+                        const isSelected = selectedInviteIds.has(f.friend.id);
+                        return (
+                          <button
+                            key={f.friend.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedInviteIds(prev => {
+                                const next = new Set(prev);
+                                if (next.has(f.friend.id)) next.delete(f.friend.id);
+                                else next.add(f.friend.id);
+                                return next;
+                              });
+                            }}
+                            style={{ touchAction: "manipulation" }}
+                            className={cn(
+                              "inline-flex items-center gap-1 h-7 px-2.5 rounded-md text-xs font-medium border transition-colors",
+                              isSelected
+                                ? "bg-purple-600 text-white border-purple-600 hover:bg-purple-700"
+                                : "bg-background text-foreground border-input hover:bg-muted"
+                            )}
+                            data-testid={`button-invite-${f.friend.id}`}
+                            aria-pressed={isSelected}
+                          >
+                            <Avatar className="w-4 h-4">
+                              <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                              <AvatarFallback className="text-[8px]">{initial}</AvatarFallback>
+                            </Avatar>
+                            {displayName}
+                            {isSelected && <Check className="w-3 h-3 ml-0.5" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+                      disabled={selectedInviteIds.size === 0 || isProcessing}
+                      onClick={() => {
+                        const ids = Array.from(selectedInviteIds);
+                        ids.forEach(id => onInvite(id));
+                        setSelectedInviteIds(new Set());
+                        setShowInviteSection(false);
+                      }}
+                      data-testid="button-send-invites"
+                    >
+                      {selectedInviteIds.size === 0
+                        ? "Select friends to invite"
+                        : `Invite ${selectedInviteIds.size} Friend${selectedInviteIds.size === 1 ? "" : "s"}`}
+                    </Button>
                   </div>
                 )}
                 {showInviteSection && uninvitedFriends.length === 0 && (
