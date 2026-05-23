@@ -1025,7 +1025,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
 
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={{ scrollbarGutter: 'stable' }}>
-        <div className={cn("shrink-0 p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor(), isMobile ? "w-10" : "w-12")}>
+        <div className={cn("shrink-0 p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor(), isMobile ? "w-12" : "w-12")}>
           <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen} modal>
             <PopoverTrigger asChild>
               <button 
@@ -1092,7 +1092,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       >
         <div className={cn("flex relative")} style={{ minHeight: `${GRID_HEIGHT}px` }}>
           {/* Time Labels Column */}
-          <div className={cn("border-r sticky left-0 z-50 shrink-0", getTimeColumnBgColor(), isMobile ? "w-10" : "w-12")}>
+          <div className={cn("border-r sticky left-0 z-50 shrink-0", getTimeColumnBgColor(), isMobile ? "w-12" : "w-12")}>
             {hours.map((hour) => (
               <div key={hour} className={cn("border-b border-gray-200 dark:border-gray-700 text-xs font-semibold pl-1 pr-1 md:pl-1 md:pr-2 text-right relative", condensed ? "" : "md:text-sm", isFriendCalendar ? "text-gray-500 dark:text-purple-400" : "text-gray-500 dark:text-orange-400")} style={{ height: `${HOUR_HEIGHT}px` }}>
                 <span className={cn("-top-2 relative px-0.5 dark:bg-gray-900", isFriendCalendar ? "bg-purple-50" : "bg-orange-50")}>{format(setHours(new Date(), hour), "ha")}</span>

@@ -408,23 +408,23 @@ export function EventDialog({
 
         {/* Itinerary - inline expand/collapse, no modal */}
         {existingEvent && existingEvent.type === "event" && (
-          <div className="bg-muted/50 rounded-lg border overflow-hidden">
+          <div className="bg-orange-50 dark:bg-orange-950/30 rounded-lg border border-orange-200 dark:border-orange-900 overflow-hidden">
             <button
               type="button"
-              className="w-full flex items-center justify-between p-3 active:bg-muted/80 transition-colors"
+              className="w-full flex items-center justify-between p-3 active:bg-orange-100 dark:active:bg-orange-900/40 transition-colors"
               style={{ touchAction: "manipulation" }}
               onClick={() => setShowItinerary((v) => !v)}
               data-testid="button-view-itinerary"
             >
               <div className="flex items-center gap-2">
-                <List className="w-4 h-4 text-muted-foreground" />
-                <span className="text-sm font-medium">
+                <List className="w-4 h-4 text-orange-600 dark:text-orange-400" />
+                <span className="text-sm font-semibold text-orange-900 dark:text-orange-200">
                   {itineraryItems.length > 0
                     ? `Itinerary (${itineraryItems.length} ${itineraryItems.length === 1 ? 'item' : 'items'})`
                     : "Event Itinerary"}
                 </span>
               </div>
-              <div className="flex items-center gap-1 text-sm font-medium text-muted-foreground">
+              <div className="flex items-center gap-1 text-sm font-medium text-orange-700 dark:text-orange-300">
                 <span>
                   {showItinerary
                     ? "Hide"
@@ -759,10 +759,10 @@ export function EventDialog({
                     control={form.control}
                     name="openToJoin"
                     render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                      <FormItem className="flex flex-row items-center justify-between rounded-lg border border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/30 p-3 shadow-sm">
                         <div className="space-y-0.5">
-                          <FormLabel className="text-sm">Open to Join?</FormLabel>
-                          <p className="text-xs text-muted-foreground">Allow friends to join this event</p>
+                          <FormLabel className="text-sm font-semibold text-sky-900 dark:text-sky-200">Open to Join?</FormLabel>
+                          <p className="text-xs text-sky-700/80 dark:text-sky-400/80">Allow friends to join this event</p>
                         </div>
                         <FormControl>
                           <Switch
@@ -778,7 +778,7 @@ export function EventDialog({
                 )}
 
                 {/* ===== GUESTS — unified Who-can-see + Personally-invite ===== */}
-                <div className="rounded-lg border bg-muted/50 overflow-hidden">
+                <div className="rounded-lg border border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-purple-950/30 overflow-hidden">
                   <button
                     type="button"
                     onClick={() => setShowGuestsSection(v => !v)}
@@ -787,9 +787,9 @@ export function EventDialog({
                     style={{ touchAction: "manipulation" }}
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <Users className="w-4 h-4 text-muted-foreground shrink-0" />
-                      <span className="text-sm font-medium">Guests</span>
-                      <span className="text-xs text-muted-foreground truncate">
+                      <Users className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                      <span className="text-sm font-semibold text-purple-900 dark:text-purple-200">Guests</span>
+                      <span className="text-xs text-purple-700/80 dark:text-purple-400/80 truncate">
                         {allFriendsCanSee
                           ? `All friends can see${invitedFriendIds.size > 0 ? ` · ${invitedFriendIds.size} invited` : ""}`
                           : (selectedFriendIds.length + invitedFriendIds.size === 0
@@ -948,9 +948,9 @@ export function EventDialog({
                 </div>
 
                 {/* Repeat — standalone row */}
-                <div className="space-y-2 p-3 bg-muted/50 rounded-lg border">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
-                    <Repeat className="w-3.5 h-3.5" />
+                <div className="space-y-2 p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg border border-emerald-200 dark:border-emerald-900">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
+                    <Repeat className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
                     Repeat
                   </div>
                   <FormField
