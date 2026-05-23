@@ -1,5 +1,5 @@
 import { useState, useRef, useMemo } from "react";
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -49,6 +49,12 @@ async function compressImage(file: File, maxWidth = 1200, quality = 0.82): Promi
   });
 }
 
+function dismissKeyboard() {
+  if (document.activeElement instanceof HTMLElement) {
+    document.activeElement.blur();
+  }
+}
+
 export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit }: ItineraryDialogProps) {
   const { items, isLoading, createItem, updateItem, deleteItem } = useItinerary(entryId);
   const { uploadFile } = useUpload();
@@ -63,6 +69,7 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
   const editingItemIdRef = useRef<number | null>(null);
+  const itemsScrollRef = useRef<HTMLDivElement>(null);
 
   const allPhotos = useMemo(
     () => items.filter((item) => item.photoUrl).map((item) => item.photoUrl as string),
@@ -81,7 +88,7 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
       const result = await uploadFile(compressed);
       if (!result) throw new Error("Upload returned null");
       return result.objectPath;
-    } catch (error) {
+    } catch {
       toast({ title: "Upload failed", description: "Could not upload the photo. Please try again.", variant: "destructive" });
       return null;
     } finally {
@@ -99,10 +106,18 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
       toast({ title: "Add content", description: "Please add a photo or description.", variant: "destructive" });
       return;
     }
+    // Dismiss keyboard first to prevent iOS layout freeze
+    dismissKeyboard();
     try {
       await createItem.mutateAsync({ photoUrl: newPhotoUrl || undefined, description: newDescription || undefined });
       setNewDescription("");
       setNewPhotoUrl(null);
+      // Scroll items list to bottom to show newly added item
+      setTimeout(() => {
+        if (itemsScrollRef.current) {
+          itemsScrollRef.current.scrollTo({ top: itemsScrollRef.current.scrollHeight, behavior: "smooth" });
+        }
+      }, 150);
       toast({ title: "Added to itinerary", description: "Your item was added successfully." });
     } catch {
       toast({ title: "Failed to add", description: "Could not add the item. Please try again.", variant: "destructive" });
@@ -124,6 +139,7 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
   };
 
   const handleSaveEdit = async (item: EventItineraryItemResponse) => {
+    dismissKeyboard();
     try {
       await updateItem.mutateAsync({ id: item.id, description: editDescription });
       setEditingId(null);
@@ -147,16 +163,22 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
 
   return (
     <>
-      <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent
-          className="p-0 gap-0 sm:max-w-[500px] w-full max-h-[92dvh] flex flex-col overflow-hidden"
+      <Sheet open={isOpen} onOpenChange={onClose}>
+        {/*
+          h-[92dvh]: covers 92% of dynamic viewport height (shrinks when keyboard opens)
+          [&>button:last-child]:hidden: hides Sheet's built-in auto-rendered close button
+          so only our custom header X button is visible
+        */}
+        <SheetContent
+          side="bottom"
+          className="h-[92dvh] flex flex-col p-0 rounded-t-xl [&>button:last-child]:hidden"
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
-          {/* Sticky header with prominent close button */}
+          {/* Sticky header — single X button, always visible */}
           <div className="flex items-center justify-between px-4 pt-4 pb-3 border-b shrink-0">
             <div>
-              <DialogTitle className="text-base font-semibold leading-tight">Event Itinerary</DialogTitle>
-              <DialogDescription className="text-xs text-muted-foreground mt-0.5">{eventTitle}</DialogDescription>
+              <SheetTitle className="text-base font-semibold leading-tight">Event Itinerary</SheetTitle>
+              <SheetDescription className="text-xs text-muted-foreground mt-0.5">{eventTitle}</SheetDescription>
             </div>
             <Button
               variant="ghost"
@@ -169,8 +191,8 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
             </Button>
           </div>
 
-          {/* Scrollable content area */}
-          <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+          {/* Scrollable items area */}
+          <div ref={itemsScrollRef} className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
             {isLoading && (
               <div className="flex items-center justify-center py-8">
                 <Loader2 className="w-6 h-6 animate-spin text-muted-foreground" />
@@ -265,15 +287,21 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
             ))}
           </div>
 
-          {/* Add form — pinned to bottom */}
+          {/* Add form — pinned at bottom, never scrolls away */}
           {canEdit && (
-            <div className="shrink-0 px-4 pb-4 pt-3 border-t space-y-3 bg-background">
+            <div className="shrink-0 px-4 pb-6 pt-3 border-t space-y-3 bg-background">
               <p className="text-sm font-medium">Add to itinerary</p>
 
               {newPhotoUrl && (
                 <div className="relative">
                   <img src={newPhotoUrl} alt="New item preview" className="w-full rounded-md object-cover max-h-32" />
-                  <Button variant="secondary" size="icon" className="absolute top-2 right-2 h-7 w-7" onClick={() => setNewPhotoUrl(null)} data-testid="button-remove-new-photo">
+                  <Button
+                    variant="secondary"
+                    size="icon"
+                    className="absolute top-2 right-2 h-7 w-7"
+                    onClick={() => setNewPhotoUrl(null)}
+                    data-testid="button-remove-new-photo"
+                  >
                     <X className="h-4 w-4" />
                   </Button>
                 </div>
@@ -311,10 +339,10 @@ export function ItineraryDialog({ isOpen, onClose, entryId, eventTitle, canEdit 
               </Button>
             </div>
           )}
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
 
-      {/* Hidden file inputs — outside the dialog to avoid iOS WebView layering issues */}
+      {/* File inputs live outside the sheet to avoid iOS WebView layering issues */}
       <input
         ref={fileInputRef}
         type="file"
