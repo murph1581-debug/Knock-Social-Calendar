@@ -130,6 +130,7 @@ export function ProfileImageUpload({ currentImageUrl, onImageUploaded }: Profile
         ref={cameraInputRef}
         type="file"
         accept="image/jpeg,image/png,image/heic,image/heif,image/webp"
+        capture="user"
         className="hidden"
         onChange={handleFileSelect}
         data-testid="input-file-camera"
