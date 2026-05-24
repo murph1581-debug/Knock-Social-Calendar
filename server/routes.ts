@@ -509,16 +509,26 @@ export async function registerRoutes(
     );
   }
 
-  app.delete("/api/user", isAuthenticated, async (req, res) => {
-    const userId = (req as any).user.id;
+  // Permanent account deletion (Apple App Store Guideline 5.1.1 compliant).
+  // Irreversibly deletes the authenticated user and every row that references
+  // their user id across the database. Exposed at both /api/account (canonical)
+  // and /api/user (legacy) for backwards compatibility.
+  const deleteAccountHandler = async (req: any, res: any) => {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ message: "Not authenticated" });
+    }
     try {
       await storage.deleteAccount(userId);
-      res.json({ message: "Account deleted successfully" });
+      console.log(`[account-deletion] Permanently deleted account ${userId}`);
+      res.json({ success: true, message: "Account permanently deleted" });
     } catch (error: any) {
       console.error("Account deletion error:", error);
-      res.status(500).json({ message: "Failed to delete account. Please try again." });
+      res.status(500).json({ success: false, message: "Failed to delete account. Please try again." });
     }
-  });
+  };
+  app.delete("/api/account", isAuthenticated, deleteAccountHandler);
+  app.delete("/api/user", isAuthenticated, deleteAccountHandler);
 
   app.patch(api.profile.update.path, isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;

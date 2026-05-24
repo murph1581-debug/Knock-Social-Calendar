@@ -495,9 +495,9 @@ export default function Dashboard() {
     setIsDeletingAccount(true);
     try {
       const { authFetch } = await import("@/lib/queryClient");
-      const res = await authFetch("/api/user", { method: "DELETE" });
+      const res = await authFetch("/api/account", { method: "DELETE" });
       if (!res.ok) throw new Error("Delete failed");
-      toast({ title: "Account deleted", description: "Your account has been permanently deleted." });
+      toast({ title: "Account deleted", description: "Your account and all associated data have been permanently deleted." });
       logout();
     } catch {
       toast({ title: "Deletion failed", description: "Could not delete your account. Please try again.", variant: "destructive" });
@@ -1181,9 +1181,9 @@ export default function Dashboard() {
       <Dialog open={isDeleteAccountOpen} onOpenChange={setIsDeleteAccountOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Delete Account?</DialogTitle>
+            <DialogTitle>Permanently delete your account?</DialogTitle>
             <DialogDescription>
-              This will permanently delete your account and all associated data. This cannot be undone.
+              This action is <strong>permanent and cannot be undone.</strong> Your account and all associated data will be irreversibly removed from our servers.
             </DialogDescription>
           </DialogHeader>
           <div className="py-2 space-y-2 text-sm text-muted-foreground">
