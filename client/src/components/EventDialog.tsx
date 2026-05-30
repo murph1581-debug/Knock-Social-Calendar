@@ -5,7 +5,7 @@ import { z } from "zod";
 import { format, addHours, addMonths, startOfHour, parseISO } from "date-fns";
 import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin, List, MessageSquare, Send, Bell, Pencil, Trash2, X } from "lucide-react";
 import { ItineraryContent, type DraftItineraryItem } from "./ItineraryDialog";
-import { ChevronDown, ChevronUp } from "lucide-react";
+import { ChevronDown, ChevronUp, ChevronRight } from "lucide-react";
 import { useItinerary } from "@/hooks/use-itinerary";
 import { useEventMessages } from "@/hooks/use-event-messages";
 import { DateTimePicker } from "./DateTimePicker";
@@ -1191,12 +1191,14 @@ export function EventDialog({
                     : isOwner;
                   const itineraryCount = existingEvent ? itineraryItems.length : draftItinerary.length;
                   return (
-                    <div className="bg-orange-50 dark:bg-orange-950/30 rounded-lg border border-orange-200 dark:border-orange-900 overflow-hidden">
+                    <>
+                      {/* Trigger row — opens the itinerary in its own pop-out so it
+                          doesn't blend in with the Save/Cancel buttons below. */}
                       <button
                         type="button"
-                        className="w-full flex items-center justify-between p-3 active:bg-orange-100 dark:active:bg-orange-900/40 transition-colors"
+                        className="w-full flex items-center justify-between p-3 rounded-lg border border-orange-200 dark:border-orange-900 bg-orange-50 dark:bg-orange-950/30 active:bg-orange-100 dark:active:bg-orange-900/40 transition-colors"
                         style={{ touchAction: "manipulation" }}
-                        onClick={() => setShowItinerary((v) => !v)}
+                        onClick={() => setShowItinerary(true)}
                         data-testid="button-view-itinerary"
                       >
                         <div className="flex items-center gap-2">
@@ -1209,30 +1211,41 @@ export function EventDialog({
                         </div>
                         <div className="flex items-center gap-1 text-sm font-medium text-orange-700 dark:text-orange-300">
                           <span>
-                            {showItinerary
-                              ? "Hide"
-                              : itineraryCount > 0
-                                ? "View"
-                                : canEditItinerary
-                                  ? "Add"
-                                  : "View"}
+                            {itineraryCount > 0
+                              ? "View"
+                              : canEditItinerary
+                                ? "Add"
+                                : "View"}
                           </span>
-                          {showItinerary
-                            ? <ChevronUp className="w-4 h-4" />
-                            : <ChevronDown className="w-4 h-4" />}
+                          <ChevronRight className="w-4 h-4" />
                         </div>
                       </button>
-                      {showItinerary && (
-                        <div className="px-3 pb-3 pt-1 bg-background border-t">
+
+                      <Dialog open={showItinerary} onOpenChange={setShowItinerary}>
+                        <DialogContent
+                          className="z-[70] sm:max-w-[500px] top-[calc(env(safe-area-inset-top,0px)+1rem)] translate-y-0 sm:top-[50%] sm:translate-y-[-50%] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-2rem)] sm:max-h-[85vh] overflow-y-auto overflow-x-hidden"
+                          onOpenAutoFocus={(e) => e.preventDefault()}
+                        >
+                          <DialogHeader>
+                            <DialogTitle className="flex items-center gap-2">
+                              <List className="w-5 h-5 text-orange-600 dark:text-orange-400" />
+                              Event Itinerary
+                            </DialogTitle>
+                            <DialogDescription>
+                              {canEditItinerary
+                                ? "Add photos, notes, and details to plan out this event."
+                                : "Photos, notes, and details for this event."}
+                            </DialogDescription>
+                          </DialogHeader>
                           <ItineraryContent
                             entryId={existingEvent ? existingEvent.id : null}
                             canEdit={canEditItinerary}
                             draftItems={existingEvent ? undefined : draftItinerary}
                             onDraftChange={existingEvent ? undefined : setDraftItinerary}
                           />
-                        </div>
-                      )}
-                    </div>
+                        </DialogContent>
+                      </Dialog>
+                    </>
                   );
                 })()}
               </>
