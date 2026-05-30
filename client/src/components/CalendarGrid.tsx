@@ -326,9 +326,12 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
               const newIndex = currentIndex + daysToMove;
               mobileStartIndexRef.current = newIndex;
               
-              // Calculate visible center date for month header
-              const currentDateValue = currentDateRef.current;
-              const visibleCenterDate = addDays(currentDateValue, newIndex + 1); // +1 for center of 3-day view
+              // Calculate visible center date for month header.
+              // Rendered days are positioned relative to weekStart (see getVisibleDays),
+              // so the visible center must be derived from weekStart too. Using currentDate
+              // here caused the reported date to drift by (currentDate - weekStart).
+              const weekStartValue = startOfWeek(currentDateRef.current, { weekStartsOn: 1 });
+              const visibleCenterDate = addDays(weekStartValue, newIndex + 1); // +1 for center of 3-day view
               
               // Check if we're getting close to the edge of pre-rendered days
               // We have 21 days before and 27 days after (index 0 = start of current week)
