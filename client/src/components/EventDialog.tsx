@@ -506,7 +506,7 @@ export function EventDialog({
                   <FormItem>
                     <FormLabel>Event Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="Coffee, Work, Gym..." {...field} disabled={isReadOnly} autoFocus={false} data-testid="input-event-title" />
+                      <Input placeholder="Coffee, Hike, Party..." {...field} disabled={isReadOnly} autoFocus={false} data-testid="input-event-title" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
