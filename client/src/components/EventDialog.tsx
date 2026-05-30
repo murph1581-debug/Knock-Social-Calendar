@@ -755,6 +755,77 @@ export function EventDialog({
 
             {isOwner && (
               <>
+                {/* Repeat — compact dropdown above Guests */}
+                <div className="space-y-2">
+                  <FormField
+                    control={form.control}
+                    name="recurrenceType"
+                    render={({ field }) => (
+                      <FormItem>
+                        <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-auto py-3 px-3 text-sm">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <Repeat className="w-4 h-4 text-muted-foreground shrink-0" />
+                                <SelectValue placeholder="Does not repeat" />
+                              </div>
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
+                            <SelectItem value="none">Does not repeat</SelectItem>
+                            <SelectItem value="daily">Every day</SelectItem>
+                            <SelectItem value="weekly">Every week</SelectItem>
+                            <SelectItem value="biweekly">Every 2 weeks</SelectItem>
+                            <SelectItem value="monthly">Every month</SelectItem>
+                            <SelectItem value="custom">Custom days</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </FormItem>
+                    )}
+                  />
+                  {watchedRecurrenceType === "custom" && (
+                    <div className="flex flex-wrap gap-1">
+                      {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map(day => {
+                        const isSelected = (form.getValues("recurrenceDays") || []).includes(day);
+                        return (
+                          <Button
+                            key={day}
+                            type="button"
+                            variant={isSelected ? "default" : "outline"}
+                            size="sm"
+                            className="text-xs capitalize"
+                            onClick={() => toggleRecurrenceDay(day)}
+                            disabled={isReadOnly}
+                            data-testid={`recurrence-day-${day}`}
+                          >
+                            {day.slice(0, 3)}
+                          </Button>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {watchedRecurrenceType && watchedRecurrenceType !== "none" && (
+                    <FormField
+                      control={form.control}
+                      name="recurrenceEndDate"
+                      render={({ field }) => (
+                        <FormItem>
+                          <FormLabel className="text-xs">Until</FormLabel>
+                          <FormControl>
+                            <Input 
+                              type="date" 
+                              {...field}
+                              value={field.value || ""}
+                              disabled={isReadOnly}
+                              data-testid="input-recurrence-end"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
+                </div>
+
                 {/* ===== GUESTS — unified Who-can-see + Personally-invite ===== */}
                 <div className="rounded-lg border border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-purple-950/30 overflow-hidden">
                   <button
@@ -1102,77 +1173,6 @@ export function EventDialog({
                   )}
                 </div>
 
-                {/* Repeat — standalone row */}
-                <div className="space-y-2 p-3 bg-emerald-50 dark:bg-emerald-950/30 rounded-lg border border-emerald-200 dark:border-emerald-900">
-                  <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-900 dark:text-emerald-200">
-                    <Repeat className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                    Repeat
-                  </div>
-                  <FormField
-                    control={form.control}
-                    name="recurrenceType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-recurrence" className="bg-background text-foreground border-2 text-sm h-9">
-                              <SelectValue placeholder="Does not repeat" />
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
-                            <SelectItem value="none">Does not repeat</SelectItem>
-                            <SelectItem value="daily">Every day</SelectItem>
-                            <SelectItem value="weekly">Every week</SelectItem>
-                            <SelectItem value="biweekly">Every 2 weeks</SelectItem>
-                            <SelectItem value="monthly">Every month</SelectItem>
-                            <SelectItem value="custom">Custom days</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
-                    )}
-                  />
-                  {watchedRecurrenceType === "custom" && (
-                    <div className="flex flex-wrap gap-1">
-                      {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map(day => {
-                        const isSelected = (form.getValues("recurrenceDays") || []).includes(day);
-                        return (
-                          <Button
-                            key={day}
-                            type="button"
-                            variant={isSelected ? "default" : "outline"}
-                            size="sm"
-                            className="text-xs capitalize"
-                            onClick={() => toggleRecurrenceDay(day)}
-                            disabled={isReadOnly}
-                            data-testid={`recurrence-day-${day}`}
-                          >
-                            {day.slice(0, 3)}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {watchedRecurrenceType && watchedRecurrenceType !== "none" && (
-                    <FormField
-                      control={form.control}
-                      name="recurrenceEndDate"
-                      render={({ field }) => (
-                        <FormItem>
-                          <FormLabel className="text-xs">Until</FormLabel>
-                          <FormControl>
-                            <Input 
-                              type="date" 
-                              {...field}
-                              value={field.value || ""}
-                              disabled={isReadOnly}
-                              data-testid="input-recurrence-end"
-                            />
-                          </FormControl>
-                        </FormItem>
-                      )}
-                    />
-                  )}
-                </div>
               </>
             )}
 
