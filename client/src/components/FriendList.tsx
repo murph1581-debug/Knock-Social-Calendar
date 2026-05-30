@@ -30,11 +30,12 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
   const [searchResults, setSearchResults] = useState<User[]>([]);
   const [isSearching, setIsSearching] = useState(false);
   const [newGroupName, setNewGroupName] = useState("");
-  const [isGroupsOpen, setIsGroupsOpen] = useState(true);
+  const [isGroupsOpen, setIsGroupsOpen] = useState(false);
   const [isFriendsOpen, setIsFriendsOpen] = useState(true);
   const [expandedGroups, setExpandedGroups] = useState<Set<number>>(new Set());
   const [addingToGroupId, setAddingToGroupId] = useState<number | null>(null);
   const [removingMember, setRemovingMember] = useState<{ groupId: number; friendId: string; friendName: string } | null>(null);
+  const [deletingGroup, setDeletingGroup] = useState<{ id: number; name: string } | null>(null);
 
   // Introduce friends — single-step dialog state
   const [introduceDialogOpen, setIntroduceDialogOpen] = useState(false);
@@ -236,7 +237,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                           variant="ghost" 
                           size="icon" 
                           className="h-6 w-6 text-muted-foreground hover:text-destructive"
-                          onClick={() => deleteGroup(group.id)}
+                          onClick={() => setDeletingGroup({ id: group.id, name: group.name })}
                           data-testid={`button-delete-group-${group.id}`}
                         >
                           <Trash2 className="w-3 h-3" />
@@ -491,28 +492,34 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
           <div className="border border-border rounded-lg p-2 bg-muted/30 max-h-64 overflow-y-auto space-y-1">
             {(() => {
               const group = groups.find(g => g.id === addingToGroupId);
-              const availableFriends = friends.filter(f => !group?.members.some(m => m.id === f.friend.id));
-              if (availableFriends.length === 0) {
-                return <p className="text-sm text-muted-foreground italic py-2 text-center">All friends are already in this group</p>;
+              if (friends.length === 0) {
+                return <p className="text-sm text-muted-foreground italic py-2 text-center">No friends to add yet</p>;
               }
-              return availableFriends.map(f => (
-                <label 
-                  key={f.friend.id} 
-                  className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50 text-foreground"
-                >
-                  <input
-                    type="checkbox"
-                    onChange={(e) => {
-                      if (e.target.checked && addingToGroupId) {
-                        addMember({ groupId: addingToGroupId, friendId: f.friend.id });
-                      }
-                    }}
-                    className="w-4 h-4 rounded border-border accent-primary"
-                    data-testid={`checkbox-add-${f.friend.id}`}
-                  />
-                  <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
-                </label>
-              ));
+              return friends.map(f => {
+                const isMember = group?.members.some(m => m.id === f.friend.id) ?? false;
+                return (
+                  <label 
+                    key={f.friend.id} 
+                    className="flex items-center gap-2 text-sm py-1.5 px-2 rounded cursor-pointer hover:bg-muted/50 text-foreground"
+                  >
+                    <input
+                      type="checkbox"
+                      checked={isMember}
+                      onChange={(e) => {
+                        if (!addingToGroupId) return;
+                        if (e.target.checked) {
+                          addMember({ groupId: addingToGroupId, friendId: f.friend.id });
+                        } else {
+                          removeMember({ groupId: addingToGroupId, friendId: f.friend.id });
+                        }
+                      }}
+                      className="w-4 h-4 rounded border-border accent-primary"
+                      data-testid={`checkbox-add-${f.friend.id}`}
+                    />
+                    <span>{f.friend.username || f.friend.firstName || f.friend.email}</span>
+                  </label>
+                );
+              });
             })()}
           </div>
           <DialogFooter>
@@ -543,6 +550,33 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
               data-testid="button-confirm-remove"
             >
               Remove
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Group Confirmation Dialog */}
+      <Dialog open={deletingGroup !== null} onOpenChange={(open) => !open && setDeletingGroup(null)}>
+        <DialogContent className="sm:max-w-[350px]">
+          <DialogHeader>
+            <DialogTitle>Delete Group?</DialogTitle>
+            <DialogDescription>
+              Are you sure you want to delete "{deletingGroup?.name}"? This can't be undone.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setDeletingGroup(null)} data-testid="button-cancel-delete-group">Cancel</Button>
+            <Button 
+              variant="destructive" 
+              onClick={() => {
+                if (deletingGroup) {
+                  deleteGroup(deletingGroup.id);
+                  setDeletingGroup(null);
+                }
+              }}
+              data-testid="button-confirm-delete-group"
+            >
+              Delete
             </Button>
           </DialogFooter>
         </DialogContent>
