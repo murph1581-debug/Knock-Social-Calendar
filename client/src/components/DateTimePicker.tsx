@@ -284,7 +284,7 @@ function DatePickerPopover({
           )}
           data-testid="date-picker-trigger">
           <CalendarIcon className="h-3 w-3" />
-          {format(value, "EEE, MMM d")}
+          {format(value, value.getFullYear() !== new Date().getFullYear() ? "EEE, MMM d, yyyy" : "EEE, MMM d")}
         </button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0 bg-background border shadow-xl z-[80]" align="start">
@@ -372,7 +372,7 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
     if (!value || isNaN(parsed.getTime())) return null;
     return (
       <span className="flex flex-col items-center leading-tight">
-        <span className="text-xs font-medium text-muted-foreground">{format(parsed, "MMM d")}</span>
+        <span className="text-xs font-medium text-muted-foreground">{format(parsed, parsed.getFullYear() !== new Date().getFullYear() ? "MMM d, yyyy" : "MMM d")}</span>
         <span className="text-sm font-semibold text-foreground">{format(parsed, "h:mm a")}</span>
       </span>
     );
