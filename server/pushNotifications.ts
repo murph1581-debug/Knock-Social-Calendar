@@ -29,8 +29,51 @@ export interface PushNotificationPayload {
   body: string;
   icon?: string;
   badge?: string;
+  badgeCount?: number;
   data?: Record<string, unknown>;
   tag?: string;
+}
+
+// Total number of outstanding notifications for a user. This drives the app
+// icon badge count and must mirror the aggregation used by GET /api/notifications.
+export async function computeBadgeCount(userId: string): Promise<number> {
+  try {
+    const [
+      hangoutRequests,
+      acceptedHangouts,
+      specificEvents,
+      eventChanges,
+      availabilityKnocks,
+      eventJoins,
+      pendingRecommendations,
+      friendRequests,
+      acceptedFriends,
+    ] = await Promise.all([
+      storage.getHangoutRequests(userId),
+      storage.getAcceptedHangoutRequests(userId),
+      storage.getSpecificEventNotifications(userId),
+      storage.getEventChangeNotifications(userId),
+      storage.getAvailabilityKnocks(userId),
+      storage.getEventJoinNotifications(userId),
+      storage.getPendingRecommendations(userId),
+      storage.getPendingFriendRequests(userId),
+      storage.getAcceptedFriendNotifications(userId),
+    ]);
+    return (
+      hangoutRequests.length +
+      acceptedHangouts.length +
+      specificEvents.length +
+      eventChanges.length +
+      availabilityKnocks.length +
+      eventJoins.length +
+      pendingRecommendations.length +
+      friendRequests.length +
+      acceptedFriends.length
+    );
+  } catch (e) {
+    console.error('Failed to compute badge count:', e);
+    return 0;
+  }
 }
 
 export async function sendPushNotification(
@@ -48,6 +91,11 @@ export async function sendPushNotification(
     return { success: 0, failed: 0 };
   }
 
+  // Attach the recipient's current badge count so the service worker can set
+  // the app-icon badge even when the app is closed (it can't authenticate a fetch).
+  const badgeCount = await computeBadgeCount(userId);
+  const payloadWithBadge = { ...payload, badgeCount };
+
   let success = 0;
   let failed = 0;
 
@@ -61,7 +109,7 @@ export async function sendPushNotification(
             auth: sub.auth
           }
         },
-        JSON.stringify(payload)
+        JSON.stringify(payloadWithBadge)
       );
       success++;
     } catch (error: any) {
@@ -97,11 +145,21 @@ export async function sendPushNotificationToMultiple(
     return { success: 0, failed: 0 };
   }
 
+  // Compute each recipient's badge count once, then reuse per subscription.
+  const uniqueUserIds = Array.from(new Set(subscriptions.map((s) => s.userId)));
+  const badgeCounts = new Map<string, number>();
+  await Promise.all(
+    uniqueUserIds.map(async (id) => {
+      badgeCounts.set(id, await computeBadgeCount(id));
+    })
+  );
+
   let success = 0;
   let failed = 0;
 
   for (const sub of subscriptions) {
     try {
+      const payloadWithBadge = { ...payload, badgeCount: badgeCounts.get(sub.userId) ?? 0 };
       await webpush.sendNotification(
         {
           endpoint: sub.endpoint,
@@ -110,7 +168,7 @@ export async function sendPushNotificationToMultiple(
             auth: sub.auth
           }
         },
-        JSON.stringify(payload)
+        JSON.stringify(payloadWithBadge)
       );
       success++;
     } catch (error: any) {

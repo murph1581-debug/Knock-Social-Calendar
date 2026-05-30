@@ -1,3 +1,4 @@
+import { useCallback, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse, FriendRecommendationResponse, AcceptedFriendNotificationResponse, FriendshipResponse } from "@shared/schema";
 import { queryClient, apiRequest, authFetch } from "@/lib/queryClient";
@@ -21,6 +22,42 @@ export function useNotifications() {
     refetchInterval: 15000, // Refresh every 15 seconds for real-time notifications
     refetchIntervalInBackground: true,
   });
+
+  // Keep the app-icon badge in sync while the app is open. Background updates
+  // are handled by the service worker via the push payload's badgeCount.
+  const totalCount = data
+    ? data.hangoutRequests.length +
+      data.acceptedHangouts.length +
+      data.specificEvents.length +
+      data.eventChanges.length +
+      data.availabilityKnocks.length +
+      data.eventJoins.length +
+      data.pendingRecommendations.length +
+      data.friendRequests.length +
+      data.acceptedFriends.length
+    : 0;
+
+  const syncBadge = useCallback(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const badgeEnabled = localStorage.getItem("knockBadgeEnabled") !== "false";
+    const count = badgeEnabled ? totalCount : 0;
+    navigator.serviceWorker.ready
+      .then((registration) => {
+        registration.active?.postMessage({ type: "SET_BADGE_COUNT", count });
+      })
+      .catch(() => {});
+  }, [totalCount]);
+
+  useEffect(() => {
+    if (data) syncBadge();
+  }, [syncBadge, data]);
+
+  // Re-sync immediately when the user toggles the badge preference, even if
+  // the notification count hasn't changed.
+  useEffect(() => {
+    window.addEventListener("knock-badge-pref-changed", syncBadge);
+    return () => window.removeEventListener("knock-badge-pref-changed", syncBadge);
+  }, [syncBadge]);
 
   const markEventChangeReadMutation = useMutation({
     mutationFn: async (id: number) => {

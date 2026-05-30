@@ -1,4 +1,4 @@
-const CACHE_NAME = 'knock-v3';
+const CACHE_NAME = 'knock-v4';
 const STATIC_ASSETS = [
   '/',
   '/favicon.png',
@@ -75,7 +75,7 @@ self.addEventListener('push', (event) => {
     Promise.all([
       self.registration.showNotification(data.title, options),
       notifyClientsToPlaySound(data.type),
-      updateBadge()
+      setBadge(data.badgeCount)
     ])
   );
 });
@@ -109,40 +109,24 @@ async function notifyClientsToPlaySound(notificationType) {
   }
 }
 
-async function updateBadge() {
-  if ('setAppBadge' in self.registration) {
-    try {
-      const response = await fetch('/api/notifications', {
-        credentials: 'include'
-      });
-      if (response.ok) {
-        const data = await response.json();
-        const count = 
-          (data.hangoutRequests?.length || 0) +
-          (data.acceptedHangouts?.length || 0) +
-          (data.specificEvents?.length || 0) +
-          (data.eventChanges?.length || 0) +
-          (data.availabilityKnocks?.length || 0) +
-          (data.eventJoins?.length || 0) +
-          (data.friendRequests?.length || 0) +
-          (data.acceptedFriends?.length || 0);
-        
-        if (count > 0) {
-          await self.registration.setAppBadge(count);
-        } else {
-          await self.registration.clearAppBadge();
-        }
-      }
-    } catch (e) {
-      console.log('Could not update badge:', e);
+// Set the app-icon badge from a count delivered in the push payload.
+// The service worker cannot authenticate a fetch to /api/notifications
+// (auth is a JWT held in the page's localStorage), so the count must be
+// pushed to us rather than pulled.
+async function setBadge(count) {
+  if (!('setAppBadge' in self.registration)) return;
+  try {
+    if (typeof count === 'number' && count > 0) {
+      await self.registration.setAppBadge(count);
+    } else {
+      await self.registration.clearAppBadge();
     }
+  } catch (e) {
+    console.log('Could not update badge:', e);
   }
 }
 
 self.addEventListener('message', (event) => {
-  if (event.data === 'UPDATE_BADGE') {
-    updateBadge();
-  }
   if (event.data === 'CLEAR_BADGE') {
     if ('clearAppBadge' in self.registration) {
       self.registration.clearAppBadge();

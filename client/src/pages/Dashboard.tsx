@@ -154,6 +154,7 @@ export default function Dashboard() {
     const newValue = !badgeEnabled;
     setBadgeEnabled(newValue);
     localStorage.setItem("knockBadgeEnabled", String(newValue));
+    window.dispatchEvent(new Event("knock-badge-pref-changed"));
   };
 
   useEffect(() => {
