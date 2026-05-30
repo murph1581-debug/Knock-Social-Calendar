@@ -504,9 +504,8 @@ export function EventDialog({
                 name="title"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Event Name</FormLabel>
                     <FormControl>
-                      <Input placeholder="Coffee, Hike, Party..." {...field} disabled={isReadOnly} autoFocus={false} data-testid="input-event-title" />
+                      <Input placeholder="Name of event" {...field} disabled={isReadOnly} autoFocus={false} data-testid="input-event-title" />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1184,9 +1183,8 @@ export function EventDialog({
                   name="location"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Location</FormLabel>
                       <FormControl>
-                        <Input placeholder="Where is this happening?" {...field} disabled={isReadOnly} data-testid="input-location" />
+                        <Input placeholder="Location" {...field} disabled={isReadOnly} data-testid="input-location" />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1198,10 +1196,9 @@ export function EventDialog({
                   name="description"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>Description</FormLabel>
                       <FormControl>
                         <Textarea 
-                          placeholder="Add details..." 
+                          placeholder="Description" 
                           className="resize-none" 
                           {...field} 
                           disabled={isReadOnly}
