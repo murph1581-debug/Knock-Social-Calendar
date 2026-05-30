@@ -927,8 +927,10 @@ export default function Dashboard() {
             />
           </div>
 
-          {/* Spacer for fixed bottom bar */}
-          <div className="h-14 flex-shrink-0" />
+          {/* Spacer for the fixed bottom bar. Uses the same --knockboard-offset
+              variable as the bar itself so the two heights stay exactly in sync
+              and the bar never covers the last hour of the calendar. */}
+          <div className="flex-shrink-0" style={{ height: 'var(--knockboard-offset)' }} />
         </div>
 
         {/* Fixed Bottom Bar - Calendar Owner Name */}
@@ -939,7 +941,7 @@ export default function Dashboard() {
               "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-purple-200 transition-colors",
               "bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300"
             )}
-            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', minHeight: '2.5rem', paddingTop: '8px' }}
+            style={{ height: 'var(--knockboard-offset)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
             data-testid="bar-calendar-owner"
           >
             <div className="flex items-center gap-2">
@@ -957,7 +959,7 @@ export default function Dashboard() {
               "fixed bottom-0 left-0 right-0 lg:left-80 flex items-center justify-center px-4 text-sm font-medium shadow-inner border-t z-20 cursor-pointer hover:bg-orange-300 dark:hover:bg-orange-900/50 transition-colors",
               "bg-orange-200 text-orange-800 dark:bg-orange-900/30 dark:text-orange-300"
             )}
-            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 8px)', minHeight: '2.5rem', paddingTop: '8px' }}
+            style={{ height: 'var(--knockboard-offset)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
             data-testid="bar-calendar-owner"
           >
             <span>My Knockboard</span>

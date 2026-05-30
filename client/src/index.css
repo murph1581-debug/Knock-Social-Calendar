@@ -8,6 +8,11 @@
   /* Modern Social Palette - Dark Orange Theme */
   --background: 0 0% 100%;
   --foreground: 222 47% 11%;
+
+  /* Reserved height for the fixed bottom Knockboard bar. Single source of
+     truth shared by the bar itself and the calendar's bottom spacer so they
+     never drift. Includes the iOS home-indicator safe-area inset. */
+  --knockboard-offset: calc(2.5rem + env(safe-area-inset-bottom, 0px));
   
   /* Primary: Dark Orange */
   --primary: 24 90% 45%;

@@ -867,7 +867,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     return entries.filter(e => {
       const eventStart = parseISO(e.startTime as unknown as string);
       const eventEnd = parseISO(e.endTime as unknown as string);
-      return eventStart <= dayEnd && eventEnd >= dayStart;
+      // Strict > on dayStart: an event ending exactly at midnight belongs to
+      // the previous day and must not spill onto this (next) day.
+      return eventStart <= dayEnd && eventEnd > dayStart;
     });
   };
 
@@ -1114,8 +1116,10 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 const dayEntries = entries.filter(e => {
                   const eventStart = parseISO(e.startTime as unknown as string);
                   const eventEnd = parseISO(e.endTime as unknown as string);
-                  // Event overlaps with day if it starts before day ends AND ends after day starts
-                  return eventStart <= dayEnd && eventEnd >= dayStart;
+                  // Event overlaps with day if it starts before day ends AND ends after day starts.
+                  // Strict > on dayStart: an event ending exactly at midnight belongs to the
+                  // previous day, so it won't show a sliver at the top of the next day.
+                  return eventStart <= dayEnd && eventEnd > dayStart;
                 });
                 const overlapPositions = calculateOverlapPositions(dayEntries, day);
 
