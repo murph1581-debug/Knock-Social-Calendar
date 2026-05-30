@@ -339,7 +339,7 @@ export default function Dashboard() {
     setIsDialogOpen(true);
   };
 
-  const handleCreateOrUpdate = (data: any) => {
+  const handleCreateOrUpdate = (data: any, draftItinerary?: { photoUrl?: string | null; description?: string | null }[]) => {
     const isEventOwner = selectedEvent?.userId === user?.id;
     if (selectedEvent && isEventOwner) {
       updateEntry({ id: selectedEvent.id, ...data }, {
@@ -347,7 +347,32 @@ export default function Dashboard() {
       });
     } else if (!selectedEvent && isOwner) {
       createEntry(data, {
-        onSuccess: () => setIsDialogOpen(false)
+        onSuccess: async (created: any) => {
+          // The event now exists, so any itinerary items staged during creation
+          // can be saved against the new event id.
+          const newId = Array.isArray(created) ? created[0]?.id : created?.id;
+          if (draftItinerary && draftItinerary.length > 0 && newId) {
+            try {
+              const { apiRequest, queryClient } = await import("@/lib/queryClient");
+              const { buildUrl, api } = await import("@shared/routes");
+              const url = buildUrl(api.itinerary.create.path, { entryId: newId });
+              for (const item of draftItinerary) {
+                await apiRequest('POST', url, {
+                  photoUrl: item.photoUrl || undefined,
+                  description: item.description || undefined,
+                });
+              }
+              queryClient.invalidateQueries({ queryKey: ['/api/calendar', newId, 'itinerary'] });
+            } catch {
+              toast({
+                title: "Itinerary not fully saved",
+                description: "Your event was created, but some itinerary items couldn't be saved. You can add them from the event.",
+                variant: "destructive",
+              });
+            }
+          }
+          setIsDialogOpen(false);
+        }
       });
     }
   };

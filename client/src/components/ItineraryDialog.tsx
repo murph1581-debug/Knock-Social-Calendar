@@ -1,4 +1,4 @@
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, type Dispatch, type SetStateAction } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -9,9 +9,22 @@ import { PhotoViewer } from "@/components/PhotoViewer";
 import { Plus, Trash2, Image as ImageIcon, Loader2, Edit2, X, Check } from "lucide-react";
 import type { EventItineraryItemResponse } from "@shared/schema";
 
+export type DraftItineraryItem = { clientId: string; photoUrl?: string | null; description?: string | null };
+
+type DisplayItem = {
+  id: string | number;
+  photoUrl?: string | null;
+  description?: string | null;
+  creator?: EventItineraryItemResponse["creator"] | null;
+};
+
 type ItineraryContentProps = {
   entryId: number | null;
   canEdit: boolean;
+  /** Draft mode: used while creating an event that has no id yet. Items are
+   *  staged locally and saved by the parent once the event is created. */
+  draftItems?: DraftItineraryItem[];
+  onDraftChange?: Dispatch<SetStateAction<DraftItineraryItem[]>>;
 };
 
 async function compressImage(file: File, maxWidth = 1200, quality = 0.82): Promise<File> {
@@ -56,24 +69,57 @@ function dismissKeyboard() {
  * (no Sheet/Dialog wrapper). This avoids all modal-stacking, z-index,
  * and pointer-event click-through issues on iOS.
  */
-export function ItineraryContent({ entryId, canEdit }: ItineraryContentProps) {
+export function ItineraryContent({ entryId, canEdit, draftItems, onDraftChange }: ItineraryContentProps) {
   const { items, isLoading, createItem, updateItem, deleteItem } = useItinerary(entryId);
+  const isDraftMode = entryId === null && !!onDraftChange;
+  const drafts = draftItems ?? [];
+
+  // Unified list the UI renders from — real server items or staged drafts.
+  // Drafts use a stable clientId so edit/delete keep targeting the right item
+  // even after other items are removed or reordered.
+  const displayItems: DisplayItem[] = isDraftMode
+    ? drafts.map((d) => ({ id: d.clientId, photoUrl: d.photoUrl, description: d.description, creator: null }))
+    : items;
+
+  // Add/remove/update route to local draft state or the server depending on mode.
+  // Draft updates are functional to avoid stale-closure lost updates while a
+  // photo upload is in flight.
+  const addItem = async (data: { photoUrl?: string; description?: string }) => {
+    if (isDraftMode) {
+      onDraftChange!((prev) => [...prev, { clientId: crypto.randomUUID(), photoUrl: data.photoUrl ?? null, description: data.description ?? null }]);
+    } else {
+      await createItem.mutateAsync(data);
+    }
+  };
+  const removeItem = async (id: string | number) => {
+    if (isDraftMode) onDraftChange!((prev) => prev.filter((d) => d.clientId !== id));
+    else await deleteItem.mutateAsync(id as number);
+  };
+  const updateItemFields = async (id: string | number, fields: { photoUrl?: string | null; description?: string | null }) => {
+    if (isDraftMode) onDraftChange!((prev) => prev.map((d) => (d.clientId === id ? { ...d, ...fields } : d)));
+    else await updateItem.mutateAsync({ id: id as number, ...fields });
+  };
+
+  const isAdding = isDraftMode ? false : createItem.isPending;
+  const isDeleting = isDraftMode ? false : deleteItem.isPending;
+  const isSavingEdit = isDraftMode ? false : updateItem.isPending;
+
   const { uploadFile } = useUpload();
   const { toast } = useToast();
   const [newDescription, setNewDescription] = useState("");
   const [newPhotoUrl, setNewPhotoUrl] = useState<string | null>(null);
   const [isUploading, setIsUploading] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | number | null>(null);
   const [editDescription, setEditDescription] = useState("");
   const [photoViewerOpen, setPhotoViewerOpen] = useState(false);
   const [photoViewerIndex, setPhotoViewerIndex] = useState(0);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const editFileInputRef = useRef<HTMLInputElement>(null);
-  const editingItemIdRef = useRef<number | null>(null);
+  const editingItemIdRef = useRef<string | number | null>(null);
 
   const allPhotos = useMemo(
-    () => items.filter((item) => item.photoUrl).map((item) => item.photoUrl as string),
-    [items]
+    () => displayItems.filter((item) => item.photoUrl).map((item) => item.photoUrl as string),
+    [displayItems]
   );
 
   const openPhotoViewer = (photoUrl: string) => {
@@ -108,46 +154,46 @@ export function ItineraryContent({ entryId, canEdit }: ItineraryContentProps) {
     }
     dismissKeyboard();
     try {
-      await createItem.mutateAsync({ photoUrl: newPhotoUrl || undefined, description: newDescription || undefined });
+      await addItem({ photoUrl: newPhotoUrl || undefined, description: newDescription || undefined });
       setNewDescription("");
       setNewPhotoUrl(null);
-      toast({ title: "Added to itinerary", description: "Your item was added successfully." });
+      if (!isDraftMode) toast({ title: "Added to itinerary", description: "Your item was added successfully." });
     } catch {
       toast({ title: "Failed to add", description: "Could not add the item. Please try again.", variant: "destructive" });
     }
   };
 
-  const handleDeleteItem = async (id: number) => {
+  const handleDeleteItem = async (id: string | number) => {
     try {
-      await deleteItem.mutateAsync(id);
-      toast({ title: "Removed", description: "Item removed from itinerary." });
+      await removeItem(id);
+      if (!isDraftMode) toast({ title: "Removed", description: "Item removed from itinerary." });
     } catch {
       toast({ title: "Failed to remove", description: "Could not remove the item. Please try again.", variant: "destructive" });
     }
   };
 
-  const handleStartEdit = (item: EventItineraryItemResponse) => {
+  const handleStartEdit = (item: DisplayItem) => {
     setEditingId(item.id);
     setEditDescription(item.description || "");
   };
 
-  const handleSaveEdit = async (item: EventItineraryItemResponse) => {
+  const handleSaveEdit = async (item: DisplayItem) => {
     dismissKeyboard();
     try {
-      await updateItem.mutateAsync({ id: item.id, description: editDescription });
+      await updateItemFields(item.id, { description: editDescription });
       setEditingId(null);
-      toast({ title: "Updated", description: "Item updated successfully." });
+      if (!isDraftMode) toast({ title: "Updated", description: "Item updated successfully." });
     } catch {
       toast({ title: "Failed to update", description: "Could not update the item. Please try again.", variant: "destructive" });
     }
   };
 
-  const handleUpdatePhoto = async (id: number, file: File) => {
+  const handleUpdatePhoto = async (id: string | number, file: File) => {
     const url = await handlePhotoUpload(file);
     if (url) {
       try {
-        await updateItem.mutateAsync({ id, photoUrl: url });
-        toast({ title: "Photo updated", description: "The photo was updated successfully." });
+        await updateItemFields(id, { photoUrl: url });
+        if (!isDraftMode) toast({ title: "Photo updated", description: "The photo was updated successfully." });
       } catch {
         toast({ title: "Failed to update", description: "Could not update the photo.", variant: "destructive" });
       }
@@ -164,7 +210,7 @@ export function ItineraryContent({ entryId, canEdit }: ItineraryContentProps) {
           </div>
         )}
 
-        {!isLoading && items.length === 0 && (
+        {!isLoading && displayItems.length === 0 && (
           <div className="text-center py-4 text-muted-foreground">
             <ImageIcon className="w-10 h-10 mx-auto mb-2 opacity-50" />
             <p className="text-sm">No itinerary items yet.</p>
@@ -172,20 +218,24 @@ export function ItineraryContent({ entryId, canEdit }: ItineraryContentProps) {
           </div>
         )}
 
-        {items.map((item) => (
+        {displayItems.map((item) => (
           <div key={item.id} className="p-3 bg-gray-50 dark:bg-gray-800 rounded-lg border space-y-2">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Avatar className="w-5 h-5">
-                  <AvatarImage src={item.creator?.profileImageUrl || undefined} />
-                  <AvatarFallback className="text-[8px]">
-                    {(item.creator?.firstName || item.creator?.username || "U")[0]}
-                  </AvatarFallback>
-                </Avatar>
-                <span>{item.creator?.username || item.creator?.firstName || "Someone"}</span>
-              </div>
+              {item.creator ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground">
+                  <Avatar className="w-5 h-5">
+                    <AvatarImage src={item.creator?.profileImageUrl || undefined} />
+                    <AvatarFallback className="text-[8px]">
+                      {(item.creator?.firstName || item.creator?.username || "U")[0]}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span>{item.creator?.username || item.creator?.firstName || "Someone"}</span>
+                </div>
+              ) : (
+                <span className="flex-1" />
+              )}
               {canEdit && editingId !== item.id && (
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleDeleteItem(item.id)} disabled={deleteItem.isPending} data-testid={`button-delete-${item.id}`}>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => handleDeleteItem(item.id)} disabled={isDeleting} data-testid={`button-delete-${item.id}`}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               )}
@@ -232,7 +282,7 @@ export function ItineraryContent({ entryId, canEdit }: ItineraryContentProps) {
                   <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => setEditingId(null)} data-testid={`button-cancel-edit-${item.id}`}>
                     <X className="h-4 w-4" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={() => handleSaveEdit(item)} disabled={updateItem.isPending} data-testid={`button-save-edit-${item.id}`}>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-green-600" onClick={() => handleSaveEdit(item)} disabled={isSavingEdit} data-testid={`button-save-edit-${item.id}`}>
                     <Check className="h-4 w-4" />
                   </Button>
                 </div>
@@ -299,11 +349,11 @@ export function ItineraryContent({ entryId, canEdit }: ItineraryContentProps) {
           <Button
             type="button"
             onClick={handleAddItem}
-            disabled={createItem.isPending || (!newDescription && !newPhotoUrl)}
+            disabled={isAdding || (!newDescription && !newPhotoUrl)}
             className="w-full gap-1"
             data-testid="button-add-item"
           >
-            {createItem.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
+            {isAdding ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4" />}
             Add to Itinerary
           </Button>
         </div>

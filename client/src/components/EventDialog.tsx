@@ -4,7 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { format, addHours, addMonths, startOfHour, parseISO } from "date-fns";
 import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin, List, MessageSquare, Send, Bell, Pencil, Trash2, X } from "lucide-react";
-import { ItineraryContent } from "./ItineraryDialog";
+import { ItineraryContent, type DraftItineraryItem } from "./ItineraryDialog";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { useItinerary } from "@/hooks/use-itinerary";
 import { useEventMessages } from "@/hooks/use-event-messages";
@@ -58,7 +58,7 @@ type EventDialogProps = {
   onClose: () => void;
   selectedDate?: Date;
   existingEvent?: CalendarEntryResponse;
-  onSubmit: (data: EventFormValues) => void;
+  onSubmit: (data: EventFormValues, draftItinerary?: DraftItineraryItem[]) => void;
   onDelete?: () => void;
   isOwner: boolean;
   onJoin?: () => void;
@@ -96,6 +96,9 @@ export function EventDialog({
   const [showAttendeesList, setShowAttendeesList] = useState(false);
   const [endTimeManuallySet, setEndTimeManuallySet] = useState(false);
   const [showItinerary, setShowItinerary] = useState(false);
+  // Itinerary items staged locally while creating a brand-new event (no id yet).
+  // Saved by the parent once the event is created.
+  const [draftItinerary, setDraftItinerary] = useState<DraftItineraryItem[]>([]);
   const [hasUserMadeChanges, setHasUserMadeChanges] = useState(false);
   const [showGroupPickerDialog, setShowGroupPickerDialog] = useState(false);
   const { items: itineraryItems } = useItinerary(existingEvent?.id || null);
@@ -223,6 +226,8 @@ export function EventDialog({
       setHasUserMadeChanges(false);
       setShowGuestsSection(false);
       setEndTimeManuallySet(false);
+      setShowItinerary(false);
+      setDraftItinerary([]);
       // Sync local state with initial form values
       setCurrentType(initialValues.type);
       setCurrentRecurrenceType(initialValues.recurrenceType || "none");
@@ -351,7 +356,7 @@ export function EventDialog({
         ? new Date(values.recurrenceEndDate).toISOString() 
         : null,
     };
-    onSubmit(submissionData);
+    onSubmit(submissionData, (existingEvent || values.type !== "event") ? undefined : draftItinerary);
   };
 
   const toggleRecurrenceDay = (day: string) => {
@@ -406,50 +411,6 @@ export function EventDialog({
             </div>
           )}
         </DialogHeader>
-
-        {/* Itinerary - inline expand/collapse, no modal */}
-        {existingEvent && existingEvent.type === "event" && (
-          <div className="bg-orange-50 dark:bg-orange-950/30 rounded-lg border border-orange-200 dark:border-orange-900 overflow-hidden">
-            <button
-              type="button"
-              className="w-full flex items-center justify-between p-3 active:bg-orange-100 dark:active:bg-orange-900/40 transition-colors"
-              style={{ touchAction: "manipulation" }}
-              onClick={() => setShowItinerary((v) => !v)}
-              data-testid="button-view-itinerary"
-            >
-              <div className="flex items-center gap-2">
-                <List className="w-4 h-4 text-orange-600 dark:text-orange-400" />
-                <span className="text-sm font-semibold text-orange-900 dark:text-orange-200">
-                  {itineraryItems.length > 0
-                    ? `Itinerary (${itineraryItems.length} ${itineraryItems.length === 1 ? 'item' : 'items'})`
-                    : "Event Itinerary"}
-                </span>
-              </div>
-              <div className="flex items-center gap-1 text-sm font-medium text-orange-700 dark:text-orange-300">
-                <span>
-                  {showItinerary
-                    ? "Hide"
-                    : itineraryItems.length > 0
-                      ? "View"
-                      : (isOwner || (existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe')))
-                        ? "Add"
-                        : "View"}
-                </span>
-                {showItinerary
-                  ? <ChevronUp className="w-4 h-4" />
-                  : <ChevronDown className="w-4 h-4" />}
-              </div>
-            </button>
-            {showItinerary && (
-              <div className="px-3 pb-3 pt-1 bg-background border-t">
-                <ItineraryContent
-                  entryId={existingEvent.id}
-                  canEdit={isOwner || (existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe')) || false}
-                />
-              </div>
-            )}
-          </div>
-        )}
 
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -1220,6 +1181,60 @@ export function EventDialog({
                     </FormItem>
                   )}
                 />
+
+                {/* Itinerary — combined with the description so they read as one
+                    section. Available on the create window (staged as a draft)
+                    and on already-created events. */}
+                {watchedType === "event" && (() => {
+                  const canEditItinerary = existingEvent
+                    ? (isOwner || (existingEvent.isAttendee && (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe')) || false)
+                    : isOwner;
+                  const itineraryCount = existingEvent ? itineraryItems.length : draftItinerary.length;
+                  return (
+                    <div className="bg-orange-50 dark:bg-orange-950/30 rounded-lg border border-orange-200 dark:border-orange-900 overflow-hidden">
+                      <button
+                        type="button"
+                        className="w-full flex items-center justify-between p-3 active:bg-orange-100 dark:active:bg-orange-900/40 transition-colors"
+                        style={{ touchAction: "manipulation" }}
+                        onClick={() => setShowItinerary((v) => !v)}
+                        data-testid="button-view-itinerary"
+                      >
+                        <div className="flex items-center gap-2">
+                          <List className="w-4 h-4 text-orange-600 dark:text-orange-400" />
+                          <span className="text-sm font-semibold text-orange-900 dark:text-orange-200">
+                            {itineraryCount > 0
+                              ? `Itinerary (${itineraryCount} ${itineraryCount === 1 ? 'item' : 'items'})`
+                              : "Event Itinerary"}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-1 text-sm font-medium text-orange-700 dark:text-orange-300">
+                          <span>
+                            {showItinerary
+                              ? "Hide"
+                              : itineraryCount > 0
+                                ? "View"
+                                : canEditItinerary
+                                  ? "Add"
+                                  : "View"}
+                          </span>
+                          {showItinerary
+                            ? <ChevronUp className="w-4 h-4" />
+                            : <ChevronDown className="w-4 h-4" />}
+                        </div>
+                      </button>
+                      {showItinerary && (
+                        <div className="px-3 pb-3 pt-1 bg-background border-t">
+                          <ItineraryContent
+                            entryId={existingEvent ? existingEvent.id : null}
+                            canEdit={canEditItinerary}
+                            draftItems={existingEvent ? undefined : draftItinerary}
+                            onDraftChange={existingEvent ? undefined : setDraftItinerary}
+                          />
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
               </>
             )}
 
