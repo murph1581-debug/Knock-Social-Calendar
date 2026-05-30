@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { useCalendar } from "@/hooks/use-calendar";
@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw, Rows3, UserMinus } from "lucide-react";
 import { parseISO } from "date-fns";
-import { addWeeks, subWeeks, addDays, subDays, format } from "date-fns";
+import { addWeeks, subWeeks, addDays, subDays, format, isSameDay, isSameMonth, differenceInCalendarDays } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
@@ -65,6 +65,7 @@ export default function Dashboard() {
   const [isHangoutDialogOpen, setIsHangoutDialogOpen] = useState(false);
   const [selectedAvailableSlot, setSelectedAvailableSlot] = useState<CalendarEntryResponse | null>(null);
   const [isTodayDialogOpen, setIsTodayDialogOpen] = useState(false);
+  const [jumpToTodayNonce, setJumpToTodayNonce] = useState(0);
   const [isMonthPickerOpen, setIsMonthPickerOpen] = useState(false);
   const [isMobileMonthPickerOpen, setIsMobileMonthPickerOpen] = useState(false);
   const [debouncedUsername, setDebouncedUsername] = useState("");
@@ -488,6 +489,22 @@ export default function Dashboard() {
     setIsMobileSidebarOpen(false);
   };
 
+  // Whether today is within the currently visible range (based on the reported center date + view mode)
+  const todayInView = useMemo(() => {
+    const today = new Date();
+    if (calendarView === 'month') return isSameMonth(displayDate, today);
+    if (calendarView === 'day') return isSameDay(displayDate, today);
+    // '3day' shows 3 days centered on displayDate
+    return Math.abs(differenceInCalendarDays(today, displayDate)) <= 1;
+  }, [displayDate, calendarView]);
+
+  // Return to own calendar AND jump to the present day
+  const handleTakeMeToToday = () => {
+    setSelectedFriend(undefined);
+    setIsMobileSidebarOpen(false);
+    setJumpToTodayNonce((n) => n + 1);
+  };
+
   const doSaveProfile = () => {
     const updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string } = {
       firstName: profileFirstName,
@@ -590,7 +607,6 @@ export default function Dashboard() {
           selectedFriendId={selectedFriend?.id}
           onMyCalendarClick={handleMyCalendarClick}
           isViewingOwnCalendar={!selectedFriend}
-          onTodayEventsClick={() => setIsTodayDialogOpen(true)}
         />
       </div>
 
@@ -623,19 +639,16 @@ export default function Dashboard() {
                   selectedFriendId={selectedFriend?.id}
                   onMyCalendarClick={handleMyCalendarClick}
                   isViewingOwnCalendar={!selectedFriend}
-                  onTodayEventsClick={() => {
-                    setIsTodayDialogOpen(true);
-                    setIsMobileSidebarOpen(false);
-                  }}
                 />
               </SheetContent>
             </Sheet>
             
-            {/* Desktop: Back button when viewing friend's calendar */}
-            {selectedFriend && (
+            {/* Desktop: Take me to today (also returns to own calendar) */}
+            {(selectedFriend || !todayInView) && (
               <div className="hidden lg:flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => setSelectedFriend(undefined)} className="h-8 px-4 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" data-testid="button-back-to-me">
-                  My Knock
+                <Button variant="outline" size="sm" onClick={handleTakeMeToToday} className="h-8 px-4 text-xs font-medium bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0 gap-1" data-testid="button-back-to-me">
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  {selectedFriend ? "My Knock" : "Today"}
                 </Button>
               </div>
             )}
@@ -750,12 +763,12 @@ export default function Dashboard() {
 
           {/* Right section - Mobile: spread out evenly, Desktop: user section on right */}
           <div className="flex-1 lg:flex-none flex items-center justify-end gap-1 lg:gap-3 pr-1 lg:pr-0 min-w-0">
-            {/* Mobile: My Knock button when viewing friend's calendar */}
-            {selectedFriend && (
+            {/* Mobile: Take me to today (also returns to own calendar) */}
+            {(selectedFriend || !todayInView) && (
               <Button 
                 variant="outline" 
                 size="icon" 
-                onClick={() => setSelectedFriend(undefined)} 
+                onClick={handleTakeMeToToday} 
                 className="lg:hidden h-8 w-8 mr-2 bg-orange-50 border-orange-200 text-orange-600 hover:bg-orange-100 shrink-0" 
                 data-testid="button-back-to-me-mobile"
               >
@@ -968,6 +981,8 @@ export default function Dashboard() {
               viewMode={calendarView}
               condensed={condensedView}
               hideNavArrows={isFriendKnockboardOpen || isMyKnockboardOpen}
+              onTodayEventsClick={() => setIsTodayDialogOpen(true)}
+              jumpToTodayNonce={jumpToTodayNonce}
             />
           </div>
 

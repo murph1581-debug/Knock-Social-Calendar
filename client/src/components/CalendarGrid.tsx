@@ -7,7 +7,6 @@ import type { CalendarEntryResponse, User } from "@shared/schema";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
 type CalendarGridProps = {
   currentDate: Date;
@@ -23,9 +22,11 @@ type CalendarGridProps = {
   viewMode?: 'day' | '3day' | 'month';
   condensed?: boolean;
   hideNavArrows?: boolean;
+  onTodayEventsClick?: () => void;
+  jumpToTodayNonce?: number;
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day', condensed = false, hideNavArrows = false }: CalendarGridProps) {
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day', condensed = false, hideNavArrows = false, onTodayEventsClick, jumpToTodayNonce = 0 }: CalendarGridProps) {
   const START_HOUR = 0;
   const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
@@ -619,8 +620,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     return isFriendCalendar ? "bg-purple-50/50 dark:bg-gray-900" : "bg-orange-50/50 dark:bg-gray-900";
   };
 
-  const [isJumpToTodayOpen, setIsJumpToTodayOpen] = useState(false);
-
   const handleJumpToToday = () => {
     const today = new Date();
     // Calculate the target start index for today to be in center
@@ -635,7 +634,6 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     mobileStartIndexRef.current = targetStartIndex;
     setMobileStartIndex(targetStartIndex);
     onDateChange?.(today);
-    setIsJumpToTodayOpen(false);
     
     // Reset base offset for pre-rendered content (day 0 of view = index 21 in pre-rendered array)
     const dayWidth = dayWidthRef.current || 100;
@@ -646,6 +644,17 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     // Reset flag after a tick
     setTimeout(() => setIsJumpingToToday(false), 100);
   };
+
+  // Trigger jump-to-today when the parent bumps the nonce (e.g. the "take me to today" button)
+  const jumpNonceInitial = useRef(true);
+  useEffect(() => {
+    if (jumpNonceInitial.current) {
+      jumpNonceInitial.current = false;
+      return;
+    }
+    handleJumpToToday();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [jumpToTodayNonce]);
 
   // Combine refs for the container (need both for resize and touch)
   const setContainerRefs = useCallback((node: HTMLDivElement | null) => {
@@ -1028,29 +1037,17 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={{ scrollbarGutter: 'stable' }}>
         <div className={cn("shrink-0 p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor(), isMobile ? "w-12" : "w-12")}>
-          <Popover open={isJumpToTodayOpen} onOpenChange={setIsJumpToTodayOpen} modal>
-            <PopoverTrigger asChild>
-              <button 
-                className={cn(
-                  "w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center hover-elevate",
-                  isFriendCalendar ? "bg-purple-500 text-white" : "bg-orange-500 text-white"
-                )}
-                data-testid="button-jump-to-today-trigger"
-              >
-                <Sun className="w-3 h-3 md:w-4 md:h-4" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-2 bg-card border shadow-lg" align="start">
-              <Button 
-                size="sm" 
-                onClick={handleJumpToToday}
-                className={isFriendCalendar ? "bg-purple-600" : ""}
-                data-testid="button-jump-to-today"
-              >
-                Jump to Today
-              </Button>
-            </PopoverContent>
-          </Popover>
+          <button 
+            onClick={() => onTodayEventsClick?.()}
+            className={cn(
+              "w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center hover-elevate",
+              isFriendCalendar ? "bg-purple-500 text-white" : "bg-orange-500 text-white"
+            )}
+            data-testid="button-jump-to-today-trigger"
+            aria-label="On the docket today"
+          >
+            <Sun className="w-3 h-3 md:w-4 md:h-4" />
+          </button>
         </div>
         {/* Wrapper for days - takes remaining space and clips overflow */}
         <div ref={daysWrapperRef} className="flex-1 overflow-hidden">

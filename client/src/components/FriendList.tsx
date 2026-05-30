@@ -1,5 +1,5 @@
 import { useState, useRef } from "react";
-import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Sun, Share2, Copy, ArrowLeft, Handshake } from "lucide-react";
+import { Search, UserPlus, Check, X, Trash2, Users, Plus, ChevronDown, ChevronRight, Share2, Copy, ArrowLeft, Handshake } from "lucide-react";
 import { useFriends, useRecommendations } from "@/hooks/use-friends";
 import { useGroups } from "@/hooks/use-groups";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -17,10 +17,9 @@ type FriendListProps = {
   selectedFriendId?: string;
   onMyCalendarClick: () => void;
   isViewingOwnCalendar: boolean;
-  onTodayEventsClick: () => void;
 };
 
-export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick, isViewingOwnCalendar, onTodayEventsClick }: FriendListProps) {
+export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick, isViewingOwnCalendar }: FriendListProps) {
   const { friends, pendingRequests, searchUsers, sendRequest, respondToRequest } = useFriends();
   const { groups, createGroup, deleteGroup, addMember, removeMember } = useGroups();
   const { recommendations, sendRecommendations, isSending, respondToRecommendation } = useRecommendations();
@@ -128,22 +127,6 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
 
       <ScrollArea className="flex-1">
         <div className="p-3 space-y-3">
-
-          {/* On the Docket Today — top of list */}
-          <Button 
-            variant="outline"
-            size="sm"
-            className={`w-full gap-2 justify-start ${
-              isViewingOwnCalendar 
-                ? "text-orange-500 border-orange-300 hover:bg-orange-50 dark:hover:bg-orange-950" 
-                : "text-purple-500 border-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950"
-            }`}
-            onClick={onTodayEventsClick}
-            data-testid="button-today-events"
-          >
-            <Sun className="w-4 h-4" />
-            On the Docket Today
-          </Button>
 
           {/* Pending Requests */}
           {pendingRequests.length > 0 && (
