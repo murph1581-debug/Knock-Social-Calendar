@@ -381,6 +381,15 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
   const startContent = (showValuesImmediately || startPicked) ? renderValue(startValue) : null;
   const endContent = (showValuesImmediately || endPicked) ? renderValue(endValue) : null;
 
+  // Two-line prompt ("Choose start" / "time") so both buttons wrap identically
+  // and stay the same size as the two-line value display.
+  const renderPrompt = (firstLine: string) => (
+    <span className="flex flex-col items-center leading-tight">
+      <span className="text-sm font-semibold text-foreground">{firstLine}</span>
+      <span className="text-sm font-semibold text-foreground">time</span>
+    </span>
+  );
+
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="relative">
@@ -389,17 +398,13 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
           disabled={disabled}
           aria-hidden="true"
           tabIndex={-1}
-          className="w-full min-h-[3.5rem] flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full min-h-[3.5rem] flex items-center justify-center rounded-lg border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {startContent ?? (
-            <>
-              <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
-              Choose start time
-            </>
-          )}
+          {startContent ?? renderPrompt("Choose start")}
         </button>
         <input
           type="datetime-local" value={startValue}
+          onFocus={() => setStartPicked(true)}
           onChange={(e) => { setStartPicked(true); onStartChange(e.target.value); }}
           disabled={disabled} data-testid="input-start-datetime"
           aria-label="Choose start time"
@@ -413,17 +418,13 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
           disabled={disabled}
           aria-hidden="true"
           tabIndex={-1}
-          className="w-full min-h-[3.5rem] flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full min-h-[3.5rem] flex items-center justify-center rounded-lg border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {endContent ?? (
-            <>
-              <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
-              Choose end time
-            </>
-          )}
+          {endContent ?? renderPrompt("Choose end")}
         </button>
         <input
           type="datetime-local" value={endValue}
+          onFocus={() => setEndPicked(true)}
           onChange={(e) => { setEndPicked(true); onEndChange(e.target.value); }}
           disabled={disabled} data-testid="input-end-datetime"
           aria-label="Choose end time"
