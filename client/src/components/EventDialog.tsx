@@ -473,9 +473,10 @@ export function EventDialog({
                         autoFocus={false}
                         data-testid="input-event-title"
                         className={cn(
+                          "h-12",
                           isOwner
-                            ? "bg-green-50 dark:bg-green-950/30 border-green-300 dark:border-green-900 focus-visible:ring-green-400 placeholder:text-green-700/40 dark:placeholder:text-green-300/40"
-                            : "bg-purple-50 dark:bg-purple-950/30 border-purple-300 dark:border-purple-900 focus-visible:ring-purple-400 placeholder:text-purple-700/40 dark:placeholder:text-purple-300/40"
+                            ? "bg-white dark:bg-background border-green-400 dark:border-green-800 focus-visible:ring-green-400 placeholder:text-green-700/40 dark:placeholder:text-green-300/40"
+                            : "bg-white dark:bg-background border-purple-400 dark:border-purple-800 focus-visible:ring-purple-400 placeholder:text-purple-700/40 dark:placeholder:text-purple-300/40"
                         )}
                       />
                     </FormControl>
@@ -735,7 +736,7 @@ export function EventDialog({
                       <FormItem>
                         <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
                           <FormControl>
-                            <SelectTrigger data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-auto py-3 px-3 text-sm">
+                            <SelectTrigger data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-auto py-1.5 px-3 text-sm">
                               <div className="flex items-center gap-2 min-w-0">
                                 <Repeat className="w-4 h-4 text-muted-foreground shrink-0" />
                                 <SelectValue placeholder="Does not repeat" />
