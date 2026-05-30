@@ -383,19 +383,19 @@ export function EventDialog({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>
-          {existingEvent && (
+          {existingEvent && !isOwner && (
             <div className="text-sm font-bold text-muted-foreground mb-1">
-              {isOwner ? "Your Event" : `${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}'s Event`}
+              {`${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}'s Event`}
             </div>
           )}
           <DialogTitle className={!existingEvent ? "sr-only" : undefined}>
             {!isOwner && existingEvent 
               ? existingEvent.title 
               : existingEvent 
-                ? "Edit Event" 
+                ? "Edit Your Event" 
                 : "New Calendar Entry"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className={isOwner && existingEvent ? "sr-only" : undefined}>
              {!isOwner && existingEvent 
                ? `Hosted by ${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}`
                : "Set your availability or plan an event."}
