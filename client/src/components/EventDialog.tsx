@@ -505,7 +505,18 @@ export function EventDialog({
                 render={({ field }) => (
                   <FormItem>
                     <FormControl>
-                      <Input placeholder="Name of event" {...field} disabled={isReadOnly} autoFocus={false} data-testid="input-event-title" />
+                      <Input
+                        placeholder="Name of event"
+                        {...field}
+                        disabled={isReadOnly}
+                        autoFocus={false}
+                        data-testid="input-event-title"
+                        className={cn(
+                          isOwner
+                            ? "bg-green-50 dark:bg-green-950/30 border-green-300 dark:border-green-900 focus-visible:ring-green-400 placeholder:text-green-700/40 dark:placeholder:text-green-300/40"
+                            : "bg-purple-50 dark:bg-purple-950/30 border-purple-300 dark:border-purple-900 focus-visible:ring-purple-400 placeholder:text-purple-700/40 dark:placeholder:text-purple-300/40"
+                        )}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
