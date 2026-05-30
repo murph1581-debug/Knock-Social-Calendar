@@ -348,6 +348,13 @@ export const api = {
         200: z.object({ success: z.boolean() }),
       },
     },
+    markFriendAcceptedRead: {
+      method: 'POST' as const,
+      path: '/api/notifications/friend-accepted/:id/read',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
     markAvailabilityKnockRead: {
       method: 'POST' as const,
       path: '/api/notifications/availability-knock/:id/read',

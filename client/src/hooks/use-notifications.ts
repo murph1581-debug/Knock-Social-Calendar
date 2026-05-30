@@ -1,5 +1,5 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse, FriendRecommendationResponse } from "@shared/schema";
+import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse, FriendRecommendationResponse, AcceptedFriendNotificationResponse, FriendshipResponse } from "@shared/schema";
 import { queryClient, apiRequest, authFetch } from "@/lib/queryClient";
 import { api, buildUrl } from "@shared/routes";
 
@@ -11,6 +11,8 @@ export type NotificationsData = {
   availabilityKnocks: AvailabilityKnockResponse[];
   eventJoins: EventJoinNotificationResponse[];
   pendingRecommendations: FriendRecommendationResponse[];
+  friendRequests: AcceptedFriendNotificationResponse[];
+  acceptedFriends: AcceptedFriendNotificationResponse[];
 };
 
 export function useNotifications() {
@@ -78,6 +80,32 @@ export function useNotifications() {
     },
   });
 
+  const markFriendAcceptedReadMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "POST",
+        buildUrl(api.notifications.markFriendAcceptedRead.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const respondFriendRequestMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: "accepted" | "rejected" }) => {
+      return apiRequest(
+        "PATCH",
+        buildUrl(api.friends.respond.path, { id }),
+        { status }
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/friends"] });
+    },
+  });
+
   const markAllReadMutation = useMutation({
     mutationFn: async () => {
       return apiRequest("POST", api.notifications.markAllRead.path);
@@ -131,8 +159,13 @@ export function useNotifications() {
     availabilityKnocks: data?.availabilityKnocks || [],
     eventJoins: data?.eventJoins || [],
     pendingRecommendations: data?.pendingRecommendations || [],
+    friendRequests: data?.friendRequests || [],
+    acceptedFriends: data?.acceptedFriends || [],
     isLoading,
     refetch,
+    markFriendAcceptedRead: markFriendAcceptedReadMutation.mutate,
+    respondFriendRequest: respondFriendRequestMutation.mutate,
+    isRespondingFriendRequest: respondFriendRequestMutation.isPending,
     markEventChangeRead: markEventChangeReadMutation.mutate,
     markAvailabilityKnockRead: markAvailabilityKnockReadMutation.mutate,
     markHangoutNotified: markHangoutNotifiedMutation.mutate,

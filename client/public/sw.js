@@ -123,7 +123,9 @@ async function updateBadge() {
           (data.specificEvents?.length || 0) +
           (data.eventChanges?.length || 0) +
           (data.availabilityKnocks?.length || 0) +
-          (data.eventJoins?.length || 0);
+          (data.eventJoins?.length || 0) +
+          (data.friendRequests?.length || 0) +
+          (data.acceptedFriends?.length || 0);
         
         if (count > 0) {
           await self.registration.setAppBadge(count);

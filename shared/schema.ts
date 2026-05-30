@@ -18,6 +18,8 @@ export const friendships = pgTable("friendships", {
   requesterMuted: boolean("requester_muted").default(false),
   // receiverMuted=true means the receiver has muted the requester (requester can't see receiver's events)
   receiverMuted: boolean("receiver_muted").default(false),
+  // requesterNotified=true once the original requester has seen that their request was accepted
+  requesterNotified: boolean("requester_notified").default(false),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -276,6 +278,11 @@ export type FriendshipResponse = Friendship & {
 
 export type FriendGroupResponse = FriendGroup & {
   members: User[]
+};
+
+// A friendship the current user requested that has now been accepted by the friend.
+export type AcceptedFriendNotificationResponse = Friendship & {
+  friend: User;
 };
 
 export type CalendarEntryResponse = CalendarEntry & {

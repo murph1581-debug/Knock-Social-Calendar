@@ -12,6 +12,9 @@ export interface IStorage {
   // Friendships
   getFriendships(userId: string): Promise<(Friendship & { friend: User })[]>;
   getPendingFriendRequests(userId: string): Promise<(Friendship & { friend: User })[]>;
+  getAcceptedFriendNotifications(userId: string): Promise<(Friendship & { friend: User })[]>;
+  markFriendRequestNotified(id: number): Promise<void>;
+  getFriendshipById(id: number): Promise<Friendship | undefined>;
   createFriendRequest(requesterId: string, receiverId: string): Promise<Friendship>;
   updateFriendshipStatus(id: number, status: "accepted" | "rejected"): Promise<Friendship | undefined>;
   deleteFriendship(id: number): Promise<void>;
@@ -156,6 +159,40 @@ export class DatabaseStorage implements IStorage {
     return results;
   }
 
+  // Friendships the user originally requested that have now been accepted but
+  // not yet acknowledged by the requester.
+  async getAcceptedFriendNotifications(userId: string): Promise<(Friendship & { friend: User })[]> {
+    const accepted = await db.select()
+      .from(friendships)
+      .where(
+        and(
+          eq(friendships.requesterId, userId),
+          eq(friendships.status, "accepted"),
+          eq(friendships.requesterNotified, false)
+        )
+      )
+      .orderBy(desc(friendships.createdAt));
+
+    const results = await Promise.all(accepted.map(async (f) => {
+      const friend = await authStorage.getUser(f.receiverId);
+      if (!friend) throw new Error(`User not found: ${f.receiverId}`);
+      return { ...f, friend };
+    }));
+
+    return results;
+  }
+
+  async markFriendRequestNotified(id: number): Promise<void> {
+    await db.update(friendships)
+      .set({ requesterNotified: true })
+      .where(eq(friendships.id, id));
+  }
+
+  async getFriendshipById(id: number): Promise<Friendship | undefined> {
+    const [friendship] = await db.select().from(friendships).where(eq(friendships.id, id));
+    return friendship;
+  }
+
   async createFriendRequest(requesterId: string, receiverId: string): Promise<Friendship> {
     const existing = await db.select().from(friendships).where(
       or(
@@ -181,7 +218,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     const [updated] = await db.update(friendships)
-      .set({ status })
+      .set({ status, requesterNotified: false })
       .where(eq(friendships.id, id))
       .returning();
     return updated;
@@ -1089,6 +1126,17 @@ export class DatabaseStorage implements IStorage {
           eq(hangoutRequests.requesterId, userId),
           eq(hangoutRequests.status, 'accepted'),
           eq(hangoutRequests.requesterNotified, false)
+        )
+      );
+
+    // Mark accepted friend requests as acknowledged by the requester
+    await db.update(friendships)
+      .set({ requesterNotified: true })
+      .where(
+        and(
+          eq(friendships.requesterId, userId),
+          eq(friendships.status, 'accepted'),
+          eq(friendships.requesterNotified, false)
         )
       );
   }

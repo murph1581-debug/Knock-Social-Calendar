@@ -71,13 +71,37 @@ export async function registerRoutes(
 
   app.patch(api.friends.respond.path, isAuthenticated, async (req, res) => {
     const { id } = req.params;
+    const userId = (req as any).user.id;
     const { status } = api.friends.respond.input.parse(req.body);
-    
+
+    // Only the receiver of a still-pending request may accept or reject it
+    const existing = await storage.getFriendshipById(Number(id));
+    if (!existing || existing.status !== 'pending') {
+      return res.status(404).json({ message: "Friendship request not found" });
+    }
+    if (existing.receiverId !== userId) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
+
     const updated = await storage.updateFriendshipStatus(Number(id), status);
     if (!updated && status === 'accepted') {
        return res.status(404).json({ message: "Friendship request not found" });
     }
-    
+
+    // Notify the original requester that their request was accepted.
+    if (updated && status === 'accepted') {
+      const accepterId = (req as any).user.id;
+      const accepter = await storage.getUser(accepterId);
+      const accepterName = accepter?.username || accepter?.firstName || 'Someone';
+      await sendPushNotification(updated.requesterId, {
+        type: 'friend_accepted',
+        title: 'Friend Request Accepted',
+        body: `You and ${accepterName} can now see each other's availability`,
+        data: { friendshipId: updated.id, friendId: accepterId },
+        tag: `friend-accepted-${updated.id}`,
+      });
+    }
+
     res.json(updated || { message: "Deleted" });
   });
 
@@ -755,8 +779,29 @@ export async function registerRoutes(
 
     // Get pending friend recommendations
     const pendingRecommendations = await storage.getPendingRecommendations(userId);
-    
-    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, pendingRecommendations });
+
+    // Incoming friend requests awaiting this user's response
+    const friendRequests = await storage.getPendingFriendRequests(userId);
+
+    // Friend requests this user sent that were just accepted
+    const acceptedFriends = await storage.getAcceptedFriendNotifications(userId);
+
+    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, pendingRecommendations, friendRequests, acceptedFriends });
+  });
+
+  // Mark an accepted-friend notification as seen by the requester
+  app.post(api.notifications.markFriendAcceptedRead.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const friendshipId = Number(req.params.id);
+    const friendship = await storage.getFriendshipById(friendshipId);
+    if (!friendship) {
+      return res.status(404).json({ message: "Friendship not found" });
+    }
+    if (friendship.requesterId !== userId) {
+      return res.status(403).json({ message: "Not authorized" });
+    }
+    await storage.markFriendRequestNotified(friendshipId);
+    res.json({ success: true });
   });
 
   // Mark event change notification as read

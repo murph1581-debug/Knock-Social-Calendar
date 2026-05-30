@@ -1,0 +1,1 @@
+- [Push notification payload shape](push-notifications.md) — sendPushNotification needs a top-level `type`; some call sites wrongly nest it under `data`.

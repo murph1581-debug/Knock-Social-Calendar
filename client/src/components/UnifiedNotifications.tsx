@@ -105,10 +105,12 @@ type NotificationType =
   | { type: 'rsvp_invite'; data: any }
   | { type: 'event_change'; data: any }
   | { type: 'availability_knock'; data: any }
-  | { type: 'event_join'; data: any };
+  | { type: 'event_join'; data: any }
+  | { type: 'friend_request'; data: any }
+  | { type: 'friend_accepted'; data: any };
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, pendingRecommendations, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markAllRead, deleteEventJoin, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
+  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, pendingRecommendations, friendRequests, acceptedFriends, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markAllRead, markFriendAcceptedRead, respondFriendRequest, isRespondingFriendRequest, deleteEventJoin, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -154,6 +156,8 @@ export function UnifiedNotifications() {
     ...eventChanges.map(c => ({ type: 'event_change' as const, data: c })),
     ...availabilityKnocks.map(k => ({ type: 'availability_knock' as const, data: k })),
     ...eventJoins.map(j => ({ type: 'event_join' as const, data: j })),
+    ...friendRequests.map(f => ({ type: 'friend_request' as const, data: f })),
+    ...acceptedFriends.map(f => ({ type: 'friend_accepted' as const, data: f })),
   ];
 
   const totalNotifications = allNotifications.length;
@@ -166,6 +170,8 @@ export function UnifiedNotifications() {
     eventChanges.filter(c => !c.isRead).length +
     availabilityKnocks.filter(k => !k.isRead).length +
     eventJoins.filter(j => !j.isRead).length +
+    friendRequests.length + // Incoming friend requests are always "unread"
+    acceptedFriends.length + // Accepted-friend notifications not yet acknowledged
     (pendingRecommendations.length > 0 ? 1 : 0); // 1 if any recommendations pending
   
   // Helper to check if a notification is read
@@ -183,6 +189,10 @@ export function UnifiedNotifications() {
         return notification.data.isRead === true;
       case 'event_join':
         return notification.data.isRead === true;
+      case 'friend_request':
+        return false; // Incoming requests are always unread until responded
+      case 'friend_accepted':
+        return false; // Disappears once acknowledged
       default:
         return false;
     }
@@ -538,6 +548,89 @@ export function UnifiedNotifications() {
                       {format(newStart, "EEE, MMM d")} at {format(newStart, "h:mm a")} - {format(newEnd, "h:mm a")}
                     </div>
                   </div>
+                </div>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'friend_request': {
+        const fr = notification.data;
+        const name = fr.friend?.username || fr.friend?.firstName || fr.friend?.email || "Someone";
+        return (
+          <SwipeableNotification
+            key={`friend-request-${fr.id}`}
+            testId={`friend-request-${fr.id}`}
+            onDismiss={() => {}}
+          >
+            <div className="p-3 border-b">
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={fr.friend?.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {name[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm">
+                    {name} wants to be your friend
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-0.5">
+                    Accept to see each other's availability
+                  </p>
+                </div>
+              </div>
+              <div className="flex gap-2 mt-3">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="flex-1 text-red-600 border-red-200"
+                  disabled={isRespondingFriendRequest}
+                  onClick={() => respondFriendRequest({ id: fr.id, status: "rejected" })}
+                  data-testid={`button-decline-friend-${fr.id}`}
+                >
+                  <X className="w-4 h-4 mr-1" />
+                  Decline
+                </Button>
+                <Button
+                  size="sm"
+                  className="flex-1"
+                  disabled={isRespondingFriendRequest}
+                  onClick={() => respondFriendRequest({ id: fr.id, status: "accepted" })}
+                  data-testid={`button-accept-friend-${fr.id}`}
+                >
+                  <Check className="w-4 h-4 mr-1" />
+                  Accept
+                </Button>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'friend_accepted': {
+        const fa = notification.data;
+        const name = fa.friend?.username || fa.friend?.firstName || fa.friend?.email || "Someone";
+        return (
+          <SwipeableNotification
+            key={`friend-accepted-${fa.id}`}
+            testId={`friend-accepted-${fa.id}`}
+            onDismiss={() => markFriendAcceptedRead(fa.id)}
+            onDelete={() => markFriendAcceptedRead(fa.id)}
+          >
+            <div className="p-3 border-b bg-green-50 dark:bg-green-900/20">
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={fa.friend?.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {name[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm text-green-700 dark:text-green-400">
+                    You and {name} can now see each other's availability
+                  </p>
                 </div>
               </div>
             </div>
