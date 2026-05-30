@@ -372,6 +372,9 @@ export function EventDialog({
 
   const attendeeUserIds = existingEvent?.attendees?.map(a => a.userId) || [];
   const uninvitedFriends = friends.filter(f => !attendeeUserIds.includes(f.friend.id));
+  // Everyone who was sent an invite: the checkbox-invited set plus any attendee
+  // who already responded (going/maybe/declined) — they were necessarily invited.
+  const invitedCount = new Set([...Array.from(invitedFriendIds), ...attendeeUserIds]).size;
   // Friends eligible for the "personally invite" picker: anyone except those
   // who have already responded (going/maybe/declined). Already-invited friends
   // stay in the list so the host can un-invite them.
@@ -812,10 +815,10 @@ export function EventDialog({
                       <span className="text-sm font-semibold text-purple-900 dark:text-purple-200">Guests</span>
                       <span className="text-xs text-purple-700/80 dark:text-purple-400/80 truncate">
                         {allFriendsCanSee
-                          ? `All friends can see${invitedFriendIds.size > 0 ? ` · ${invitedFriendIds.size} invited` : ""}`
-                          : (selectedFriendIds.length + invitedFriendIds.size === 0
+                          ? `All friends can see${invitedCount > 0 ? ` · ${invitedCount} invited` : ""}`
+                          : (selectedFriendIds.length + invitedCount === 0
                               ? "Only me"
-                              : `${selectedFriendIds.length} can see · ${invitedFriendIds.size} invited`)}
+                              : `${selectedFriendIds.length} can see · ${invitedCount} invited`)}
                       </span>
                     </div>
                     {showGuestsSection
