@@ -350,11 +350,21 @@ function DesktopDateTimePicker({ startValue, endValue, onStartChange, onEndChang
 function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange, disabled }: DateTimePickerProps) {
   // accent-color steers the OS-native picker's blue UI to our brand orange.
   // The native datetime-local input is overlaid transparently on top of a
-  // styled button so tapping the button opens the OS picker, while the
-  // selected date/time stays hidden for a cleaner create screen.
+  // styled button so tapping the button opens the OS picker; the button shows
+  // the chosen value (or a prompt) since the native input itself is hidden.
   const accentStyle = { accentColor: "hsl(var(--primary))" } as React.CSSProperties;
+  // datetime-local values look like "2026-05-29T21:00" (local time, no tz).
+  // Show the chosen value once selected; otherwise show the prompt label.
+  const formatValue = (value: string) => {
+    if (!value) return null;
+    const parsed = new Date(value);
+    if (isNaN(parsed.getTime())) return null;
+    return format(parsed, "MMM d, yyyy 'at' h:mm a");
+  };
+  const startLabel = formatValue(startValue);
+  const endLabel = formatValue(endValue);
   return (
-    <div className="grid grid-cols-2 gap-3">
+    <div className="flex flex-col gap-3">
       <div className="relative">
         <button
           type="button"
@@ -363,7 +373,8 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
           tabIndex={-1}
           className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <CalendarIcon className="w-3.5 h-3.5 text-primary" /> Choose start time
+          <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
+          {startLabel ?? "Choose start time"}
         </button>
         <input
           type="datetime-local" value={startValue} onChange={(e) => onStartChange(e.target.value)}
@@ -381,7 +392,8 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
           tabIndex={-1}
           className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <CalendarIcon className="w-3.5 h-3.5 text-primary" /> Choose end time
+          <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
+          {endLabel ?? "Choose end time"}
         </button>
         <input
           type="datetime-local" value={endValue} onChange={(e) => onEndChange(e.target.value)}
