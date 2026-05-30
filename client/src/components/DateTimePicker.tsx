@@ -348,32 +348,47 @@ function DesktopDateTimePicker({ startValue, endValue, onStartChange, onEndChang
 }
 
 function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange, disabled }: DateTimePickerProps) {
-  // accent-color steers the OS-native picker's blue UI (selected-date circle
-  // and confirm checkmark) to our brand orange on iOS/Android. "Today" stays
-  // in the OS's default blue, so today and the selected date never collide.
+  // accent-color steers the OS-native picker's blue UI to our brand orange.
+  // The native datetime-local input is overlaid transparently on top of a
+  // styled button so tapping the button opens the OS picker, while the
+  // selected date/time stays hidden for a cleaner create screen.
   const accentStyle = { accentColor: "hsl(var(--primary))" } as React.CSSProperties;
   return (
     <div className="grid grid-cols-2 gap-3">
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+      <div className="relative">
+        <button
+          type="button"
+          disabled={disabled}
+          aria-hidden="true"
+          tabIndex={-1}
+          className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+        >
           <CalendarIcon className="w-3.5 h-3.5 text-primary" /> Choose start time
-        </label>
+        </button>
         <input
           type="datetime-local" value={startValue} onChange={(e) => onStartChange(e.target.value)}
           disabled={disabled} data-testid="input-start-datetime"
+          aria-label="Choose start time"
           style={accentStyle}
-          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed [color-scheme:light] dark:[color-scheme:dark]"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
         />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <label className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+      <div className="relative">
+        <button
+          type="button"
+          disabled={disabled}
+          aria-hidden="true"
+          tabIndex={-1}
+          className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+        >
           <CalendarIcon className="w-3.5 h-3.5 text-primary" /> Choose end time
-        </label>
+        </button>
         <input
           type="datetime-local" value={endValue} onChange={(e) => onEndChange(e.target.value)}
           disabled={disabled} data-testid="input-end-datetime"
+          aria-label="Choose end time"
           style={accentStyle}
-          className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:opacity-50 disabled:cursor-not-allowed [color-scheme:light] dark:[color-scheme:dark]"
+          className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
         />
       </div>
     </div>

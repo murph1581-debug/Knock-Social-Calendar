@@ -343,7 +343,7 @@ export function EventDialog({
       visibleToGroupId: null, // group selection is no longer exposed in the unified UI
       visibleToFriendIds,
       requiresRsvp: visibility === "specific_friends" && invitedFriendIds.size > 0 ? values.requiresRsvp : false,
-      openToJoin: visibility === "only_me" ? false : values.openToJoin,
+      openToJoin: visibility === "only_me" ? false : allFriendsCanSee,
       inviteFriendIds,
       recurrenceType: values.recurrenceType || "none",
       recurrenceDays: values.recurrenceType === "custom" ? values.recurrenceDays : null,
@@ -754,30 +754,6 @@ export function EventDialog({
 
             {isOwner && (
               <>
-                {/* Open to Join toggle - only show for regular events, not available slots, and not private events */}
-                {watchedType !== "available" && watchedVisibility !== "only_me" && (
-                  <FormField
-                    control={form.control}
-                    name="openToJoin"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-row items-center justify-between rounded-lg border border-sky-200 dark:border-sky-900 bg-sky-50 dark:bg-sky-950/30 p-3 shadow-sm">
-                        <div className="space-y-0.5">
-                          <FormLabel className="text-sm font-semibold text-sky-900 dark:text-sky-200">Open to Join?</FormLabel>
-                          <p className="text-xs text-sky-700/80 dark:text-sky-400/80">Allow friends to join this event</p>
-                        </div>
-                        <FormControl>
-                          <Switch
-                            checked={field.value}
-                            onCheckedChange={field.onChange}
-                            disabled={isReadOnly}
-                            data-testid="switch-open-to-join"
-                          />
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                )}
-
                 {/* ===== GUESTS — unified Who-can-see + Personally-invite ===== */}
                 <div className="rounded-lg border border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-purple-950/30 overflow-hidden">
                   <button
