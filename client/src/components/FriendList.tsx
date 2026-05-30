@@ -345,7 +345,10 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                                   <div className="text-xs text-muted-foreground">{user.email}</div>
                                 </div>
                               </div>
-                              <Button size="sm" onClick={() => sendRequest(user.id)} data-testid={`button-add-${user.id}`}>
+                              <Button size="sm" onClick={() => {
+                                sendRequest(user.id);
+                                setSearchResults(prev => prev.filter(u => u.id !== user.id));
+                              }} data-testid={`button-add-${user.id}`}>
                                 Add
                               </Button>
                             </div>
