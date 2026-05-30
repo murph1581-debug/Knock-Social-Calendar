@@ -522,6 +522,24 @@ export default function Dashboard() {
     setIsDialogOpen(true);
   };
 
+  // Lock the document so ONLY the inner calendar grid scrolls. On iOS Safari a
+  // 100vh shell is taller than the visible area, which let the page body scroll
+  // the fixed header (notifications/settings) out of view. Locking html/body
+  // overflow + using 100dvh keeps the header pinned and lets the time grid
+  // scroll all the way to the last slot in a single gesture.
+  useEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const prevHtml = html.style.overflow;
+    const prevBody = body.style.overflow;
+    html.style.overflow = 'hidden';
+    body.style.overflow = 'hidden';
+    return () => {
+      html.style.overflow = prevHtml;
+      body.style.overflow = prevBody;
+    };
+  }, []);
+
   if (!user) return null;
 
   const displayName = user.username || user.firstName || user.email?.split('@')[0] || 'User';
@@ -538,7 +556,7 @@ export default function Dashboard() {
     : undefined;
 
   return (
-    <div className="flex h-screen h-[100dvh] bg-background overflow-hidden" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+    <div className="flex h-screen bg-background overflow-hidden" style={{ height: '100dvh', paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       {/* Sidebar: Friends List - Desktop */}
       <div className="w-80 border-r bg-background hidden lg:block shadow-xl z-20">
         <FriendList 
