@@ -355,16 +355,17 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
   const accentStyle = { accentColor: "hsl(var(--primary))" } as React.CSSProperties;
   // datetime-local values look like "2026-05-29T21:00" (local time, no tz).
   // Show the chosen value once selected; otherwise show the prompt label.
+  // Compact format so the value fits inside the half-width side-by-side button.
   const formatValue = (value: string) => {
     if (!value) return null;
     const parsed = new Date(value);
     if (isNaN(parsed.getTime())) return null;
-    return format(parsed, "MMM d, yyyy 'at' h:mm a");
+    return format(parsed, "MMM d, h:mm a");
   };
   const startLabel = formatValue(startValue);
   const endLabel = formatValue(endValue);
   return (
-    <div className="flex flex-col gap-3">
+    <div className="grid grid-cols-2 gap-3">
       <div className="relative">
         <button
           type="button"
