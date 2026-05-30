@@ -105,6 +105,7 @@ export function EventDialog({
   const { messages, createMessage, updateMessage, deleteMessage, remindRsvp } = useEventMessages(existingEvent?.id || null);
   const { toast } = useToast();
   const [newMessageText, setNewMessageText] = useState("");
+  const [showMessages, setShowMessages] = useState(false);
   const [showMessageInput, setShowMessageInput] = useState(false);
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [editingMessageText, setEditingMessageText] = useState("");
@@ -529,54 +530,91 @@ export function EventDialog({
                   <p className="text-sm text-muted-foreground mt-2">{existingEvent.description}</p>
                 )}
 
-                {/* ===== MESSAGES SECTION ===== */}
+                {/* ===== MESSAGES SECTION (pop-out) ===== */}
                 {existingEvent.type === 'event' && (
-                  <div className="mt-4 pt-3 border-t space-y-3">
-                    <div className="flex items-center justify-between">
-                      <h4 className="text-sm font-semibold flex items-center gap-2">
+                  <div className="mt-4 pt-3 border-t">
+                    <button
+                      type="button"
+                      onClick={() => setShowMessages(true)}
+                      className="w-full flex items-center justify-between p-3 rounded-lg border bg-muted/30 hover-elevate"
+                      data-testid="button-open-messages"
+                    >
+                      <span className="text-sm font-semibold flex items-center gap-2">
                         <MessageSquare className="w-4 h-4 text-muted-foreground" />
                         Messages from Host
                         {messages.length > 0 && (
                           <Badge variant="secondary" className="text-xs">{messages.length}</Badge>
                         )}
-                      </h4>
-                      {isOwner && (
-                        <div className="flex gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            className="text-xs gap-1"
-                            onClick={() => setShowMessageInput(!showMessageInput)}
-                            data-testid="button-send-attendees-message"
-                          >
-                            <Send className="w-3 h-3" />
-                            Message Attendees
-                          </Button>
-                          {existingEvent.requiresRsvp && existingEvent.attendees?.some(a => a.status === 'invited') && (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              className="text-xs gap-1"
-                              onClick={async () => {
-                                try {
-                                  const result = await remindRsvp.mutateAsync();
-                                  toast({ title: `Reminder sent to ${result.sent} guest${result.sent !== 1 ? 's' : ''}` });
-                                } catch {
-                                  toast({ title: "Failed to send reminders", variant: "destructive" });
-                                }
-                              }}
-                              disabled={remindRsvp.isPending}
-                              data-testid="button-remind-rsvp"
-                            >
-                              <Bell className="w-3 h-3" />
-                              Remind to RSVP
-                            </Button>
+                      </span>
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
+                        {isOwner ? "Manage" : "View"}
+                        <ChevronRight className="w-4 h-4" />
+                      </span>
+                    </button>
+
+                    <Dialog
+                      open={showMessages}
+                      onOpenChange={(open) => {
+                        setShowMessages(open);
+                        if (!open) {
+                          setShowMessageInput(false);
+                          setNewMessageText("");
+                          setEditingMessageId(null);
+                          setEditingMessageText("");
+                        }
+                      }}
+                    >
+                      <DialogContent
+                        className="z-[70] sm:max-w-[500px] top-[calc(env(safe-area-inset-top,0px)+1rem)] translate-y-0 sm:top-[50%] sm:translate-y-[-50%] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-2rem)] sm:max-h-[85vh] overflow-y-auto overflow-x-hidden"
+                        onOpenAutoFocus={(e) => e.preventDefault()}
+                      >
+                        <DialogHeader>
+                          <DialogTitle className="flex items-center gap-2">
+                            <MessageSquare className="w-5 h-5 text-muted-foreground" />
+                            Messages from Host
+                          </DialogTitle>
+                          <DialogDescription>
+                            {isOwner ? "Send updates to everyone attending this event." : "Updates from the event host."}
+                          </DialogDescription>
+                        </DialogHeader>
+
+                        <div className="space-y-3">
+                          {isOwner && (
+                            <div className="flex gap-2 flex-wrap">
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                className="text-xs gap-1"
+                                onClick={() => setShowMessageInput(!showMessageInput)}
+                                data-testid="button-send-attendees-message"
+                              >
+                                <Send className="w-3 h-3" />
+                                Message Attendees
+                              </Button>
+                              {existingEvent.requiresRsvp && existingEvent.attendees?.some(a => a.status === 'invited') && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="text-xs gap-1"
+                                  onClick={async () => {
+                                    try {
+                                      const result = await remindRsvp.mutateAsync();
+                                      toast({ title: `Reminder sent to ${result.sent} guest${result.sent !== 1 ? 's' : ''}` });
+                                    } catch {
+                                      toast({ title: "Failed to send reminders", variant: "destructive" });
+                                    }
+                                  }}
+                                  disabled={remindRsvp.isPending}
+                                  data-testid="button-remind-rsvp"
+                                >
+                                  <Bell className="w-3 h-3" />
+                                  Remind to RSVP
+                                </Button>
+                              )}
+                            </div>
                           )}
-                        </div>
-                      )}
-                    </div>
 
                     {/* New message input */}
                     {showMessageInput && isOwner && (
@@ -704,6 +742,9 @@ export function EventDialog({
                         )}
                       </div>
                     ))}
+                        </div>
+                      </DialogContent>
+                    </Dialog>
                   </div>
                 )}
               </div>
@@ -1603,7 +1644,7 @@ export function EventDialog({
 
       {/* Send Updated Message Dialog */}
       <Dialog open={showSendUpdatedDialog} onOpenChange={setShowSendUpdatedDialog}>
-        <DialogContent className="sm:max-w-[400px]">
+        <DialogContent className="z-[80] sm:max-w-[400px]">
           <DialogHeader>
             <DialogTitle>Send updated message?</DialogTitle>
             <DialogDescription>
