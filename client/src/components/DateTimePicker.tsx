@@ -13,6 +13,11 @@ interface DateTimePickerProps {
   onEndChange: (value: string) => void;
   disabled?: boolean;
   minEndDate?: string;
+  // When true (editing/viewing an existing event) the actual date/time is shown
+  // right away. When false (creating a new event) each button shows its prompt
+  // ("Choose start time") until the user actually picks a time, even though the
+  // form already holds a sensible default underneath.
+  showValuesImmediately?: boolean;
 }
 
 const ITEM_HEIGHT = 44;
@@ -347,23 +352,35 @@ function DesktopDateTimePicker({ startValue, endValue, onStartChange, onEndChang
   );
 }
 
-function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange, disabled }: DateTimePickerProps) {
+function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange, disabled, showValuesImmediately }: DateTimePickerProps) {
   // accent-color steers the OS-native picker's blue UI to our brand orange.
   // The native datetime-local input is overlaid transparently on top of a
   // styled button so tapping the button opens the OS picker; the button shows
   // the chosen value (or a prompt) since the native input itself is hidden.
   const accentStyle = { accentColor: "hsl(var(--primary))" } as React.CSSProperties;
+
+  // On a new event the form already holds a default time, but we keep showing
+  // the prompt ("Choose start time") until the user actually picks one. Editing
+  // an existing event shows the real value right away via showValuesImmediately.
+  const [startPicked, setStartPicked] = useState(false);
+  const [endPicked, setEndPicked] = useState(false);
+
   // datetime-local values look like "2026-05-29T21:00" (local time, no tz).
-  // Show the chosen value once selected; otherwise show the prompt label.
-  // Compact format so the value fits inside the half-width side-by-side button.
-  const formatValue = (value: string) => {
-    if (!value) return null;
+  // Date on the first line, time on the second.
+  const renderValue = (value: string) => {
     const parsed = new Date(value);
-    if (isNaN(parsed.getTime())) return null;
-    return format(parsed, "MMM d, h:mm a");
+    if (!value || isNaN(parsed.getTime())) return null;
+    return (
+      <span className="flex flex-col items-center leading-tight">
+        <span className="text-xs font-medium text-muted-foreground">{format(parsed, "MMM d")}</span>
+        <span className="text-sm font-semibold text-foreground">{format(parsed, "h:mm a")}</span>
+      </span>
+    );
   };
-  const startLabel = formatValue(startValue);
-  const endLabel = formatValue(endValue);
+
+  const startContent = (showValuesImmediately || startPicked) ? renderValue(startValue) : null;
+  const endContent = (showValuesImmediately || endPicked) ? renderValue(endValue) : null;
+
   return (
     <div className="grid grid-cols-2 gap-3">
       <div className="relative">
@@ -372,13 +389,18 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
           disabled={disabled}
           aria-hidden="true"
           tabIndex={-1}
-          className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full min-h-[3.5rem] flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
-          {startLabel ?? "Choose start time"}
+          {startContent ?? (
+            <>
+              <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
+              Choose start time
+            </>
+          )}
         </button>
         <input
-          type="datetime-local" value={startValue} onChange={(e) => onStartChange(e.target.value)}
+          type="datetime-local" value={startValue}
+          onChange={(e) => { setStartPicked(true); onStartChange(e.target.value); }}
           disabled={disabled} data-testid="input-start-datetime"
           aria-label="Choose start time"
           style={accentStyle}
@@ -391,13 +413,18 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
           disabled={disabled}
           aria-hidden="true"
           tabIndex={-1}
-          className="w-full flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2.5 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
+          className="w-full min-h-[3.5rem] flex items-center justify-center gap-1.5 rounded-lg border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
-          {endLabel ?? "Choose end time"}
+          {endContent ?? (
+            <>
+              <CalendarIcon className="w-3.5 h-3.5 shrink-0 text-primary" />
+              Choose end time
+            </>
+          )}
         </button>
         <input
-          type="datetime-local" value={endValue} onChange={(e) => onEndChange(e.target.value)}
+          type="datetime-local" value={endValue}
+          onChange={(e) => { setEndPicked(true); onEndChange(e.target.value); }}
           disabled={disabled} data-testid="input-end-datetime"
           aria-label="Choose end time"
           style={accentStyle}

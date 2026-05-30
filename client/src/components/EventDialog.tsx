@@ -749,6 +749,7 @@ export function EventDialog({
                   setEndTimeManuallySet(true);
                 }}
                 disabled={isReadOnly}
+                showValuesImmediately={!!existingEvent}
               />
             )}
 
