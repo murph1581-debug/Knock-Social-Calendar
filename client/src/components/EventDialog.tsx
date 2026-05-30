@@ -383,7 +383,7 @@ export function EventDialog({
               {isOwner ? "Your Event" : `${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}'s Event`}
             </div>
           )}
-          <DialogTitle>
+          <DialogTitle className={!existingEvent ? "sr-only" : undefined}>
             {!isOwner && existingEvent 
               ? existingEvent.title 
               : existingEvent 
