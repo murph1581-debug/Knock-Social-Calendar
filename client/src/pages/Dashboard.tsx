@@ -538,7 +538,7 @@ export default function Dashboard() {
     : undefined;
 
   return (
-    <div className="flex h-screen bg-background overflow-hidden" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+    <div className="flex h-screen h-[100dvh] bg-background overflow-hidden" style={{ paddingTop: 'env(safe-area-inset-top, 0px)' }}>
       {/* Sidebar: Friends List - Desktop */}
       <div className="w-80 border-r bg-background hidden lg:block shadow-xl z-20">
         <FriendList 
