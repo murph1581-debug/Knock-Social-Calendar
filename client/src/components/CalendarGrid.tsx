@@ -24,9 +24,10 @@ type CalendarGridProps = {
   hideNavArrows?: boolean;
   onTodayEventsClick?: () => void;
   jumpToTodayNonce?: number;
+  hasUnseenFriendEvents?: boolean;
 };
 
-export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day', condensed = false, hideNavArrows = false, onTodayEventsClick, jumpToTodayNonce = 0 }: CalendarGridProps) {
+export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, onDateChange, onVisibleDateChange, onMonthDayClick, viewingUser, isOwner, isFriendCalendar = false, viewMode = '3day', condensed = false, hideNavArrows = false, onTodayEventsClick, jumpToTodayNonce = 0, hasUnseenFriendEvents = false }: CalendarGridProps) {
   const START_HOUR = 0;
   const END_HOUR = 24;
   const HOURS_COUNT = END_HOUR - START_HOUR;
@@ -1037,17 +1038,36 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       {/* Header: Days of Week - use scrollbar-gutter to match body alignment */}
       <div className={cn("flex border-b backdrop-blur overflow-hidden", getHeaderBgColor())} style={{ scrollbarGutter: 'stable' }}>
         <div className={cn("shrink-0 p-2 md:p-4 border-r text-[10px] md:text-xs font-medium text-muted-foreground text-center flex items-center justify-center", getHeaderBgColor(), isMobile ? "w-12" : "w-12")}>
-          <button 
-            onClick={() => onTodayEventsClick?.()}
-            className={cn(
-              "w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center hover-elevate",
-              isFriendCalendar ? "bg-purple-500 text-white" : "bg-orange-500 text-white"
+          <div className="relative flex items-center justify-center">
+            {hasUnseenFriendEvents && (
+              <span
+                className={cn(
+                  "absolute inset-0 rounded-full animate-ping opacity-75",
+                  isFriendCalendar ? "bg-purple-400" : "bg-orange-400"
+                )}
+                aria-hidden="true"
+              />
             )}
-            data-testid="button-jump-to-today-trigger"
-            aria-label="On the docket today"
-          >
-            <Sun className="w-3 h-3 md:w-4 md:h-4" />
-          </button>
+            <motion.button
+              onClick={() => onTodayEventsClick?.()}
+              animate={hasUnseenFriendEvents ? { scale: [1, 1.15, 1] } : { scale: 1 }}
+              transition={
+                hasUnseenFriendEvents
+                  ? { duration: 1.3, repeat: Infinity, ease: "easeInOut" }
+                  : { duration: 0.2 }
+              }
+              className={cn(
+                "relative z-10 w-6 h-6 md:w-8 md:h-8 rounded-full flex items-center justify-center hover-elevate",
+                isFriendCalendar ? "bg-purple-500 text-white" : "bg-orange-500 text-white",
+                hasUnseenFriendEvents && "ring-2 ring-offset-1 ring-offset-transparent " +
+                  (isFriendCalendar ? "ring-purple-300" : "ring-orange-300")
+              )}
+              data-testid="button-jump-to-today-trigger"
+              aria-label={hasUnseenFriendEvents ? "On the docket today, new friends' events" : "On the docket today"}
+            >
+              <Sun className="w-3 h-3 md:w-4 md:h-4" />
+            </motion.button>
+          </div>
         </div>
         {/* Wrapper for days - takes remaining space and clips overflow */}
         <div ref={daysWrapperRef} className="flex-1 overflow-hidden">

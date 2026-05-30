@@ -3,7 +3,7 @@ import { useAuth } from "@/hooks/use-auth";
 import { useTheme } from "@/hooks/use-theme";
 import { useCalendar } from "@/hooks/use-calendar";
 import { useFriends } from "@/hooks/use-friends";
-import { useNotifications } from "@/hooks/use-notifications";
+import { useNotifications, useUpcomingFriendsEvents } from "@/hooks/use-notifications";
 import { CalendarGrid } from "@/components/CalendarGrid";
 import { FriendList } from "@/components/FriendList";
 import { EventDialog } from "@/components/EventDialog";
@@ -505,6 +505,45 @@ export default function Dashboard() {
     setJumpToTodayNonce((n) => n + 1);
   };
 
+  // Track which friends' events the user has already seen (persisted locally)
+  const friendEventsNow = new Date();
+  const todayStartStr = format(friendEventsNow, "yyyy-MM-dd'T'00:00:00'Z'");
+  const ninetyDaysStr = format(addDays(friendEventsNow, 90), "yyyy-MM-dd'T'23:59:59'Z'");
+  const { friendsEvents: upcomingFriendsEvents } = useUpcomingFriendsEvents({
+    start: todayStartStr,
+    end: ninetyDaysStr,
+    enabled: true,
+  });
+
+  const [seenFriendEventIds, setSeenFriendEventIds] = useState<Set<string>>(() => {
+    try {
+      const saved = localStorage.getItem("knock_seen_friend_events");
+      if (saved) return new Set<string>(JSON.parse(saved));
+    } catch {}
+    return new Set<string>();
+  });
+
+  const hasUnseenFriendEvents = useMemo(
+    () => upcomingFriendsEvents.some((e) => !seenFriendEventIds.has(String(e.id))),
+    [upcomingFriendsEvents, seenFriendEventIds],
+  );
+
+  // When the docket opens, mark all current friends' events as seen and prune
+  // any stale ids that have dropped out of the 90-day window (keeps storage bounded)
+  useEffect(() => {
+    if (!isTodayDialogOpen) return;
+    const currentIds = upcomingFriendsEvents.map((e) => String(e.id));
+    setSeenFriendEventIds((prev) => {
+      const unchanged =
+        prev.size === currentIds.length && currentIds.every((id) => prev.has(id));
+      if (unchanged) return prev;
+      try {
+        localStorage.setItem("knock_seen_friend_events", JSON.stringify(currentIds));
+      } catch {}
+      return new Set(currentIds);
+    });
+  }, [isTodayDialogOpen, upcomingFriendsEvents]);
+
   const doSaveProfile = () => {
     const updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string } = {
       firstName: profileFirstName,
@@ -983,6 +1022,7 @@ export default function Dashboard() {
               hideNavArrows={isFriendKnockboardOpen || isMyKnockboardOpen}
               onTodayEventsClick={() => setIsTodayDialogOpen(true)}
               jumpToTodayNonce={jumpToTodayNonce}
+              hasUnseenFriendEvents={hasUnseenFriendEvents}
             />
           </div>
 
