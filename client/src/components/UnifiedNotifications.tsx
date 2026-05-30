@@ -143,8 +143,10 @@ export function UnifiedNotifications() {
     },
   });
 
+  // Show any event the user was personally invited to (attendee status
+  // 'invited'), whether or not the host turned on "Request RSVP". Being
+  // invited always fires a push, so it must also surface in the bell.
   const rsvpEvents = specificEvents.filter(event => {
-    if (!(event as any).requiresRsvp) return false;
     const userAttendee = event.attendees?.find(a => a.userId === user?.id);
     return userAttendee?.status === "invited";
   });

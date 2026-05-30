@@ -1,1 +1,2 @@
-- [Push notification payload shape](push-notifications.md) — sendPushNotification needs a top-level `type`; some call sites wrongly nest it under `data`.
+- [Notification bell invites](notification-bell-invites.md) — invites must surface in the bell from attendee status 'invited', never gated on requiresRsvp or event visibility.
+- [Calendar keepPreviousData race](calendar-keeppreviousdata-race.md) — deep-link "Event not found" false negative; gate "data done" checks on isFetching, not just isLoading.

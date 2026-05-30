@@ -106,6 +106,7 @@ export default function Dashboard() {
   const { 
     entries, 
     isLoading, 
+    isFetching, 
     createEntry, 
     updateEntry, 
     deleteEntry, 
@@ -239,7 +240,7 @@ export default function Dashboard() {
   // Fallback timeout to clear pending event ID if not found after data loads
   useEffect(() => {
     // Wait for data to load and correct calendar to be displayed
-    if (pendingEventId && pendingEventUserId && !isLoading && !isFriendsLoading) {
+    if (pendingEventId && pendingEventUserId && !isLoading && !isFetching && !isFriendsLoading) {
       // Check if we're viewing the correct calendar
       const isCorrectCalendar = pendingEventUserId === user?.id 
         ? !selectedFriend 
@@ -261,7 +262,7 @@ export default function Dashboard() {
         return () => clearTimeout(timeout);
       }
     }
-  }, [pendingEventId, pendingEventUserId, isLoading, isFriendsLoading, user?.id, selectedFriend]);
+  }, [pendingEventId, pendingEventUserId, isLoading, isFetching, isFriendsLoading, user?.id, selectedFriend]);
 
   const handleTodayEventClick = (eventId: number, eventDate: Date, eventUserId: string, entryType: string) => {
     // Navigate to the event's date

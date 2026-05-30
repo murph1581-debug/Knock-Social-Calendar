@@ -18,7 +18,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
 
   const queryKey = [api.calendar.list.path, userId, start, end].filter(Boolean);
 
-  const { data: rawEntries = [], isLoading } = useQuery({
+  const { data: rawEntries = [], isLoading, isFetching } = useQuery({
     queryKey,
     queryFn: async () => {
       let url = api.calendar.list.path;
@@ -271,6 +271,7 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   return {
     entries,
     isLoading,
+    isFetching,
     createEntry: createMutation.mutate,
     updateEntry: updateMutation.mutate,
     deleteEntry: deleteMutation.mutate,

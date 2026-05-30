@@ -750,7 +750,6 @@ export class DatabaseStorage implements IStorage {
     // Get all friends
     const friendsList = await this.getFriendships(userId);
     const friendIds = friendsList.map(f => f.friend.id);
-    if (friendIds.length === 0) return [];
 
     // Get groups the user belongs to
     const userGroups = await db.select({ groupId: friendGroupMembers.groupId })
@@ -758,10 +757,10 @@ export class DatabaseStorage implements IStorage {
       .where(eq(friendGroupMembers.friendId, userId));
     const userGroupIds = userGroups.map(g => g.groupId);
 
-    // Get all calendar entries from friends
-    const allFriendEntries = await db.select()
-      .from(calendarEntries)
-      .where(inArray(calendarEntries.userId, friendIds));
+    // Get all calendar entries from friends (specifically-shared events).
+    const allFriendEntries = friendIds.length > 0
+      ? await db.select().from(calendarEntries).where(inArray(calendarEntries.userId, friendIds))
+      : [];
 
     // Filter to only entries specifically shared (not all_friends visibility)
     const specificEntries = allFriendEntries.filter(e => {
@@ -772,6 +771,24 @@ export class DatabaseStorage implements IStorage {
       if (e.visibility === 'specific_group' && e.visibleToGroupId && userGroupIds.includes(e.visibleToGroupId)) return true;
       return false;
     });
+
+    // Also include any event this user was personally invited to (attendee
+    // status 'invited'), regardless of the event's visibility. This covers
+    // invites to "all friends can see" events, which the visibility filter
+    // above intentionally skips but which still warrant a bell notification.
+    const invitedRows = await db.select({ entryId: eventAttendees.entryId })
+      .from(eventAttendees)
+      .where(and(eq(eventAttendees.userId, userId), eq(eventAttendees.status, 'invited')));
+    const alreadyIncluded = new Set(specificEntries.map(e => e.id));
+    const missingInvitedIds = invitedRows
+      .map(r => r.entryId)
+      .filter(id => !alreadyIncluded.has(id));
+    if (missingInvitedIds.length > 0) {
+      const invitedEntries = await db.select()
+        .from(calendarEntries)
+        .where(inArray(calendarEntries.id, missingInvitedIds));
+      specificEntries.push(...invitedEntries.filter(e => e.type === 'event'));
+    }
 
     // Get full entry responses with host and attendees
     return Promise.all(specificEntries.map(async (entry) => {
