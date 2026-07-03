@@ -1,0 +1,16 @@
+One thing worth flagging: this package.json shows @capacitor/android and @capacitor/core, not Expo. That's a different mobile wrapper technology than what I had on file for the Knock mobile build (which I understood to be Expo-based, for the pending Apple Sign In task). Worth double-checking — is this Knock-Social-Calendar folder the same project as the Expo one at C:\Users\murph\knock, or is this a separate/renamed version? That matters for where the Apple Sign In work needs to happen next.
+For the Play Console questionnaire itself, based on this: you can confidently answer no third-party data sharing, with collected data limited to personal info (name/email), photos, and app activity (calendar/event data) — all first-party, all going to your own backend.Well when I did the app store for apple setup the project lives on my laptop. So it was different folder name. But for all of the play store setup I have been doing it on my desktop. I'm not sure if that's what you're asking or not, but that would explain why there are two different namesReconciled separate project locations and distinct tech stacksReconciled separate project locations and distinct tech stacksThat actually explains a lot — but it also raises something important to flag clearly:
+This isn't just a different folder name, it's a different tech stack. The laptop project (Expo, at C:\Users\murph\knock) and this desktop project (Capacitor, Knock-Social-Calendar) are two different mobile wrapping approaches around what's probably the same underlying knockcalendar.com backend/webapp. Expo and Capacitor don't share code — they're separate build pipelines with separate native projects.
+So the real question is: which one is the actual app you submitted to Apple, and which one are you submitting to Google Play?
+A few possibilities:
+
+You started with Expo on the laptop for iOS, then at some point moved to Capacitor on the desktop for Android (maybe Replit's agent set up Capacitor without you realizing it's a different framework than Expo)
+These are genuinely two parallel, independently-maintained builds
+One of these is stale/abandoned and the other is the "real" current one
+
+This matters a lot for two reasons:
+
+The Play Store data safety answers need to reflect what's actually in the app you're submitting — and Capacitor apps can have different plugins/permissions than Expo apps, so it's worth confirming this Knock-Social-Calendar folder is really what's being built for Android.
+The pending Apple Sign In task (installing expo-apple-authentication, editing app.json) only makes sense on the Expo project. If Android is now on Capacitor, that task doesn't transfer over here — Capacitor has its own way of adding Apple/Google Sign In.
+
+Can you check: does this desktop Knock-Social-Calendar\android folder look like a native Android project that got built and published already, or is this newer than what went to Apple? Do you know if Replit's agent switched frameworks at some point?
