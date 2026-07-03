@@ -524,7 +524,54 @@ export async function seedKnockDemoData(): Promise<string[]> {
   await addEntry({ type: "available", title: "available", start: d(13,11), end: d(13,14), openToJoin: true });
   await addEntry({ type: "event", title: "Movie Night", start: d(13,19), end: d(13,21,30), location: "The Landmark" });
 
-  log.push(`Created 2 weeks of events for knock-demo`);
+  // ── WEEK 3 ─────────────────────────────────────────────────────────────────
+  // (days 14–20) — ensures a full 2 weeks of future content no matter what
+  // day of the week the seed runs.
+
+  // Monday (day 14)
+  await addEntry({ type: "available", title: "available", start: d(14,8), end: d(14,10), openToJoin: true });
+  await addEntry({ type: "event", title: "Team Standup", start: d(14,9), end: d(14,9,30), location: "Zoom" });
+  const coffeeW3 = await addEntry({ type: "event", title: "Coffee with Emma", start: d(14,10), end: d(14,11), location: "Verve Coffee" });
+  await addFriend(coffeeW3.id, emmaId);
+  await addEntry({ type: "available", title: "available", start: d(14,17), end: d(14,19), openToJoin: true });
+
+  // Tuesday (day 15)
+  await addEntry({ type: "event", title: "Yoga Class", start: d(15,7), end: d(15,8), location: "Core Power Yoga" });
+  await addEntry({ type: "available", title: "available", start: d(15,12), end: d(15,14), openToJoin: true });
+  const tacoTuesday = await addEntry({ type: "event", title: "Taco Tuesday", start: d(15,18,30), end: d(15,20), location: "Guisados", openToJoin: true });
+  await addFriend(tacoTuesday.id, bobId);
+  await addFriend(tacoTuesday.id, carolId);
+
+  // Wednesday (day 16)
+  await addEntry({ type: "available", title: "available", start: d(16,9), end: d(16,11), openToJoin: true });
+  const lunchW3 = await addEntry({ type: "event", title: "Lunch with Alice", start: d(16,12), end: d(16,13), location: "Erewhon" });
+  await addFriend(lunchW3.id, aliceId);
+  await addEntry({ type: "event", title: "Gym", start: d(16,17,30), end: d(16,19), location: "LA Fitness" });
+
+  // Thursday (day 17)
+  await addEntry({ type: "available", title: "available", start: d(17,10), end: d(17,13), openToJoin: true });
+  const trivia = await addEntry({ type: "event", title: "Trivia Night", start: d(17,19), end: d(17,21), location: "The Roost", openToJoin: true });
+  await addFriend(trivia.id, bobId);
+  await addFriend(trivia.id, davidId);
+
+  // Friday (day 18)
+  await addEntry({ type: "available", title: "available", start: d(18,8), end: d(18,12), openToJoin: true });
+  const gameNightW3 = await addEntry({ type: "event", title: "Game Night", start: d(18,19), end: d(18,22), location: "David's place" });
+  await addFriend(gameNightW3.id, davidId);
+  await addFriend(gameNightW3.id, emmaId);
+  await addFriend(gameNightW3.id, carolId);
+
+  // Saturday (day 19)
+  const beachDay = await addEntry({ type: "event", title: "Beach Day", start: d(19,10), end: d(19,15), location: "Santa Monica Beach", openToJoin: true });
+  await addFriend(beachDay.id, aliceId);
+  await addFriend(beachDay.id, bobId);
+  await addEntry({ type: "available", title: "available", start: d(19,17), end: d(19,20), openToJoin: true });
+
+  // Sunday (day 20)
+  await addEntry({ type: "available", title: "available", start: d(20,10), end: d(20,13), openToJoin: true });
+  await addEntry({ type: "event", title: "Sunday Roast", start: d(20,17), end: d(20,19,30), location: "Home" });
+
+  log.push(`Created 3 weeks of events for knock-demo`);
 
   // ── Friend calendar entries ─────────────────────────────────────────────────
   // So the demo user can browse friends' calendars during the App Store review
@@ -549,6 +596,13 @@ export async function seedKnockDemoData(): Promise<string[]> {
         { dayOff: 10, sh: 14, eh: 16, type: "event", title: "Gallery Visit", loc: "LACMA" },
         { dayOff: 11, sh: 18, eh: 21, type: "event", title: "Rooftop Drinks", loc: "The NoMad Hotel" },
         { dayOff: 12, sh: 10, eh: 12, type: "event", title: "Saturday Brunch", loc: "République" },
+        { dayOff: 14, sh: 6, eh: 7, type: "event", title: "Morning Pilates", loc: "Studio B" },
+        { dayOff: 15, sh: 14, eh: 17, type: "available", title: "available" },
+        { dayOff: 16, sh: 18, eh: 20, type: "event", title: "Book Club", loc: "Barnes & Noble" },
+        { dayOff: 17, sh: 9, eh: 12, type: "available", title: "available" },
+        { dayOff: 18, sh: 19, eh: 21, type: "event", title: "Dinner with friends", loc: "Bavel" },
+        { dayOff: 19, sh: 10, eh: 12, type: "available", title: "available" },
+        { dayOff: 20, sh: 15, eh: 18, type: "available", title: "available" },
       ],
     },
     {
@@ -566,6 +620,13 @@ export async function seedKnockDemoData(): Promise<string[]> {
         { dayOff: 10, sh: 18, eh: 20, type: "event", title: "Trivia Night", loc: "The Roost" },
         { dayOff: 11, sh: 14, eh: 17, type: "available", title: "available" },
         { dayOff: 12, sh: 10, eh: 14, type: "event", title: "Farmers Market", loc: "Hollywood Farmers Market" },
+        { dayOff: 14, sh: 7, eh: 8, type: "event", title: "Morning Run", loc: "Griffith Park" },
+        { dayOff: 15, sh: 9, eh: 12, type: "available", title: "available" },
+        { dayOff: 16, sh: 18, eh: 20, type: "event", title: "Climbing Gym", loc: "Sender One" },
+        { dayOff: 17, sh: 12, eh: 14, type: "available", title: "available" },
+        { dayOff: 18, sh: 17, eh: 19, type: "available", title: "available" },
+        { dayOff: 19, sh: 8, eh: 12, type: "event", title: "Hiking Trip", loc: "Eaton Canyon" },
+        { dayOff: 20, sh: 14, eh: 16, type: "available", title: "available" },
       ],
     },
     {
@@ -583,6 +644,13 @@ export async function seedKnockDemoData(): Promise<string[]> {
         { dayOff: 10, sh: 13, eh: 16, type: "available", title: "available" },
         { dayOff: 11, sh: 19, eh: 22, type: "event", title: "Concert", loc: "Hollywood Bowl" },
         { dayOff: 12, sh: 9, eh: 12, type: "event", title: "Yoga Retreat", loc: "Malibu" },
+        { dayOff: 14, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
+        { dayOff: 15, sh: 12, eh: 14, type: "available", title: "available" },
+        { dayOff: 16, sh: 18, eh: 20, type: "event", title: "Pottery Class", loc: "LA Pottery" },
+        { dayOff: 17, sh: 14, eh: 16, type: "available", title: "available" },
+        { dayOff: 18, sh: 16, eh: 18, type: "available", title: "available" },
+        { dayOff: 19, sh: 11, eh: 14, type: "event", title: "Cooking Class", loc: "Sur La Table" },
+        { dayOff: 20, sh: 10, eh: 13, type: "available", title: "available" },
       ],
     },
     {
@@ -601,6 +669,13 @@ export async function seedKnockDemoData(): Promise<string[]> {
         { dayOff: 10, sh: 7, eh: 8, type: "event", title: "Morning Swim", loc: "Culver City Plunge" },
         { dayOff: 11, sh: 9, eh: 12, type: "available", title: "available" },
         { dayOff: 12, sh: 8, eh: 12, type: "event", title: "Golf", loc: "Rancho Park Golf" },
+        { dayOff: 14, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
+        { dayOff: 15, sh: 12, eh: 13, type: "available", title: "available" },
+        { dayOff: 16, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
+        { dayOff: 17, sh: 17, eh: 19, type: "event", title: "Soccer", loc: "Exposition Park" },
+        { dayOff: 18, sh: 9, eh: 12, type: "available", title: "available" },
+        { dayOff: 19, sh: 8, eh: 11, type: "event", title: "Tennis", loc: "Griffith Park Courts" },
+        { dayOff: 20, sh: 14, eh: 17, type: "available", title: "available" },
       ],
     },
     {
@@ -619,6 +694,13 @@ export async function seedKnockDemoData(): Promise<string[]> {
         { dayOff: 10, sh: 19, eh: 21, type: "event", title: "Dinner with friends", loc: "Bestia" },
         { dayOff: 11, sh: 10, eh: 14, type: "available", title: "available" },
         { dayOff: 12, sh: 11, eh: 13, type: "event", title: "Brunch", loc: "Sqirl" },
+        { dayOff: 14, sh: 9, eh: 11, type: "available", title: "available" },
+        { dayOff: 15, sh: 7, eh: 8, type: "event", title: "Pilates Class", loc: "Studio 10" },
+        { dayOff: 16, sh: 15, eh: 18, type: "available", title: "available" },
+        { dayOff: 17, sh: 17, eh: 19, type: "event", title: "Spin Class", loc: "SoulCycle" },
+        { dayOff: 18, sh: 12, eh: 14, type: "available", title: "available" },
+        { dayOff: 19, sh: 19, eh: 21, type: "event", title: "Dinner with friends", loc: "Bestia" },
+        { dayOff: 20, sh: 13, eh: 16, type: "available", title: "available" },
       ],
     },
   ];
