@@ -17,3 +17,9 @@ id = "l0xsKYL027Yd-8IqtCXcR"
 uri = "file://attached_assets/image_1775018725422.png"
 type = "image"
 title = "Knock App Logo"
+
+[[outputs]]
+id = "MkDiJS4-1bBymGmSMX5MW"
+uri = "file://client/public/knock-sound.mp3"
+type = "audio"
+title = "knock-sound.mp3 (for your Capacitor public folder)"
