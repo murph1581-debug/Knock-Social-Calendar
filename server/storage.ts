@@ -1,7 +1,7 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
-  type User, type Friendship, type CalendarEntry, type EventAttendee, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage, type FriendRecommendation, type FriendRecommendationResponse,
+  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
+  type User, type Friendship, type CalendarEntry, type EventAttendee, type EventShare, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage, type FriendRecommendation, type FriendRecommendationResponse,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
   type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem
 } from "@shared/schema";
@@ -43,6 +43,13 @@ export interface IStorage {
   deleteCalendarEntryWithFutureRecurrences(id: number, userId: string): Promise<void>;
   getCalendarEntry(id: number): Promise<CalendarEntryResponse | undefined>;
   
+  // Visibility (visible = joinable)
+  canViewerSeeEntry(entry: CalendarEntry, viewerId: string): Promise<boolean>;
+
+  // Event shares - guest extends event visibility to their own friends
+  createEventShare(entryId: number, sharedByUserId: string, friendIds: string[]): Promise<EventShare>;
+  getEventShareForUser(entryId: number, sharedByUserId: string): Promise<EventShare | undefined>;
+
   // Attendees/Invites
   joinEvent(entryId: number, userId: string, status: "going" | "maybe" | "invited"): Promise<EventAttendee>;
   leaveEvent(entryId: number, userId: string): Promise<void>;
@@ -398,11 +405,19 @@ export class DatabaseStorage implements IStorage {
         .where(eq(eventAttendees.userId, viewerId));
       const viewerAttendingEntryIds = viewerAttendingEntries.map(a => a.entryId);
 
+      // Shares that grant this viewer visibility (a guest shared the event with them).
+      // Only shares that are still valid (host allows sharing, sharer still attending) count.
+      let sharedWithViewerEntryIds: number[] = [];
+      if (entries.length > 0) {
+        sharedWithViewerEntryIds = await this.getValidShareEntryIdsForViewer(viewerId, entries.map(e => e.id));
+      }
+
       entries = entries.filter(e => {
         // Private events are never visible to anyone but the owner
         if (e.visibility === 'only_me') return false;
-        // Unavailable blocks are always private — friends see a blank space
-        if (e.type === 'unavailable') return false;
+        // Block Out entries show to friends as a detail-less "Unavailable" block
+        // (masked during processing below); hidden entirely if viewer is muted
+        if (e.type === 'unavailable') return !isViewerMutedByOwner;
         // If owner has muted the viewer, restrict visibility with two exceptions:
         // 1. Events the viewer is actively attending (going/maybe) — shared attendance
         // 2. Events the owner specifically invited the viewer to — explicit invite overrides mute
@@ -413,6 +428,8 @@ export class DatabaseStorage implements IStorage {
         }
         // If viewer is an attendee of this event, they can always see it
         if (viewerAttendingEntryIds.includes(e.id)) return true;
+        // A guest shared this event with the viewer
+        if (sharedWithViewerEntryIds.includes(e.id)) return true;
         if (e.visibility === 'all_friends') return true;
         if (e.visibility === 'specific_group' && e.visibleToGroupId && viewerGroupIds.includes(e.visibleToGroupId)) return true;
         if (e.visibility === 'specific_friends' && e.visibleToFriendIds && e.visibleToFriendIds.includes(viewerId)) return true;
@@ -438,20 +455,36 @@ export class DatabaseStorage implements IStorage {
         .from(calendarEntries)
         .where(inArray(calendarEntries.id, newEntryIds));
       
-      // If viewing someone else's calendar, only show events where the viewer is also invited/attending
+      // If viewing someone else's calendar, only show events where the viewer is also
+      // invited/attending, or where a guest shared the event with the viewer
       if (userId !== viewerId) {
         const viewerAttendances = await db.select({ entryId: eventAttendees.entryId })
           .from(eventAttendees)
           .where(eq(eventAttendees.userId, viewerId));
         const viewerAttendedIds = viewerAttendances.map(a => a.entryId);
-        
-        // Filter to only include events where viewer is host or also invited
+
+        const attendedSharedIds = await this.getValidShareEntryIdsForViewer(viewerId, newEntryIds);
+
+        // Filter to only include events where viewer is host, also invited, or shared-with
         const visibleAttendedEntries = attendedEntries.filter(e => 
-          e.userId === viewerId || viewerAttendedIds.includes(e.id)
+          e.userId === viewerId || viewerAttendedIds.includes(e.id) || attendedSharedIds.includes(e.id)
         );
         entries = [...entries, ...visibleAttendedEntries];
       } else {
         entries = [...entries, ...attendedEntries];
+      }
+    }
+
+    // When viewing own calendar, also include events a friend shared with the viewer
+    // (so shared events appear on the recipient's calendar as promised in the UI)
+    if (userId === viewerId) {
+      const sharedEntryIds = await this.getValidShareEntryIdsForViewer(viewerId);
+      const missingSharedIds = sharedEntryIds.filter(id => !entries.some(e => e.id === id));
+      if (missingSharedIds.length > 0) {
+        const sharedEntries = await db.select()
+          .from(calendarEntries)
+          .where(inArray(calendarEntries.id, missingSharedIds));
+        entries = [...entries, ...sharedEntries.filter(e => e.type === 'event' && e.visibility !== 'only_me')];
       }
     }
 
@@ -487,15 +520,21 @@ export class DatabaseStorage implements IStorage {
       const viewerAttendance = attendees.find(a => a.userId === viewerId);
       const isAttendee = !!viewerAttendance;
       const viewerAttendanceStatus = viewerAttendance?.status as "going" | "maybe" | "invited" | "requested" | null || null;
-      
-      // Check if event has any attendees at all (invited, going, maybe, requested)
-      const hasAnyAttendees = attendees.length > 0;
-      
-      // If event has attendees and viewer is not host/attendee, hide it completely
-      // UNLESS the event is open to join - then friends can see it
-      // Events are only visible to specific attendees, not shown as "Busy" to non-invitees
-      if (!isHost && !isAttendee && hasAnyAttendees && entry.type === 'event' && !entry.openToJoin) {
-        continue; // Skip this event
+
+      // Block Out entries are shown to friends as a masked, detail-less "Unavailable" block
+      if (entry.type === 'unavailable' && !isHost) {
+        processedEntries.push({
+          ...entry,
+          title: 'Unavailable',
+          description: null,
+          location: null,
+          host: host!,
+          attendees: [],
+          isAttendee: false,
+          viewerAttendanceStatus: null,
+          isMasked: true,
+        });
+        continue;
       }
       
       // For available slots viewed by someone other than the owner, subtract accepted hangout times
@@ -568,6 +607,122 @@ export class DatabaseStorage implements IStorage {
       return { ...att, user: user! };
     }));
     return { ...entry, host: host!, attendees: attendeesWithUsers };
+  }
+
+  // A share only grants access while the host still allows guest sharing AND the
+  // sharer is still the host or an active (going/maybe) attendee of the event.
+  private async getValidShareEntryIdsForViewer(viewerId: string, entryIds?: number[]): Promise<number[]> {
+    let shareRows;
+    if (entryIds) {
+      if (entryIds.length === 0) return [];
+      shareRows = await db.select().from(eventShares).where(inArray(eventShares.entryId, entryIds));
+    } else {
+      shareRows = await db.select().from(eventShares);
+    }
+    const relevant = shareRows.filter(s => s.sharedWithFriendIds?.includes(viewerId));
+    if (relevant.length === 0) return [];
+
+    const relEntryIds = Array.from(new Set(relevant.map(s => s.entryId)));
+    const entryRows = await db.select()
+      .from(calendarEntries)
+      .where(inArray(calendarEntries.id, relEntryIds));
+    const entryById = new Map(entryRows.map(e => [e.id, e]));
+
+    const valid = new Set<number>();
+    for (const share of relevant) {
+      if (valid.has(share.entryId)) continue;
+      const entry = entryById.get(share.entryId);
+      if (!entry || !entry.allowGuestsToShare) continue;
+      if (entry.userId !== share.sharedByUserId) {
+        const [sharerAttendance] = await db.select()
+          .from(eventAttendees)
+          .where(and(
+            eq(eventAttendees.entryId, share.entryId),
+            eq(eventAttendees.userId, share.sharedByUserId),
+            or(eq(eventAttendees.status, 'going'), eq(eventAttendees.status, 'maybe'))
+          ))
+          .limit(1);
+        if (!sharerAttendance) continue;
+      }
+      valid.add(share.entryId);
+    }
+    return Array.from(valid);
+  }
+
+  // Unified visibility check: "can see = can join". Used to authorize joins/shares.
+  async canViewerSeeEntry(entry: CalendarEntry, viewerId: string): Promise<boolean> {
+    if (entry.userId === viewerId) return true;
+
+    // Attendee (any status) can always see the event
+    const [attendance] = await db.select()
+      .from(eventAttendees)
+      .where(and(eq(eventAttendees.entryId, entry.id), eq(eventAttendees.userId, viewerId)))
+      .limit(1);
+    if (attendance) return true;
+
+    if (entry.visibility === 'only_me') return false;
+
+    // A guest shared this event with the viewer — only counts while the share is
+    // still valid (host allows guest sharing and the sharer still qualifies)
+    const validSharedIds = await this.getValidShareEntryIdsForViewer(viewerId, [entry.id]);
+    if (validSharedIds.includes(entry.id)) return true;
+
+    // All other paths require an accepted, non-muted friendship with the host
+    const [friendship] = await db.select()
+      .from(friendships)
+      .where(or(
+        and(eq(friendships.requesterId, entry.userId), eq(friendships.receiverId, viewerId)),
+        and(eq(friendships.requesterId, viewerId), eq(friendships.receiverId, entry.userId))
+      ))
+      .limit(1);
+    if (!friendship || friendship.status !== 'accepted') return false;
+    const isViewerMutedByOwner = friendship.requesterId === entry.userId
+      ? (friendship.requesterMuted ?? false)
+      : (friendship.receiverMuted ?? false);
+
+    if (entry.visibility === 'specific_friends') {
+      return entry.visibleToFriendIds?.includes(viewerId) ?? false;
+    }
+    if (isViewerMutedByOwner) return false;
+    if (entry.visibility === 'all_friends') return true;
+    if (entry.visibility === 'specific_group' && entry.visibleToGroupId) {
+      const [member] = await db.select()
+        .from(friendGroupMembers)
+        .where(and(
+          eq(friendGroupMembers.groupId, entry.visibleToGroupId),
+          eq(friendGroupMembers.friendId, viewerId)
+        ))
+        .limit(1);
+      return !!member;
+    }
+    return false;
+  }
+
+  async createEventShare(entryId: number, sharedByUserId: string, friendIds: string[]): Promise<EventShare> {
+    const [existing] = await db.select()
+      .from(eventShares)
+      .where(and(eq(eventShares.entryId, entryId), eq(eventShares.sharedByUserId, sharedByUserId)))
+      .limit(1);
+    if (existing) {
+      const merged = Array.from(new Set([...(existing.sharedWithFriendIds || []), ...friendIds]));
+      const [updated] = await db.update(eventShares)
+        .set({ sharedWithFriendIds: merged })
+        .where(eq(eventShares.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(eventShares)
+      .values({ entryId, sharedByUserId, sharedWithFriendIds: friendIds })
+      .returning();
+    return created;
+  }
+
+  async getEventShareForUser(entryId: number, sharedByUserId: string): Promise<EventShare | undefined> {
+    const [share] = await db.select()
+      .from(eventShares)
+      .where(and(eq(eventShares.entryId, entryId), eq(eventShares.sharedByUserId, sharedByUserId)))
+      .limit(1);
+    return share;
   }
 
   async createCalendarEntry(entryData: CreateCalendarEntryRequest & { userId: string }): Promise<CalendarEntryResponse> {

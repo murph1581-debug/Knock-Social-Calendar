@@ -419,8 +419,14 @@ export async function registerRoutes(
     const entry = await storage.getCalendarEntry(Number(id));
     if (!entry) return res.status(404).json({ message: "Entry not found" });
 
-    if (!entry.openToJoin) {
-      return res.status(400).json({ message: "This event is not open to join" });
+    if (entry.type === 'unavailable') {
+      return res.status(400).json({ message: "This time is blocked out and can't be joined" });
+    }
+
+    // Unified model: if you can see the event, you can join it
+    const canSee = await storage.canViewerSeeEntry(entry, userId);
+    if (!canSee) {
+      return res.status(403).json({ message: "This event isn't visible to you" });
     }
 
     const attendee = await storage.joinEvent(Number(id), userId, status);
@@ -449,6 +455,42 @@ export async function registerRoutes(
     
     await storage.leaveEvent(Number(id), userId);
     res.json({ message: "Left event" });
+  });
+
+  // Guest shares an event with their own friends (host must allow it)
+  app.post(api.calendar.share.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { id } = req.params;
+    const { allFriends, friendIds } = api.calendar.share.input.parse(req.body);
+
+    const entry = await storage.getCalendarEntry(Number(id));
+    if (!entry) return res.status(404).json({ message: "Entry not found" });
+    if (entry.type !== 'event') {
+      return res.status(400).json({ message: "Only events can be shared" });
+    }
+
+    const isHost = entry.userId === userId;
+    if (!isHost && !entry.allowGuestsToShare) {
+      return res.status(403).json({ message: "The host hasn't allowed guests to share this event" });
+    }
+    const attendee = entry.attendees?.find(a => a.userId === userId && (a.status === 'going' || a.status === 'maybe'));
+    if (!isHost && !attendee) {
+      return res.status(403).json({ message: "Join the event before sharing it" });
+    }
+
+    // Only the sharer's accepted friends can be granted visibility
+    const myFriendships = await storage.getFriendships(userId);
+    const myFriendIds = myFriendships.map(f => f.friend.id);
+    const targetIds = allFriends
+      ? myFriendIds
+      : (friendIds || []).filter(fid => myFriendIds.includes(fid));
+
+    if (targetIds.length === 0) {
+      return res.status(400).json({ message: "No friends to share with" });
+    }
+
+    const share = await storage.createEventShare(Number(id), userId, targetIds);
+    res.json(share);
   });
 
   app.post(api.calendar.invite.path, isAuthenticated, async (req, res) => {

@@ -52,6 +52,8 @@ export const calendarEntries = pgTable("calendar_entries", {
   location: text("location"),
   // If true, friends can join this event (for 'event' type) or book this slot (for 'available' type)
   openToJoin: boolean("open_to_join").default(false),
+  // If true, joined guests may share (extend visibility of) this event with their own friends
+  allowGuestsToShare: boolean("allow_guests_to_share").default(false),
   // Visibility control
   visibility: text("visibility", { enum: ["all_friends", "specific_group", "specific_friends", "only_me"] }).notNull().default("all_friends"),
   visibleToGroupId: integer("visible_to_group_id").references(() => friendGroups.id),
@@ -73,6 +75,17 @@ export const eventAttendees = pgTable("event_attendees", {
   userId: varchar("user_id").notNull().references(() => users.id),
   // Status: going (Yes), maybe (Not sure), declined (No), invited (pending response), requested (asked to join open event)
   status: text("status", { enum: ["going", "maybe", "declined", "invited", "requested"] }).notNull().default("going"),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
+// Event shares - a joined guest extends an event's visibility to their own friends
+// (only allowed when the host set allowGuestsToShare on the entry)
+export const eventShares = pgTable("event_shares", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id").notNull().references(() => calendarEntries.id, { onDelete: 'cascade' }),
+  sharedByUserId: varchar("shared_by_user_id").notNull().references(() => users.id),
+  // Concrete list of the sharer's friends granted visibility (resolved at share time)
+  sharedWithFriendIds: text("shared_with_friend_ids").array().notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
 
@@ -190,6 +203,11 @@ export const insertEventAttendeeSchema = createInsertSchema(eventAttendees).omit
   createdAt: true 
 });
 
+export const insertEventShareSchema = createInsertSchema(eventShares).omit({
+  id: true,
+  createdAt: true
+});
+
 export const insertHangoutRequestSchema = createInsertSchema(hangoutRequests).omit({
   id: true,
   createdAt: true,
@@ -250,6 +268,8 @@ export type Friendship = typeof friendships.$inferSelect;
 export type FriendGroup = typeof friendGroups.$inferSelect;
 export type CalendarEntry = typeof calendarEntries.$inferSelect;
 export type EventAttendee = typeof eventAttendees.$inferSelect;
+export type EventShare = typeof eventShares.$inferSelect;
+export type InsertEventShare = z.infer<typeof insertEventShareSchema>;
 export type HangoutRequest = typeof hangoutRequests.$inferSelect;
 export type InsertHangoutRequest = z.infer<typeof insertHangoutRequestSchema>;
 export type EventChangeNotification = typeof eventChangeNotifications.$inferSelect;

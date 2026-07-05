@@ -81,9 +81,9 @@ export function FriendKnockboardSheet({
           }
           return false;
         } else {
-          // Friend view: events open to join or user is attendee, plus availability
+          // Friend view: any visible event is joinable, plus availability
           if (e.type === "available") return true;
-          if (e.type === "event") return e.openToJoin || e.isAttendee;
+          if (e.type === "event") return true;
           return false;
         }
       })
@@ -256,7 +256,7 @@ function EntryCard({
           )}
         </div>
 
-        {entry.openToJoin && !isAvailable && (
+        {!isAvailable && entry.type === "event" && !entry.isAttendee && (
           <Badge className="text-xs px-1.5 py-0 h-5 flex-shrink-0 bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300 border-0">
             Open
           </Badge>

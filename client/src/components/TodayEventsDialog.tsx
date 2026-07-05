@@ -245,10 +245,8 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
     if (event.viewerAttendanceStatus === 'invited') {
       return { label: "Invited", color: "bg-purple-500 text-white" };
     }
-    if (event.openToJoin) {
-      return { label: "Open to Join", color: "bg-blue-500 text-white" };
-    }
-    return { label: "Friend's Event", color: "bg-gray-400 text-white" };
+    // Unified model: any friend's event you can see is open to join
+    return { label: "Open to Join", color: "bg-blue-500 text-white" };
   };
 
   const LocalEventCard = ({ event }: { event: LocalEvent }) => (

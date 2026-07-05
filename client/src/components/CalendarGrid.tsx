@@ -599,14 +599,11 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
       case "unavailable":
         return "bg-rose-100 dark:bg-rose-900 border-rose-300 dark:border-rose-700 text-rose-900 dark:text-rose-100 opacity-80";
       case "event":
+        // Unified model: any visible event is joinable, so all events use the full-color style
         if (hasFriendGoing) {
-          return openToJoin
-            ? "bg-orange-100 dark:bg-orange-900 border-2 border-purple-400 dark:border-purple-500 text-orange-900 dark:text-orange-100 hover:bg-orange-200 dark:hover:bg-orange-800"
-            : "bg-orange-50 dark:bg-orange-950 border-2 border-purple-400 dark:border-purple-500 text-orange-800 dark:text-orange-200";
+          return "bg-orange-100 dark:bg-orange-900 border-2 border-purple-400 dark:border-purple-500 text-orange-900 dark:text-orange-100 hover:bg-orange-200 dark:hover:bg-orange-800";
         }
-        return openToJoin 
-          ? "bg-orange-100 dark:bg-orange-900 border-orange-300 dark:border-orange-700 text-orange-900 dark:text-orange-100 hover:bg-orange-200 dark:hover:bg-orange-800" 
-          : "bg-orange-50 dark:bg-orange-950 border-orange-200 dark:border-orange-800 text-orange-800 dark:text-orange-200";
+        return "bg-orange-100 dark:bg-orange-900 border-orange-300 dark:border-orange-700 text-orange-900 dark:text-orange-100 hover:bg-orange-200 dark:hover:bg-orange-800";
       default:
         return "bg-gray-100 dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-900 dark:text-gray-100";
     }
@@ -1201,7 +1198,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                         {entry.location}
                       </div>
                     )}
-                    {entry.type === 'event' && entry.openToJoin && !entry.isMasked && (
+                    {entry.type === 'event' && !entry.isMasked && (
                       <div className="absolute bottom-0.5 md:bottom-1 right-0.5 md:right-1">
                          <div className="bg-white/30 dark:bg-black/30 backdrop-blur rounded-full px-1 py-0.5 text-[8px] md:text-[10px] flex items-center gap-0.5">
                            <Users className="w-2 md:w-2.5 h-2 md:h-2.5" />

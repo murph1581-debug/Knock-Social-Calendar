@@ -547,6 +547,7 @@ export async function seedKnockDemoData(): Promise<string[]> {
   const lunchW3 = await addEntry({ type: "event", title: "Lunch with Alice", start: d(16,12), end: d(16,13), location: "Erewhon" });
   await addFriend(lunchW3.id, aliceId);
   await addEntry({ type: "event", title: "Gym", start: d(16,17,30), end: d(16,19), location: "LA Fitness" });
+  await addEntry({ type: "unavailable", title: "Dentist Appointment", start: d(16,14), end: d(16,15) });
 
   // Thursday (day 17)
   await addEntry({ type: "available", title: "available", start: d(17,10), end: d(17,13), openToJoin: true });
@@ -576,7 +577,7 @@ export async function seedKnockDemoData(): Promise<string[]> {
   // ── Friend calendar entries ─────────────────────────────────────────────────
   // So the demo user can browse friends' calendars during the App Store review
 
-  type FriendEv = { dayOff: number; sh: number; sm?: number; eh: number; em?: number; type: "available"|"event"|"unavailable"; title: string; loc?: string };
+  type FriendEv = { dayOff: number; sh: number; sm?: number; eh: number; em?: number; type: "available"|"event"|"unavailable"; title: string; loc?: string; share?: boolean };
 
   const friendSchedules: { userId: string; events: FriendEv[] }[] = [
     {
@@ -611,11 +612,11 @@ export async function seedKnockDemoData(): Promise<string[]> {
         { dayOff: 0, sh: 7, eh: 8, type: "event", title: "Morning Run", loc: "Griffith Park" },
         { dayOff: 1, sh: 9, eh: 12, type: "available", title: "available" },
         { dayOff: 2, sh: 12, eh: 13, type: "event", title: "Team Lunch", loc: "Sweetgreen" },
-        { dayOff: 3, sh: 18, eh: 21, type: "event", title: "Brewery Tour", loc: "Angel City Brewery" },
+        { dayOff: 3, sh: 18, eh: 21, type: "event", title: "Brewery Tour", loc: "Angel City Brewery", share: true },
         { dayOff: 4, sh: 9, eh: 12, type: "available", title: "available" },
         { dayOff: 5, sh: 8, eh: 12, type: "event", title: "Hiking Trip", loc: "Echo Mountain" },
         { dayOff: 7, sh: 7, eh: 8, type: "event", title: "Morning Run", loc: "Griffith Park" },
-        { dayOff: 8, sh: 10, eh: 11, type: "event", title: "Dentist", loc: "Dr. Smith" },
+        { dayOff: 8, sh: 10, eh: 11, type: "unavailable", title: "Dentist", loc: "Dr. Smith" },
         { dayOff: 9, sh: 12, eh: 13, type: "available", title: "available" },
         { dayOff: 10, sh: 18, eh: 20, type: "event", title: "Trivia Night", loc: "The Roost" },
         { dayOff: 11, sh: 14, eh: 17, type: "available", title: "available" },
@@ -635,14 +636,14 @@ export async function seedKnockDemoData(): Promise<string[]> {
         { dayOff: 0, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
         { dayOff: 1, sh: 14, eh: 16, type: "available", title: "available" },
         { dayOff: 2, sh: 19, eh: 21, type: "event", title: "Game Night", loc: "Home" },
-        { dayOff: 3, sh: 12, eh: 13, type: "event", title: "Working Lunch", loc: "Office" },
+        { dayOff: 3, sh: 12, eh: 13, type: "unavailable", title: "Working Lunch", loc: "Office" },
         { dayOff: 4, sh: 16, eh: 18, type: "available", title: "available" },
         { dayOff: 5, sh: 11, eh: 14, type: "event", title: "Cooking Class", loc: "Sur La Table" },
         { dayOff: 7, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
         { dayOff: 8, sh: 12, eh: 14, type: "available", title: "available" },
         { dayOff: 9, sh: 18, eh: 20, type: "event", title: "Pottery Class", loc: "LA Pottery" },
         { dayOff: 10, sh: 13, eh: 16, type: "available", title: "available" },
-        { dayOff: 11, sh: 19, eh: 22, type: "event", title: "Concert", loc: "Hollywood Bowl" },
+        { dayOff: 11, sh: 19, eh: 22, type: "event", title: "Concert", loc: "Hollywood Bowl", share: true },
         { dayOff: 12, sh: 9, eh: 12, type: "event", title: "Yoga Retreat", loc: "Malibu" },
         { dayOff: 14, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
         { dayOff: 15, sh: 12, eh: 14, type: "available", title: "available" },
@@ -724,7 +725,9 @@ export async function seedKnockDemoData(): Promise<string[]> {
         startTime: start,
         endTime: end,
         location: ev.loc ?? null,
-        openToJoin: false,
+        // Unified model: visible = joinable, so friend events are open to join
+        openToJoin: ev.type === "event",
+        allowGuestsToShare: ev.type === "event" && !!ev.share,
         visibility: "all_friends",
       });
       friendEventCount++;

@@ -1,4 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
+import { useMutation } from "@tanstack/react-query";
+import { apiRequest } from "@/lib/queryClient";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -32,6 +34,7 @@ const eventFormSchema = z.object({
   location: z.string().optional(),
   type: z.enum(["available", "unavailable", "event"]),
   openToJoin: z.boolean().default(true),
+  allowGuestsToShare: z.boolean().default(false),
   startTime: z.string(),
   endTime: z.string(),
   visibility: z.enum(["all_friends", "specific_group", "specific_friends", "only_me"]).default("all_friends"),
@@ -42,7 +45,7 @@ const eventFormSchema = z.object({
   recurrenceDays: z.array(z.string()).optional().nullable(),
   recurrenceEndDate: z.string().optional().nullable(),
 }).refine((data) => {
-  if (data.type === "available") {
+  if (data.type === "available" || data.type === "unavailable") {
     return true;
   }
   return data.title && data.title.length > 0;
@@ -110,6 +113,8 @@ export function EventDialog({
   const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
   const [editingMessageText, setEditingMessageText] = useState("");
   const [showSendUpdatedDialog, setShowSendUpdatedDialog] = useState(false);
+  const [showShareDialog, setShowShareDialog] = useState(false);
+  const [shareFriendIds, setShareFriendIds] = useState<Set<string>>(new Set());
   const [pendingEditId, setPendingEditId] = useState<number | null>(null);
   const [pendingEditContent, setPendingEditContent] = useState("");
   const initialValuesRef = useRef<string>("");
@@ -124,6 +129,7 @@ export function EventDialog({
     defaultValues: {
       type: "event",
       openToJoin: true, // Default to true since default visibility is all_friends
+      allowGuestsToShare: false,
       title: "",
       description: "",
       location: "",
@@ -175,6 +181,7 @@ export function EventDialog({
           location: existingEvent.location || "",
           type: existingEvent.type as any,
           openToJoin: existingEvent.openToJoin || false,
+          allowGuestsToShare: (existingEvent as any).allowGuestsToShare || false,
           startTime: formattedStart,
           endTime: formattedEnd,
           visibility: existingEvent.visibility as any || "all_friends",
@@ -212,6 +219,7 @@ export function EventDialog({
           location: "",
           type: "event",
           openToJoin: true, // Default to true for events visible to all friends
+          allowGuestsToShare: false,
           startTime: format(start, "yyyy-MM-dd'T'HH:mm"),
           endTime: format(end, "yyyy-MM-dd'T'HH:mm"),
           visibility: "all_friends",
@@ -342,7 +350,12 @@ export function EventDialog({
     const inviteFriendIds = visibility === "only_me" ? [] : Array.from(invitedFriendIds);
     const submissionData = {
       ...values,
-      title: values.type === "available" ? "Available" : values.title,
+      title: values.type === "available"
+        ? "Available"
+        : values.type === "unavailable"
+          ? (values.title || "Unavailable")
+          : values.title,
+      allowGuestsToShare: values.type === "event" ? values.allowGuestsToShare : false,
       startTime: new Date(values.startTime).toISOString(),
       endTime: new Date(values.endTime).toISOString(),
       visibility,
@@ -370,6 +383,22 @@ export function EventDialog({
     }
   };
 
+
+  // Guest share — extends visibility of the event to the guest's own friends
+  const shareMutation = useMutation({
+    mutationFn: async (friendIds: string[]) => {
+      const res = await apiRequest("POST", `/api/calendar/${existingEvent?.id}/share`, { friendIds });
+      return res.json();
+    },
+    onSuccess: () => {
+      toast({ title: "Event shared with your friends!" });
+      setShowShareDialog(false);
+      setShareFriendIds(new Set());
+    },
+    onError: (err: any) => {
+      toast({ title: "Couldn't share event", description: err?.message, variant: "destructive" });
+    },
+  });
 
   const attendeeUserIds = existingEvent?.attendees?.map(a => a.userId) || [];
   const uninvitedFriends = friends.filter(f => !attendeeUserIds.includes(f.friend.id));
@@ -459,7 +488,33 @@ export function EventDialog({
                 >
                   Set Availability
                 </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    form.setValue("type", "unavailable");
+                    form.setValue("title", "Unavailable");
+                    form.setValue("openToJoin", false);
+                    setCurrentType("unavailable");
+                  }}
+                  className={cn(
+                    "flex-1 py-2 rounded-md text-sm font-medium transition-all",
+                    watchedType === "unavailable"
+                      ? "bg-background shadow-sm text-foreground"
+                      : "text-muted-foreground hover:text-foreground"
+                  )}
+                  data-testid="tab-type-unavailable"
+                  aria-pressed={watchedType === "unavailable"}
+                >
+                  Block Out
+                </button>
               </div>
+            )}
+
+            {/* Block Out explainer */}
+            {watchedType === "unavailable" && isOwner && (
+              <p className="text-xs text-muted-foreground -mt-2 px-1" data-testid="text-blockout-explainer">
+                Friends will only see this time as "Unavailable" — the title and details stay private to you.
+              </p>
             )}
 
             {/* Show title field only for non-available types */}
@@ -747,6 +802,100 @@ export function EventDialog({
                     </Dialog>
                   </div>
                 )}
+
+                {/* ===== SHARE WITH MY FRIENDS — guest extends visibility ===== */}
+                {existingEvent.type === 'event' && !isOwner && (existingEvent as any).allowGuestsToShare &&
+                  (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe') && (
+                  <div className="mt-3">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="w-full gap-2"
+                      onClick={() => { setShareFriendIds(new Set()); setShowShareDialog(true); }}
+                      data-testid="button-share-event"
+                    >
+                      <Send className="w-4 h-4" />
+                      Share with my friends
+                    </Button>
+                    <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
+                      <DialogContent
+                        className="z-[70] sm:max-w-[400px] max-h-[80vh] overflow-hidden flex flex-col"
+                        onOpenAutoFocus={(e) => e.preventDefault()}
+                      >
+                        <DialogHeader>
+                          <DialogTitle className="flex items-center gap-2">
+                            <Send className="w-5 h-5 text-muted-foreground" />
+                            Share this event
+                          </DialogTitle>
+                          <DialogDescription>
+                            The host allows guests to share. Friends you pick will see this event on their calendar and can join.
+                          </DialogDescription>
+                        </DialogHeader>
+                        <div className="flex-1 max-h-[45vh] overflow-y-auto space-y-1" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
+                          {friends.length === 0 ? (
+                            <p className="text-sm text-muted-foreground italic py-4 text-center">No friends to share with yet</p>
+                          ) : (
+                            friends.map(f => {
+                              if (!f?.friend?.id) return null;
+                              const friendId = f.friend.id;
+                              const name = f.friend.firstName
+                                || (f.friend.username ? `@${f.friend.username}` : null)
+                                || f.friend.email
+                                || "Friend";
+                              const checked = shareFriendIds.has(friendId);
+                              return (
+                                <label
+                                  key={friendId}
+                                  className="flex items-center gap-3 p-2.5 rounded-lg hover-elevate cursor-pointer border"
+                                  data-testid={`share-friend-${friendId}`}
+                                >
+                                  <Checkbox
+                                    checked={checked}
+                                    onCheckedChange={(c) => {
+                                      setShareFriendIds(prev => {
+                                        const next = new Set(prev);
+                                        if (c) next.add(friendId); else next.delete(friendId);
+                                        return next;
+                                      });
+                                    }}
+                                    data-testid={`checkbox-share-${friendId}`}
+                                  />
+                                  <Avatar className="w-7 h-7 shrink-0">
+                                    <AvatarImage src={f.friend.profileImageUrl || undefined} />
+                                    <AvatarFallback className="text-[10px]">{name[0]?.toUpperCase() || "?"}</AvatarFallback>
+                                  </Avatar>
+                                  <span className="text-sm font-medium truncate">{name}</span>
+                                </label>
+                              );
+                            })
+                          )}
+                        </div>
+                        <DialogFooter className="gap-2 sm:gap-2">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setShareFriendIds(new Set(friends.map(f => f?.friend?.id).filter(Boolean) as string[]))}
+                            disabled={friends.length === 0}
+                            data-testid="button-share-select-all"
+                          >
+                            Select all
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => shareMutation.mutate(Array.from(shareFriendIds))}
+                            disabled={shareFriendIds.size === 0 || shareMutation.isPending}
+                            data-testid="button-share-confirm"
+                          >
+                            {shareMutation.isPending ? "Sharing..." : `Share${shareFriendIds.size > 0 ? ` (${shareFriendIds.size})` : ""}`}
+                          </Button>
+                        </DialogFooter>
+                      </DialogContent>
+                    </Dialog>
+                  </div>
+                )}
               </div>
             ) : (
               <DateTimePicker
@@ -843,6 +992,7 @@ export function EventDialog({
                 </div>
 
                 {/* ===== GUESTS — unified Who-can-see + Personally-invite ===== */}
+                {watchedType !== "unavailable" && (
                 <div className="rounded-lg border border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-purple-950/30 overflow-hidden">
                   <button
                     type="button"
@@ -872,8 +1022,12 @@ export function EventDialog({
                       {/* Master toggle */}
                       <div className="flex items-center justify-between p-2 rounded-md border">
                         <div className="min-w-0 pr-2">
-                          <div className="text-sm font-medium">All friends can see</div>
-                          <div className="text-xs text-muted-foreground">Everyone in your friends list will see this event</div>
+                          <div className="text-sm font-medium">Visible to all friends</div>
+                          <div className="text-xs text-muted-foreground">
+                            {watchedType === "event"
+                              ? "Everyone in your friends list can see and join this event"
+                              : "Everyone in your friends list will see this time slot"}
+                          </div>
                         </div>
                         <Switch
                           checked={allFriendsCanSee}
@@ -1052,7 +1206,7 @@ export function EventDialog({
                             })}
                           </div>
                           <p className="text-[10px] text-muted-foreground italic px-1">
-                            <strong>Can see</strong> shows the event on their calendar. <strong>Invite</strong> also sends them a notification. Invited friends automatically get visibility.
+                            <strong>Can see</strong> shows the event on their calendar and lets them join. <strong>Invite</strong> also sends them a notification. Invited friends automatically get visibility.
                           </p>
                         </>
                       ))}
@@ -1157,6 +1311,35 @@ export function EventDialog({
                         </>
                       ))}
 
+                      {/* Guests can share — host lets joined guests extend visibility to their friends */}
+                      {watchedType === "event" && (
+                        <FormField
+                          control={form.control}
+                          name="allowGuestsToShare"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
+                              <div className="space-y-0.5 min-w-0 pr-2">
+                                <div className="flex items-center gap-2">
+                                  <Send className="w-4 h-4 text-purple-600" />
+                                  <FormLabel className="text-sm font-medium">Guests can share</FormLabel>
+                                </div>
+                                <p className="text-xs text-muted-foreground">
+                                  Friends who join can share this event with their own friends, so they can see and join it too.
+                                </p>
+                              </div>
+                              <FormControl>
+                                <Switch
+                                  checked={field.value}
+                                  onCheckedChange={field.onChange}
+                                  disabled={isReadOnly}
+                                  data-testid="switch-allow-guests-to-share"
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )}
+                        />
+                      )}
+
                       {/* RSVP toggle — only when at least one friend is actually invited (can-see alone doesn't count) */}
                       {invitedFriendIds.size > 0 && (
                         <FormField
@@ -1188,12 +1371,13 @@ export function EventDialog({
                     </div>
                   )}
                 </div>
+                )}
 
               </>
             )}
 
-            {/* Hide location and description for available time slots */}
-            {watchedType !== "available" && (
+            {/* Hide location and description for available and blocked-out time slots */}
+            {watchedType !== "available" && watchedType !== "unavailable" && (
               <>
                 <FormField
                   control={form.control}
@@ -1508,7 +1692,8 @@ export function EventDialog({
                             No
                           </Button>
                         </div>
-                      ) : existingEvent.openToJoin ? (
+                      ) : existingEvent.type === 'event' && !existingEvent.isMasked ? (
+                        // Unified model: any event you can see, you can join
                         <div className="flex items-center gap-2 flex-wrap">
                           <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
                             Join Event
@@ -1517,11 +1702,7 @@ export function EventDialog({
                             Maybe
                           </Button>
                         </div>
-                      ) : (
-                        <div className="text-sm text-muted-foreground italic flex items-center">
-                          This event is private.
-                        </div>
-                      )}
+                      ) : null}
                       <Button type="button" variant="outline" onClick={onClose} className="ml-2" data-testid="button-close">Close</Button>
                     </>
                   )}

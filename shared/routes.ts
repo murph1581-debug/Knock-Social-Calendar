@@ -210,6 +210,20 @@ export const api = {
         404: errorSchemas.notFound,
       },
     },
+    share: {
+      method: 'POST' as const,
+      path: '/api/calendar/:id/share',
+      input: z.object({
+        allFriends: z.boolean().optional(),
+        friendIds: z.array(z.string()).optional(),
+      }),
+      responses: {
+        200: z.any(),
+        400: errorSchemas.validation,
+        403: z.object({ message: z.string() }),
+        404: errorSchemas.notFound,
+      },
+    },
     leave: {
       method: 'POST' as const,
       path: '/api/calendar/:id/leave',
