@@ -1578,7 +1578,9 @@ export class DatabaseStorage implements IStorage {
       await db.delete(eventItineraryItems).where(inArray(eventItineraryItems.entryId, ownedEntryIds));
       await db.delete(eventMessages).where(inArray(eventMessages.entryId, ownedEntryIds));
       await db.delete(eventAttendees).where(inArray(eventAttendees.entryId, ownedEntryIds));
+      await db.delete(eventShares).where(inArray(eventShares.entryId, ownedEntryIds));
     }
+    await db.delete(eventShares).where(eq(eventShares.sharedByUserId, userId));
     await db.delete(eventItineraryItems).where(eq(eventItineraryItems.createdBy, userId));
     await db.delete(eventMessages).where(eq(eventMessages.hostId, userId));
     await db.delete(eventAttendees).where(eq(eventAttendees.userId, userId));

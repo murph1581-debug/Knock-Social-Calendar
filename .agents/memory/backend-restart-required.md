@@ -1,10 +1,6 @@
 ---
 name: Backend requires restart after edits
-description: The Express backend runs under tsx without watch mode — server code changes are not live until the workflow restarts.
+description: The Express backend runs under tsx without watch mode — restart the workflow after server/shared edits before API verification.
 ---
 
-`npm run dev` runs `tsx server/index.ts` with no watch/reload for server files (Vite only hot-reloads the client).
-
-**Why:** An API test once appeared to show new authorization logic failing; the server was simply still running the old code, producing confusing partially-correct results.
-
-**How to apply:** After editing anything under `server/` or `shared/`, restart the "Start application" workflow before running curl/API verification. If test results look inconsistent with the code you just wrote, suspect a stale server process first.
+`npm run dev` runs `tsx server/index.ts` with no server-side reload (Vite only hot-reloads the client). After editing `server/` or `shared/`, restart the workflow before API testing — otherwise results reflect stale code and look confusingly inconsistent.
