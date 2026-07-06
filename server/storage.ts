@@ -686,10 +686,12 @@ export class DatabaseStorage implements IStorage {
       ? (friendship.requesterMuted ?? false)
       : (friendship.receiverMuted ?? false);
 
+    // Muted friends can't see any friendship-based visibility, including
+    // specific_friends (invited/attendee viewers were already allowed above)
+    if (isViewerMutedByOwner) return false;
     if (entry.visibility === 'specific_friends') {
       return entry.visibleToFriendIds?.includes(viewerId) ?? false;
     }
-    if (isViewerMutedByOwner) return false;
     if (entry.visibility === 'all_friends') return true;
     if (entry.visibility === 'specific_group' && entry.visibleToGroupId) {
       const [member] = await db.select()
