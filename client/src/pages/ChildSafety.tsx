@@ -38,7 +38,7 @@ export default function ChildSafety() {
           </p>
           <ul className="list-disc pl-6 space-y-2 text-gray-700 dark:text-gray-300">
             <li>
-              Email us at <a href="mailto:support@knockcalendar.com" className="text-orange-500 hover:underline" data-testid="link-child-safety-email">support@knockcalendar.com</a> with the subject line "Child Safety Report"
+              Email us at <a href="mailto:knockcalendarapp@gmail.com" className="text-orange-500 hover:underline" data-testid="link-child-safety-email">knockcalendarapp@gmail.com</a> with the subject line "Child Safety Report"
             </li>
             <li>Include as much detail as possible, such as the username involved and a description of the content or behavior</li>
           </ul>
@@ -66,7 +66,7 @@ export default function ChildSafety() {
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Contact</h2>
           <p className="text-gray-700 dark:text-gray-300">
             For questions about these Child Safety Standards, contact us at{" "}
-            <a href="mailto:support@knockcalendar.com" className="text-orange-500 hover:underline">support@knockcalendar.com</a>.
+            <a href="mailto:knockcalendarapp@gmail.com" className="text-orange-500 hover:underline">knockcalendarapp@gmail.com</a>.
           </p>
         </section>
       </div>

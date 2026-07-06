@@ -77,7 +77,7 @@ export default function Privacy() {
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Your Choices</h2>
           <ul className="list-disc pl-6 space-y-2 text-gray-700 dark:text-gray-300">
             <li>You control which friends can see your calendar and availability</li>
-            <li>You can delete your account at any time by contacting us at <a href="mailto:support@knockcalendar.com" className="text-orange-500 hover:underline">support@knockcalendar.com</a></li>
+            <li>You can delete your account at any time by contacting us at <a href="mailto:knockcalendarapp@gmail.com" className="text-orange-500 hover:underline">knockcalendarapp@gmail.com</a></li>
             <li>You can remove friends at any time</li>
             <li>You can disable location access or notifications in your device Settings at any time</li>
           </ul>
@@ -119,7 +119,7 @@ export default function Privacy() {
           <h2 className="text-xl font-semibold text-gray-900 dark:text-white mb-3">Contact Us</h2>
           <p className="text-gray-700 dark:text-gray-300">
             If you have any questions about this privacy policy, please contact us at:{" "}
-            <a href="mailto:support@knockcalendar.com" className="text-orange-500 hover:underline">support@knockcalendar.com</a>
+            <a href="mailto:knockcalendarapp@gmail.com" className="text-orange-500 hover:underline">knockcalendarapp@gmail.com</a>
           </p>
         </section>
       </div>

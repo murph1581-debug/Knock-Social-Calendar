@@ -117,11 +117,11 @@ export default function DeleteAccount() {
           <p className="text-gray-700 dark:text-gray-300">
             If you are unable to sign in, email us at{" "}
             <a
-              href="mailto:support@knockcalendar.com?subject=Account%20Deletion%20Request"
+              href="mailto:knockcalendarapp@gmail.com?subject=Account%20Deletion%20Request"
               className="text-orange-500 hover:underline"
               data-testid="link-support-email"
             >
-              support@knockcalendar.com
+              knockcalendarapp@gmail.com
             </a>{" "}
             from the email address associated with your account and request deletion. We will delete your account and all associated data within 30 days.
           </p>
