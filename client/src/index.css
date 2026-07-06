@@ -43,7 +43,14 @@
   --border: 30 15% 90%;
   --input: 30 15% 90%;
   --ring: 24 90% 45%;
-  
+
+  --popover: 0 0% 100%;
+  --popover-foreground: 222 47% 11%;
+  --popover-border: 30 15% 90%;
+  --card: 0 0% 100%;
+  --card-foreground: 222 47% 11%;
+  --card-border: 30 15% 90%;
+
   --radius: 0.75rem;
   
   --font-sans: 'Inter', sans-serif;
@@ -72,6 +79,13 @@
   --border: 220 33% 17%;
   --input: 220 33% 17%;
   --ring: 24 90% 50%;
+
+  --popover: 221 39% 11%;
+  --popover-foreground: 210 40% 98%;
+  --popover-border: 220 33% 17%;
+  --card: 221 39% 11%;
+  --card-foreground: 210 40% 98%;
+  --card-border: 220 33% 17%;
 }
 
 @layer base {

@@ -1,5 +1,6 @@
 - [Notification bell invites](notification-bell-invites.md) — invites must surface in the bell from attendee status 'invited', never gated on requiresRsvp or event visibility.
 - [Calendar keepPreviousData race](calendar-keeppreviousdata-race.md) — deep-link "Event not found" false negative; gate "data done" checks on isFetching, not just isLoading.
+- [Dropdown transparent backgrounds](dropdown-transparent-backgrounds.md) — never ship floating lists without opaque backgrounds; --popover/--card vars must stay defined in index.css.
 - [Dev DB ad-hoc test data](dev-db-test-data.md) — test-user-* rows are irreplaceable ad-hoc data, never pattern-delete; scope fixture cleanup to exact IDs.
 - [Backend restart required](backend-restart-required.md) — tsx has no watch mode; restart the workflow after server/shared edits before API verification.
 - [Service worker badge counts](sw-badge-counts.md) — SW can't fetch /api/notifications (JWT lives in page localStorage); push count to SW via payload + SET_BADGE_COUNT, never pull.
