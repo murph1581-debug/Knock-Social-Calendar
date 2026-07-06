@@ -10,6 +10,7 @@ import { Loader2 } from "lucide-react";
 import Landing from "@/pages/Landing";
 import Dashboard from "@/pages/Dashboard";
 import Privacy from "@/pages/Privacy";
+import ChildSafety from "@/pages/ChildSafety";
 import DeleteAccount from "@/pages/DeleteAccount";
 import NotFound from "@/pages/not-found";
 
@@ -28,6 +29,9 @@ function Router() {
     <Switch>
       <Route path="/privacy">
         <Privacy />
+      </Route>
+      <Route path="/child-safety">
+        <ChildSafety />
       </Route>
       <Route path="/delete-account">
         <DeleteAccount />
