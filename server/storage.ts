@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
+  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventShareNotifications, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
   type User, type Friendship, type CalendarEntry, type EventAttendee, type EventShare, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage, type FriendRecommendation, type FriendRecommendationResponse,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
-  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem
+  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventShareNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem
 } from "@shared/schema";
 import { eq, or, and, ne, desc, inArray, gte } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
@@ -92,6 +92,12 @@ export interface IStorage {
   // Notification management
   markAllNotificationsRead(userId: string): Promise<void>;
   deleteEventJoinNotification(id: number, userId: string): Promise<boolean>;
+
+  // Event share notifications - notify friends when an event is shared with them
+  createEventShareNotifications(entryId: number, sharerId: string, recipientIds: string[]): Promise<string[]>;
+  getEventShareNotifications(userId: string): Promise<EventShareNotificationResponse[]>;
+  markEventShareNotificationRead(id: number, userId: string): Promise<void>;
+  deleteEventShareNotification(id: number, userId: string): Promise<boolean>;
   deleteEventChangeNotification(id: number, userId: string): Promise<boolean>;
   deleteAvailabilityKnock(id: number, userId: string): Promise<boolean>;
   
@@ -490,7 +496,7 @@ export class DatabaseStorage implements IStorage {
 
     // Get accepted hangout requests for available slots to subtract taken time
     const availableSlotIds = entries.filter(e => e.type === 'available').map(e => e.id);
-    let acceptedHangouts: { availableSlotId: number; proposedStartTime: Date; proposedEndTime: Date }[] = [];
+    let acceptedHangouts: { availableSlotId: number | null; proposedStartTime: Date; proposedEndTime: Date }[] = [];
     if (availableSlotIds.length > 0) {
       acceptedHangouts = await db.select({
         availableSlotId: hangoutRequests.availableSlotId,
@@ -844,7 +850,7 @@ export class DatabaseStorage implements IStorage {
 
     return Promise.all(requests.map(async (req) => {
       const requester = await this.getUser(req.requesterId);
-      const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, req.availableSlotId)).limit(1);
+      const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, req.availableSlotId!)).limit(1);
       return { ...req, requester: requester!, availableSlot: slot[0] };
     }));
   }
@@ -852,7 +858,7 @@ export class DatabaseStorage implements IStorage {
   async createHangoutRequest(data: InsertHangoutRequest): Promise<HangoutRequestResponse> {
     const [request] = await db.insert(hangoutRequests).values(data).returning();
     const requester = await this.getUser(request.requesterId);
-    const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, request.availableSlotId)).limit(1);
+    const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, request.availableSlotId!)).limit(1);
     return { ...request, requester: requester!, availableSlot: slot[0] };
   }
 
@@ -872,7 +878,7 @@ export class DatabaseStorage implements IStorage {
     const [request] = await db.select().from(hangoutRequests).where(eq(hangoutRequests.id, id));
     if (!request) return undefined;
     const requester = await this.getUser(request.requesterId);
-    const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, request.availableSlotId)).limit(1);
+    const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, request.availableSlotId!)).limit(1);
     return { ...request, requester: requester!, availableSlot: slot[0] };
   }
 
@@ -889,7 +895,7 @@ export class DatabaseStorage implements IStorage {
 
     return Promise.all(requests.map(async (req) => {
       const requester = await this.getUser(req.requesterId);
-      const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, req.availableSlotId)).limit(1);
+      const slot = await db.select().from(calendarEntries).where(eq(calendarEntries.id, req.availableSlotId!)).limit(1);
       return { ...req, requester: requester!, availableSlot: slot[0] };
     }));
   }
@@ -1062,6 +1068,24 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
+    // Add events guests validly shared with the user (may come from non-friends
+    // or events whose visibility settings wouldn't otherwise include the user)
+    const sharedEntryIds = await this.getValidShareEntryIdsForViewer(userId);
+    const newSharedIds = sharedEntryIds.filter(id => !allEntryIds.has(id));
+    if (newSharedIds.length > 0) {
+      const sharedEntries = await db.select()
+        .from(calendarEntries)
+        .where(inArray(calendarEntries.id, newSharedIds));
+      for (const entry of sharedEntries) {
+        if (entry.type !== 'event' || entry.userId === userId) continue;
+        const entryStart = new Date(entry.startTime);
+        if (entryStart >= startOfDay && entryStart < endOfDay) {
+          allEntryIds.add(entry.id);
+          allEntries.push(entry);
+        }
+      }
+    }
+
     // Get full entry responses
     return Promise.all(allEntries.map(async (entry) => {
       const host = await this.getUser(entry.userId);
@@ -1088,10 +1112,6 @@ export class DatabaseStorage implements IStorage {
     const friendsList = await this.getFriendships(userId);
     const friendIds = friendsList.map(f => f.friend.id);
 
-    if (friendIds.length === 0) {
-      return [];
-    }
-
     // Get groups the user belongs to
     const userGroups = await db.select({ groupId: friendGroupMembers.groupId })
       .from(friendGroupMembers)
@@ -1105,9 +1125,11 @@ export class DatabaseStorage implements IStorage {
     const attendingEntryIds = userAttendances.map(a => a.entryId);
 
     // Get all calendar entries from friends within date range
-    let friendEntries = await db.select()
-      .from(calendarEntries)
-      .where(inArray(calendarEntries.userId, friendIds));
+    let friendEntries = friendIds.length > 0
+      ? await db.select()
+          .from(calendarEntries)
+          .where(inArray(calendarEntries.userId, friendIds))
+      : [];
 
     // Filter to date range
     friendEntries = friendEntries.filter(e => {
@@ -1130,6 +1152,25 @@ export class DatabaseStorage implements IStorage {
       if (e.visibility === 'specific_group' && e.visibleToGroupId && userGroupIds.includes(e.visibleToGroupId)) return true;
       return false;
     });
+
+    // Include events guests validly shared with the user (may come from
+    // non-friends or events with restrictive visibility settings)
+    const includedIds = new Set(visibleEntries.map(e => e.id));
+    const sharedEntryIds = (await this.getValidShareEntryIdsForViewer(userId))
+      .filter(id => !includedIds.has(id));
+    if (sharedEntryIds.length > 0) {
+      const sharedEntries = await db.select()
+        .from(calendarEntries)
+        .where(inArray(calendarEntries.id, sharedEntryIds));
+      for (const entry of sharedEntries) {
+        if (entry.type !== 'event' || entry.userId === userId) continue;
+        const entryStart = new Date(entry.startTime);
+        const entryEnd = new Date(entry.endTime);
+        if (entryEnd >= startDate && entryStart <= endDate) {
+          visibleEntries.push(entry);
+        }
+      }
+    }
 
     // Get full entry responses
     return Promise.all(visibleEntries.map(async (entry) => {
@@ -1274,7 +1315,72 @@ export class DatabaseStorage implements IStorage {
       .where(eq(eventJoinNotifications.id, id));
   }
 
+  // Creates notifications only for recipients who don't already have one for
+  // this entry+sharer, so re-sharing doesn't spam. Returns the recipient ids
+  // that were actually notified.
+  async createEventShareNotifications(entryId: number, sharerId: string, recipientIds: string[]): Promise<string[]> {
+    if (recipientIds.length === 0) return [];
+    const existing = await db.select({ recipientId: eventShareNotifications.recipientId })
+      .from(eventShareNotifications)
+      .where(
+        and(
+          eq(eventShareNotifications.entryId, entryId),
+          eq(eventShareNotifications.sharerId, sharerId),
+          inArray(eventShareNotifications.recipientId, recipientIds)
+        )
+      );
+    const alreadyNotified = new Set(existing.map(e => e.recipientId));
+    const newRecipients = recipientIds.filter(rid => !alreadyNotified.has(rid) && rid !== sharerId);
+    if (newRecipients.length === 0) return [];
+    await db.insert(eventShareNotifications)
+      .values(newRecipients.map(recipientId => ({ entryId, sharerId, recipientId })));
+    return newRecipients;
+  }
+
+  async getEventShareNotifications(userId: string): Promise<EventShareNotificationResponse[]> {
+    const notifications = await db.select()
+      .from(eventShareNotifications)
+      .where(eq(eventShareNotifications.recipientId, userId))
+      .orderBy(desc(eventShareNotifications.createdAt));
+
+    const results = await Promise.all(notifications.map(async (notif) => {
+      const event = await db.select().from(calendarEntries).where(eq(calendarEntries.id, notif.entryId)).then(r => r[0]);
+      const sharer = await this.getUser(notif.sharerId);
+      if (!event || !sharer) return null;
+      return { ...notif, event, sharer };
+    }));
+    // Only surface shares for upcoming events that still exist
+    const now = new Date();
+    return results.filter((r): r is EventShareNotificationResponse => r !== null && new Date(r.event.endTime) >= now);
+  }
+
+  async markEventShareNotificationRead(id: number, userId: string): Promise<void> {
+    await db.update(eventShareNotifications)
+      .set({ isRead: true })
+      .where(and(
+        eq(eventShareNotifications.id, id),
+        eq(eventShareNotifications.recipientId, userId)
+      ));
+  }
+
+  async deleteEventShareNotification(id: number, userId: string): Promise<boolean> {
+    const result = await db.delete(eventShareNotifications)
+      .where(
+        and(
+          eq(eventShareNotifications.id, id),
+          eq(eventShareNotifications.recipientId, userId)
+        )
+      )
+      .returning({ id: eventShareNotifications.id });
+    return result.length > 0;
+  }
+
   async markAllNotificationsRead(userId: string): Promise<void> {
+    // Mark all event share notifications as read
+    await db.update(eventShareNotifications)
+      .set({ isRead: true })
+      .where(eq(eventShareNotifications.recipientId, userId));
+
     // Mark all event join notifications as read
     await db.update(eventJoinNotifications)
       .set({ isRead: true })
@@ -1564,6 +1670,9 @@ export class DatabaseStorage implements IStorage {
       or(eq(eventJoinNotifications.hostId, userId), eq(eventJoinNotifications.joinerId, userId))
     );
     await db.delete(eventChangeNotifications).where(eq(eventChangeNotifications.userId, userId));
+    await db.delete(eventShareNotifications).where(
+      or(eq(eventShareNotifications.sharerId, userId), eq(eventShareNotifications.recipientId, userId))
+    );
     await db.delete(friendRecommendations).where(
       or(
         eq(friendRecommendations.recommenderId, userId),

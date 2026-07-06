@@ -20,8 +20,12 @@ export type PushNotificationType =
   | 'hangout_accepted'
   | 'rsvp_invite'
   | 'event_join'
+  | 'event_share'
   | 'availability_knock'
-  | 'event_change';
+  | 'event_change'
+  | 'friend_recommendation'
+  | 'event_message'
+  | 'rsvp_reminder';
 
 export interface PushNotificationPayload {
   type: PushNotificationType;
@@ -45,6 +49,7 @@ export async function computeBadgeCount(userId: string): Promise<number> {
       eventChanges,
       availabilityKnocks,
       eventJoins,
+      eventShares,
       pendingRecommendations,
       friendRequests,
       acceptedFriends,
@@ -55,6 +60,7 @@ export async function computeBadgeCount(userId: string): Promise<number> {
       storage.getEventChangeNotifications(userId),
       storage.getAvailabilityKnocks(userId),
       storage.getEventJoinNotifications(userId),
+      storage.getEventShareNotifications(userId),
       storage.getPendingRecommendations(userId),
       storage.getPendingFriendRequests(userId),
       storage.getAcceptedFriendNotifications(userId),
@@ -66,6 +72,7 @@ export async function computeBadgeCount(userId: string): Promise<number> {
       eventChanges.length +
       availabilityKnocks.length +
       eventJoins.length +
+      eventShares.length +
       pendingRecommendations.length +
       friendRequests.length +
       acceptedFriends.length

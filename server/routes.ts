@@ -137,6 +137,7 @@ export async function registerRoutes(
     const recommenderName = recommenderUser?.username || recommenderUser?.firstName || 'A friend';
     for (const recipientId of friendIds) {
       sendPushNotification(recipientId, {
+        type: 'friend_recommendation',
         title: 'Friend Introduction',
         body: `${recommenderName} introduced you to some friends!`,
         data: { type: 'friend_recommendation' },
@@ -170,6 +171,7 @@ export async function registerRoutes(
         const sender = await storage.getUser(userId);
         const senderName = sender?.username || sender?.firstName || 'Someone';
         sendPushNotification(recommendedUserId, {
+          type: 'friend_request',
           title: 'Friend Request',
           body: `${senderName} wants to be your friend on Knock!`,
           data: { type: 'friend_request', friendshipId: friendship.id },
@@ -280,7 +282,7 @@ export async function registerRoutes(
     if (friendsToInvite.size > 0) {
       const host = await storage.getUser(userId);
       const hostName = host?.username || host?.firstName || 'Someone';
-      for (const friendId of friendsToInvite) {
+      for (const friendId of Array.from(friendsToInvite)) {
         await storage.inviteToEvent(entry.id, friendId);
         sendPushNotification(friendId, {
           type: 'rsvp_invite',
@@ -334,8 +336,8 @@ export async function registerRoutes(
       );
       const allCurrent = new Set<string>((existing.attendees || []).map(a => a.userId));
 
-      const toInvite = [...desired].filter(fid => !allCurrent.has(fid));
-      const toUninvite = [...currentInvited].filter(fid => !desired.has(fid));
+      const toInvite = Array.from(desired).filter(fid => !allCurrent.has(fid));
+      const toUninvite = Array.from(currentInvited).filter(fid => !desired.has(fid));
 
       if (toInvite.length > 0) {
         const host = await storage.getUser(userId);
@@ -490,6 +492,23 @@ export async function registerRoutes(
     }
 
     const share = await storage.createEventShare(Number(id), userId, targetIds);
+
+    // Notify newly-shared friends (in-app bell + push), skipping repeats
+    const newRecipients = await storage.createEventShareNotifications(Number(id), userId, targetIds);
+    if (newRecipients.length > 0) {
+      const sharer = await storage.getUser(userId);
+      const sharerName = sharer?.username || sharer?.firstName || 'Someone';
+      for (const recipientId of newRecipients) {
+        sendPushNotification(recipientId, {
+          type: 'event_share',
+          title: 'Event Shared With You',
+          body: `${sharerName} shared an event with you: ${entry.title}`,
+          tag: `event-share-${id}-${recipientId}`,
+          data: { eventId: Number(id) }
+        }).catch(console.error);
+      }
+    }
+
     res.json(share);
   });
 
@@ -632,6 +651,9 @@ export async function registerRoutes(
     const body = api.hangouts.create.input.parse(req.body);
     
     // Verify the available slot exists and is of type 'available'
+    if (body.availableSlotId == null) {
+      return res.status(400).json({ message: "Available slot ID is required" });
+    }
     const slot = await storage.getCalendarEntry(body.availableSlotId);
     if (!slot) {
       return res.status(404).json({ message: "Available slot not found" });
@@ -819,6 +841,9 @@ export async function registerRoutes(
     // Get event join notifications (when someone joins your event)
     const eventJoins = await storage.getEventJoinNotifications(userId);
 
+    // Get event share notifications (when a friend shares an event with you)
+    const eventSharesReceived = await storage.getEventShareNotifications(userId);
+
     // Get pending friend recommendations
     const pendingRecommendations = await storage.getPendingRecommendations(userId);
 
@@ -828,7 +853,7 @@ export async function registerRoutes(
     // Friend requests this user sent that were just accepted
     const acceptedFriends = await storage.getAcceptedFriendNotifications(userId);
 
-    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, pendingRecommendations, friendRequests, acceptedFriends });
+    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, eventSharesReceived, pendingRecommendations, friendRequests, acceptedFriends });
   });
 
   // Mark an accepted-friend notification as seen by the requester
@@ -907,6 +932,25 @@ export async function registerRoutes(
     // Note: We could add authorization check here to ensure userId matches hostId
     // but since the notification is for the host only, this is already enforced
     await storage.markEventJoinNotificationRead(Number(id));
+    res.json({ success: true });
+  });
+
+  // Mark event share notification as read (recipient only)
+  app.post(api.notifications.markEventShareRead.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { id } = req.params;
+    await storage.markEventShareNotificationRead(Number(id), userId);
+    res.json({ success: true });
+  });
+
+  // Delete event share notification (only if user is the recipient)
+  app.delete(api.notifications.deleteEventShare.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { id } = req.params;
+    const deleted = await storage.deleteEventShareNotification(Number(id), userId);
+    if (!deleted) {
+      return res.status(404).json({ message: "Notification not found or not authorized" });
+    }
     res.json({ success: true });
   });
 
@@ -1178,7 +1222,7 @@ export async function registerRoutes(
     const numericEntryId = parseEntryId(entryId);
     if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
 
-    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
 
     const messages = await storage.getEventMessages(numericEntryId);
@@ -1191,7 +1235,7 @@ export async function registerRoutes(
     const numericEntryId = parseEntryId(entryId);
     if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
 
-    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
     if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can send messages" });
 
@@ -1205,12 +1249,14 @@ export async function registerRoutes(
       if (goingAttendeeIds.length > 0) {
         const hostUser = await authStorage.getUser(userId);
         sendPushNotification(goingAttendeeIds[0], {
+          type: 'event_message',
           title: `Message from ${hostUser?.username || 'Host'} about "${entry.title}"`,
           body: content.length > 100 ? content.slice(0, 97) + '...' : content,
           data: { type: 'event_message', entryId: numericEntryId },
         });
         for (const attendeeId of goingAttendeeIds.slice(1)) {
           sendPushNotification(attendeeId, {
+            type: 'event_message',
             title: `Message from ${hostUser?.username || 'Host'} about "${entry.title}"`,
             body: content.length > 100 ? content.slice(0, 97) + '...' : content,
             data: { type: 'event_message', entryId: numericEntryId },
@@ -1228,7 +1274,7 @@ export async function registerRoutes(
     const numericEntryId = parseEntryId(entryId);
     if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
 
-    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
     if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can edit messages" });
 
@@ -1243,6 +1289,7 @@ export async function registerRoutes(
       const hostUser = await authStorage.getUser(userId);
       for (const attendeeId of goingAttendeeIds) {
         sendPushNotification(attendeeId, {
+          type: 'event_message',
           title: `Updated message from ${hostUser?.username || 'Host'} about "${entry.title}"`,
           body: content.length > 100 ? content.slice(0, 97) + '...' : content,
           data: { type: 'event_message', entryId: numericEntryId },
@@ -1259,7 +1306,7 @@ export async function registerRoutes(
     const numericEntryId = parseEntryId(entryId);
     if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
 
-    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
     if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can delete messages" });
 
@@ -1274,7 +1321,7 @@ export async function registerRoutes(
     const numericEntryId = parseEntryId(entryId);
     if (!numericEntryId) return res.status(400).json({ message: "Invalid event ID" });
 
-    const entry = await storage.getCalendarEntry(numericEntryId, userId);
+    const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
     if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can send reminders" });
 
@@ -1285,6 +1332,7 @@ export async function registerRoutes(
     const hostUser = await authStorage.getUser(userId);
     for (const attendeeId of invitedIds) {
       sendPushNotification(attendeeId, {
+        type: 'rsvp_reminder',
         title: `RSVP reminder: ${entry.title}`,
         body: `${hostUser?.username || 'The host'} is asking you to RSVP for "${entry.title}"`,
         data: { type: 'rsvp_reminder', entryId: numericEntryId },

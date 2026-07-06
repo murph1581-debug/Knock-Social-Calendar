@@ -3,4 +3,4 @@
 - [Dev DB ad-hoc test data](dev-db-test-data.md) — test-user-* rows are irreplaceable ad-hoc data, never pattern-delete; scope fixture cleanup to exact IDs.
 - [Backend restart required](backend-restart-required.md) — tsx has no watch mode; restart the workflow after server/shared edits before API verification.
 - [Service worker badge counts](sw-badge-counts.md) — SW can't fetch /api/notifications (JWT lives in page localStorage); push count to SW via payload + SET_BADGE_COUNT, never pull.
-- [App-store demo account](demo-review-account.md) — knockcalendardemo@gmail.com / knock-demo; reviewers use Google Sign-In; password only in Replit Secrets, never in files.
+- [App-store demo account](demo-review-account.md) — reviewer demo login uses Google Sign-In; password lives only in Replit Secrets, never in files or memory.

@@ -1,6 +1,6 @@
 import { useCallback, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
-import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse, FriendRecommendationResponse, AcceptedFriendNotificationResponse, FriendshipResponse } from "@shared/schema";
+import type { HangoutRequestResponse, CalendarEntryResponse, EventChangeNotificationResponse, AvailabilityKnockResponse, EventJoinNotificationResponse, EventShareNotificationResponse, FriendRecommendationResponse, AcceptedFriendNotificationResponse, FriendshipResponse } from "@shared/schema";
 import { queryClient, apiRequest, authFetch } from "@/lib/queryClient";
 import { api, buildUrl } from "@shared/routes";
 
@@ -11,6 +11,7 @@ export type NotificationsData = {
   eventChanges: EventChangeNotificationResponse[];
   availabilityKnocks: AvailabilityKnockResponse[];
   eventJoins: EventJoinNotificationResponse[];
+  eventSharesReceived: EventShareNotificationResponse[];
   pendingRecommendations: FriendRecommendationResponse[];
   friendRequests: AcceptedFriendNotificationResponse[];
   acceptedFriends: AcceptedFriendNotificationResponse[];
@@ -32,6 +33,7 @@ export function useNotifications() {
       data.eventChanges.length +
       data.availabilityKnocks.length +
       data.eventJoins.length +
+      (data.eventSharesReceived?.length || 0) +
       data.pendingRecommendations.length +
       data.friendRequests.length +
       data.acceptedFriends.length
@@ -117,6 +119,30 @@ export function useNotifications() {
     },
   });
 
+  const markEventShareReadMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "POST",
+        buildUrl(api.notifications.markEventShareRead.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
+  const deleteEventShareMutation = useMutation({
+    mutationFn: async (id: number) => {
+      return apiRequest(
+        "DELETE",
+        buildUrl(api.notifications.deleteEventShare.path, { id })
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/notifications"] });
+    },
+  });
+
   const markFriendAcceptedReadMutation = useMutation({
     mutationFn: async (id: number) => {
       return apiRequest(
@@ -195,6 +221,7 @@ export function useNotifications() {
     eventChanges: data?.eventChanges || [],
     availabilityKnocks: data?.availabilityKnocks || [],
     eventJoins: data?.eventJoins || [],
+    eventSharesReceived: data?.eventSharesReceived || [],
     pendingRecommendations: data?.pendingRecommendations || [],
     friendRequests: data?.friendRequests || [],
     acceptedFriends: data?.acceptedFriends || [],
@@ -207,8 +234,10 @@ export function useNotifications() {
     markAvailabilityKnockRead: markAvailabilityKnockReadMutation.mutate,
     markHangoutNotified: markHangoutNotifiedMutation.mutate,
     markEventJoinRead: markEventJoinReadMutation.mutate,
+    markEventShareRead: markEventShareReadMutation.mutate,
     markAllRead: markAllReadMutation.mutate,
     deleteEventJoin: deleteEventJoinMutation.mutate,
+    deleteEventShare: deleteEventShareMutation.mutate,
     deleteEventChange: deleteEventChangeMutation.mutate,
     deleteAvailabilityKnock: deleteAvailabilityKnockMutation.mutate,
     createAvailabilityKnock: createAvailabilityKnockMutation.mutate,

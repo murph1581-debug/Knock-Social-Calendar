@@ -106,11 +106,12 @@ type NotificationType =
   | { type: 'event_change'; data: any }
   | { type: 'availability_knock'; data: any }
   | { type: 'event_join'; data: any }
+  | { type: 'event_share'; data: any }
   | { type: 'friend_request'; data: any }
   | { type: 'friend_accepted'; data: any };
 
 export function UnifiedNotifications() {
-  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, pendingRecommendations, friendRequests, acceptedFriends, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markAllRead, markFriendAcceptedRead, respondFriendRequest, isRespondingFriendRequest, deleteEventJoin, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
+  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, eventSharesReceived, pendingRecommendations, friendRequests, acceptedFriends, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markEventShareRead, markAllRead, markFriendAcceptedRead, respondFriendRequest, isRespondingFriendRequest, deleteEventJoin, deleteEventShare, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -158,6 +159,7 @@ export function UnifiedNotifications() {
     ...eventChanges.map(c => ({ type: 'event_change' as const, data: c })),
     ...availabilityKnocks.map(k => ({ type: 'availability_knock' as const, data: k })),
     ...eventJoins.map(j => ({ type: 'event_join' as const, data: j })),
+    ...eventSharesReceived.map(s => ({ type: 'event_share' as const, data: s })),
     ...friendRequests.map(f => ({ type: 'friend_request' as const, data: f })),
     ...acceptedFriends.map(f => ({ type: 'friend_accepted' as const, data: f })),
   ];
@@ -172,6 +174,7 @@ export function UnifiedNotifications() {
     eventChanges.filter(c => !c.isRead).length +
     availabilityKnocks.filter(k => !k.isRead).length +
     eventJoins.filter(j => !j.isRead).length +
+    eventSharesReceived.filter(s => !s.isRead).length +
     friendRequests.length + // Incoming friend requests are always "unread"
     acceptedFriends.length + // Accepted-friend notifications not yet acknowledged
     (pendingRecommendations.length > 0 ? 1 : 0); // 1 if any recommendations pending
@@ -190,6 +193,8 @@ export function UnifiedNotifications() {
       case 'availability_knock':
         return notification.data.isRead === true;
       case 'event_join':
+        return notification.data.isRead === true;
+      case 'event_share':
         return notification.data.isRead === true;
       case 'friend_request':
         return false; // Incoming requests are always unread until responded
@@ -474,6 +479,42 @@ export function UnifiedNotifications() {
                   <Badge variant="secondary" className="mt-1 text-xs">
                     {join.joinerStatus === "going" ? "Going" : "Maybe"}
                   </Badge>
+                </div>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'event_share': {
+        const share = notification.data;
+        const shareEventStart = new Date(share.event?.startTime as unknown as string);
+        return (
+          <SwipeableNotification
+            key={`share-${share.id}`}
+            testId={`event-share-${share.id}`}
+            onDismiss={() => markEventShareRead(share.id)}
+            onDelete={() => deleteEventShare(share.id)}
+          >
+            <div className="p-3 border-b bg-purple-50 dark:bg-purple-900/20">
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={share.sharer?.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {(share.sharer?.username || share.sharer?.firstName || share.sharer?.email || "?")[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm text-purple-700 dark:text-purple-400">
+                    {share.sharer?.username || share.sharer?.firstName || "Someone"} shared an event with you!
+                  </p>
+                  <p className="text-sm font-semibold text-primary truncate" data-testid={`text-shared-event-title-${share.id}`}>
+                    {share.event?.title}
+                  </p>
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                    <Clock className="w-3 h-3" />
+                    {format(shareEventStart, "EEE, MMM d")} at {format(shareEventStart, "h:mm a")}
+                  </div>
                 </div>
               </div>
             </div>

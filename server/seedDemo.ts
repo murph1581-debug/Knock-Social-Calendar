@@ -142,7 +142,7 @@ export async function seedDemoData(): Promise<string[]> {
 
   const nedEvents = [
     { start: dayOffset(monday, 0, 7), end: dayOffset(monday, 0, 8), type: "available" as const, title: "Morning Run 🏃", description: "Free for a morning jog!", location: "Riverside Park", openToJoin: true },
-    { start: dayOffset(monday, 0, 9), end: dayOffset(monday, 0, 9, 30), type: "event" as const, title: "Team Standup", description: "Weekly team sync", location: "Zoom", openToJoin: false },
+    { start: dayOffset(monday, 0, 9), end: dayOffset(monday, 0, 9, 30), type: "event" as const, title: "Coffee Catch-up ☕", description: "Monday morning coffee with friends", location: "Alfred Coffee", openToJoin: true },
     { start: dayOffset(monday, 0, 12), end: dayOffset(monday, 0, 13), type: "event" as const, title: "Lunch with Alice", description: "Catching up over tacos 🌮", location: "The Taco Stand", openToJoin: false },
     { start: dayOffset(monday, 0, 17), end: dayOffset(monday, 0, 18, 30), type: "available" as const, title: "Open for plans", description: "Free after work!", openToJoin: true },
 
@@ -151,12 +151,12 @@ export async function seedDemoData(): Promise<string[]> {
     { start: dayOffset(monday, 1, 18, 30), end: dayOffset(monday, 1, 20, 30), type: "event" as const, title: "Family Dinner 🍕", description: "Pizza night at home", location: "Home", openToJoin: false },
 
     { start: dayOffset(monday, 2, 7), end: dayOffset(monday, 2, 8), type: "event" as const, title: "Yoga Class 🧘", description: "Vinyasa flow", location: "Core Power Yoga", openToJoin: true },
-    { start: dayOffset(monday, 2, 12), end: dayOffset(monday, 2, 13), type: "event" as const, title: "Team Lunch 🥗", description: "Wednesday lunch crew", location: "Sweetgreen", openToJoin: false },
+    { start: dayOffset(monday, 2, 12), end: dayOffset(monday, 2, 13), type: "event" as const, title: "Lunch with Friends 🥗", description: "Wednesday lunch crew", location: "Sweetgreen", openToJoin: false },
     { start: dayOffset(monday, 2, 14), end: dayOffset(monday, 2, 17), type: "available" as const, title: "Free afternoon", description: "Open for plans!", openToJoin: true },
-    { start: dayOffset(monday, 2, 17, 30), end: dayOffset(monday, 2, 19), type: "event" as const, title: "Happy Hour 🍻", description: "Team happy hour", location: "The Overlook Bar", openToJoin: true },
+    { start: dayOffset(monday, 2, 17, 30), end: dayOffset(monday, 2, 19), type: "event" as const, title: "Happy Hour 🍻", description: "Drinks with friends", location: "The Overlook Bar", openToJoin: true },
 
-    { start: dayOffset(monday, 3, 10), end: dayOffset(monday, 3, 11, 30), type: "unavailable" as const, title: "Doctor Appointment", description: "Annual checkup" },
-    { start: dayOffset(monday, 3, 13), end: dayOffset(monday, 3, 16), type: "available" as const, title: "WFH - free to chat", description: "Working from home, ping me!", openToJoin: true },
+    { start: dayOffset(monday, 3, 10), end: dayOffset(monday, 3, 11, 30), type: "unavailable" as const, title: "Busy" },
+    { start: dayOffset(monday, 3, 13), end: dayOffset(monday, 3, 16), type: "available" as const, title: "Free to hang out", description: "Around all afternoon — ping me!", openToJoin: true },
     { start: dayOffset(monday, 3, 19), end: dayOffset(monday, 3, 21), type: "event" as const, title: "Basketball 🏀", description: "Pickup game at the gym", location: "LA Fitness", openToJoin: true },
 
     { start: dayOffset(monday, 4, 8), end: dayOffset(monday, 4, 12), type: "available" as const, title: "Free all morning! 🎉", description: "Wide open — let's do something", openToJoin: true },
@@ -205,7 +205,7 @@ export async function seedDemoData(): Promise<string[]> {
       events: [
         { dayOff: 0, startH: 7, endH: 8, type: "event", title: "Morning Run 🏃", location: "Griffith Park" },
         { dayOff: 1, startH: 10, endH: 11, type: "event", title: "Coffee with Ned", location: "Blue Bottle Coffee" },
-        { dayOff: 2, startH: 12, endH: 13, type: "event", title: "Team Lunch", location: "Sweetgreen" },
+        { dayOff: 2, startH: 12, endH: 13, type: "event", title: "Lunch with Friends", location: "Sweetgreen" },
         { dayOff: 3, startH: 18, endH: 21, type: "event", title: "Brewery Tour 🍺", location: "Angel City Brewery" },
         { dayOff: 4, startH: 9, endH: 12, type: "available", title: "available" },
         { dayOff: 5, startH: 8, endH: 12, type: "event", title: "Hiking Trip 🥾", location: "Echo Mountain" },
@@ -214,10 +214,10 @@ export async function seedDemoData(): Promise<string[]> {
     {
       userId: "demo-carol-003",
       events: [
-        { dayOff: 0, startH: 9, endH: 10, type: "event", title: "Team Meeting", location: "Office" },
+        { dayOff: 0, startH: 9, endH: 10, type: "event", title: "Morning Coffee ☕", location: "Alfred Coffee" },
         { dayOff: 1, startH: 14, endH: 16, type: "available", title: "available" },
         { dayOff: 2, startH: 19, endH: 21, type: "event", title: "Game Night 🎲", location: "Home" },
-        { dayOff: 3, startH: 12, endH: 13, type: "event", title: "Working Lunch", location: "Office" },
+        { dayOff: 3, startH: 12, endH: 13, type: "event", title: "Lunch Date 🥪", location: "Sweetgreen" },
         { dayOff: 4, startH: 16, endH: 18, type: "available", title: "available" },
         { dayOff: 5, startH: 11, endH: 14, type: "event", title: "Cooking Class 👨‍🍳", location: "Sur La Table" },
       ],
@@ -228,7 +228,7 @@ export async function seedDemoData(): Promise<string[]> {
         { dayOff: 0, startH: 6, endH: 7, type: "event", title: "Gym 💪", location: "LA Fitness" },
         { dayOff: 1, startH: 12, endH: 13, type: "available", title: "available" },
         { dayOff: 2, startH: 6, endH: 7, type: "event", title: "Gym 💪", location: "LA Fitness" },
-        { dayOff: 3, startH: 12, endH: 13, type: "event", title: "Team Lunch 🥗", location: "Tender Greens" },
+        { dayOff: 3, startH: 12, endH: 13, type: "event", title: "Lunch with Friends 🥗", location: "Tender Greens" },
         { dayOff: 4, startH: 6, endH: 7, type: "event", title: "Gym 💪", location: "LA Fitness" },
         { dayOff: 5, startH: 9, endH: 12, type: "event", title: "Tennis 🎾", location: "Griffith Park Courts" },
       ],
@@ -247,7 +247,7 @@ export async function seedDemoData(): Promise<string[]> {
     {
       userId: "demo-frank-006",
       events: [
-        { dayOff: 0, startH: 9, endH: 10, type: "event", title: "Weekly Planning", location: "Office" },
+        { dayOff: 0, startH: 9, endH: 10, type: "event", title: "Coffee Meetup ☕", location: "Verve Coffee" },
         { dayOff: 1, startH: 14, endH: 17, type: "available", title: "available" },
         { dayOff: 2, startH: 13, endH: 16, type: "available", title: "available" },
         { dayOff: 3, startH: 18, endH: 20, type: "event", title: "Wine Tasting 🍷", location: "Malibu Wine Safaris" },
@@ -270,7 +270,7 @@ export async function seedDemoData(): Promise<string[]> {
       userId: "demo-henry-008",
       events: [
         { dayOff: 0, startH: 8, endH: 10, type: "available", title: "available" },
-        { dayOff: 1, startH: 12, endH: 13, type: "event", title: "Client Lunch", location: "Perino's" },
+        { dayOff: 1, startH: 12, endH: 13, type: "event", title: "Lunch with Friends", location: "Perino's" },
         { dayOff: 2, startH: 17, endH: 19, type: "event", title: "Soccer ⚽", location: "Exposition Park" },
         { dayOff: 3, startH: 13, endH: 16, type: "available", title: "available" },
         { dayOff: 4, startH: 7, endH: 8, type: "event", title: "Morning Swim 🏊", location: "Culver City Plunge" },
@@ -436,7 +436,7 @@ export async function seedKnockDemoData(): Promise<string[]> {
   await addEntry({ type: "available", title: "available", start: d(0,8), end: d(0,10), openToJoin: true });
   const coffeeWithBob = await addEntry({ type: "event", title: "Coffee with Bob", start: d(0,10), end: d(0,11), location: "Blue Bottle Coffee" });
   await addFriend(coffeeWithBob.id, bobId);
-  await addEntry({ type: "event", title: "Team Standup", start: d(0,9), end: d(0,9,30), location: "Zoom" });
+  await addEntry({ type: "event", title: "Coffee Catch-up", start: d(0,9), end: d(0,9,30), location: "Alfred Coffee" });
   await addEntry({ type: "available", title: "available", start: d(0,17), end: d(0,19), openToJoin: true });
 
   // Tuesday (day 1)
@@ -482,7 +482,7 @@ export async function seedKnockDemoData(): Promise<string[]> {
 
   // Monday (day 7)
   await addEntry({ type: "available", title: "available", start: d(7,7), end: d(7,9), openToJoin: true });
-  await addEntry({ type: "event", title: "Team Standup", start: d(7,9), end: d(7,9,30), location: "Zoom" });
+  await addEntry({ type: "event", title: "Coffee Catch-up", start: d(7,9), end: d(7,9,30), location: "Alfred Coffee" });
   await addEntry({ type: "available", title: "available", start: d(7,17), end: d(7,19), openToJoin: true });
 
   // Tuesday (day 8)
@@ -530,7 +530,7 @@ export async function seedKnockDemoData(): Promise<string[]> {
 
   // Monday (day 14)
   await addEntry({ type: "available", title: "available", start: d(14,8), end: d(14,10), openToJoin: true });
-  await addEntry({ type: "event", title: "Team Standup", start: d(14,9), end: d(14,9,30), location: "Zoom" });
+  await addEntry({ type: "event", title: "Breakfast Meetup", start: d(14,8), end: d(14,9), location: "The Griddle Cafe" });
   const coffeeW3 = await addEntry({ type: "event", title: "Coffee with Emma", start: d(14,10), end: d(14,11), location: "Verve Coffee" });
   await addFriend(coffeeW3.id, emmaId);
   await addEntry({ type: "available", title: "available", start: d(14,17), end: d(14,19), openToJoin: true });
@@ -547,7 +547,7 @@ export async function seedKnockDemoData(): Promise<string[]> {
   const lunchW3 = await addEntry({ type: "event", title: "Lunch with Alice", start: d(16,12), end: d(16,13), location: "Erewhon" });
   await addFriend(lunchW3.id, aliceId);
   await addEntry({ type: "event", title: "Gym", start: d(16,17,30), end: d(16,19), location: "LA Fitness" });
-  await addEntry({ type: "unavailable", title: "Dentist Appointment", start: d(16,14), end: d(16,15) });
+  await addEntry({ type: "unavailable", title: "Busy", start: d(16,14), end: d(16,15) });
 
   // Thursday (day 17)
   await addEntry({ type: "available", title: "available", start: d(17,10), end: d(17,13), openToJoin: true });
@@ -611,12 +611,12 @@ export async function seedKnockDemoData(): Promise<string[]> {
       events: [
         { dayOff: 0, sh: 7, eh: 8, type: "event", title: "Morning Run", loc: "Griffith Park" },
         { dayOff: 1, sh: 9, eh: 12, type: "available", title: "available" },
-        { dayOff: 2, sh: 12, eh: 13, type: "event", title: "Team Lunch", loc: "Sweetgreen" },
+        { dayOff: 2, sh: 12, eh: 13, type: "event", title: "Lunch with Friends", loc: "Sweetgreen" },
         { dayOff: 3, sh: 18, eh: 21, type: "event", title: "Brewery Tour", loc: "Angel City Brewery", share: true },
         { dayOff: 4, sh: 9, eh: 12, type: "available", title: "available" },
         { dayOff: 5, sh: 8, eh: 12, type: "event", title: "Hiking Trip", loc: "Echo Mountain" },
         { dayOff: 7, sh: 7, eh: 8, type: "event", title: "Morning Run", loc: "Griffith Park" },
-        { dayOff: 8, sh: 10, eh: 11, type: "unavailable", title: "Dentist", loc: "Dr. Smith" },
+        { dayOff: 8, sh: 10, eh: 11, type: "unavailable", title: "Busy" },
         { dayOff: 9, sh: 12, eh: 13, type: "available", title: "available" },
         { dayOff: 10, sh: 18, eh: 20, type: "event", title: "Trivia Night", loc: "The Roost" },
         { dayOff: 11, sh: 14, eh: 17, type: "available", title: "available" },
@@ -633,19 +633,19 @@ export async function seedKnockDemoData(): Promise<string[]> {
     {
       userId: carolId,
       events: [
-        { dayOff: 0, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
+        { dayOff: 0, sh: 9, eh: 10, type: "event", title: "Morning Yoga", loc: "Core Power Yoga" },
         { dayOff: 1, sh: 14, eh: 16, type: "available", title: "available" },
         { dayOff: 2, sh: 19, eh: 21, type: "event", title: "Game Night", loc: "Home" },
-        { dayOff: 3, sh: 12, eh: 13, type: "unavailable", title: "Working Lunch", loc: "Office" },
+        { dayOff: 3, sh: 12, eh: 13, type: "event", title: "Lunch Date", loc: "Sweetgreen" },
         { dayOff: 4, sh: 16, eh: 18, type: "available", title: "available" },
         { dayOff: 5, sh: 11, eh: 14, type: "event", title: "Cooking Class", loc: "Sur La Table" },
-        { dayOff: 7, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
+        { dayOff: 7, sh: 9, eh: 10, type: "event", title: "Morning Yoga", loc: "Core Power Yoga" },
         { dayOff: 8, sh: 12, eh: 14, type: "available", title: "available" },
         { dayOff: 9, sh: 18, eh: 20, type: "event", title: "Pottery Class", loc: "LA Pottery" },
         { dayOff: 10, sh: 13, eh: 16, type: "available", title: "available" },
         { dayOff: 11, sh: 19, eh: 22, type: "event", title: "Concert", loc: "Hollywood Bowl", share: true },
         { dayOff: 12, sh: 9, eh: 12, type: "event", title: "Yoga Retreat", loc: "Malibu" },
-        { dayOff: 14, sh: 9, eh: 10, type: "event", title: "Team Meeting", loc: "Office" },
+        { dayOff: 14, sh: 9, eh: 10, type: "event", title: "Morning Yoga", loc: "Core Power Yoga" },
         { dayOff: 15, sh: 12, eh: 14, type: "available", title: "available" },
         { dayOff: 16, sh: 18, eh: 20, type: "event", title: "Pottery Class", loc: "LA Pottery" },
         { dayOff: 17, sh: 14, eh: 16, type: "available", title: "available" },
@@ -660,7 +660,7 @@ export async function seedKnockDemoData(): Promise<string[]> {
         { dayOff: 0, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
         { dayOff: 1, sh: 12, eh: 13, type: "available", title: "available" },
         { dayOff: 2, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
-        { dayOff: 3, sh: 12, eh: 13, type: "event", title: "Team Lunch", loc: "Tender Greens" },
+        { dayOff: 3, sh: 12, eh: 13, type: "event", title: "Lunch with Friends", loc: "Tender Greens" },
         { dayOff: 4, sh: 6, eh: 7, type: "event", title: "Gym", loc: "LA Fitness" },
         { dayOff: 5, sh: 9, eh: 12, type: "event", title: "Tennis", loc: "Griffith Park Courts" },
         { dayOff: 6, sh: 14, eh: 17, type: "available", title: "available" },
@@ -797,7 +797,7 @@ export async function removeDemoData(): Promise<string[]> {
     .from(calendarEntries)
     .where(eq(calendarEntries.userId, NED_ID));
 
-  const demoTitles = ["Morning Run 🏃", "Team Standup", "Lunch with Alice", "Open for plans", "Free morning ☀️", "Coffee with Bob", "Family Dinner 🍕", "Yoga Class 🧘", "Team Lunch 🥗", "Free afternoon", "Happy Hour 🍻", "Doctor Appointment", "WFH - free to chat", "Basketball 🏀", "Free all morning! 🎉", "Lunch with Grace", "Date Night 🌙", "Weekend Brunch 🥞", "Free Saturday afternoon", "Game Night 🎲", "Sleeping in 😴", "Sunday afternoon free", "Family Game Night 🏡"];
+  const demoTitles = ["Morning Run 🏃", "Team Standup", "Coffee Catch-up ☕", "Lunch with Alice", "Open for plans", "Free morning ☀️", "Coffee with Bob", "Family Dinner 🍕", "Yoga Class 🧘", "Team Lunch 🥗", "Lunch with Friends 🥗", "Free afternoon", "Happy Hour 🍻", "Doctor Appointment", "Busy", "WFH - free to chat", "Free to hang out", "Basketball 🏀", "Free all morning! 🎉", "Lunch with Grace", "Date Night 🌙", "Weekend Brunch 🥞", "Free Saturday afternoon", "Game Night 🎲", "Sleeping in 😴", "Sunday afternoon free", "Family Game Night 🏡"];
 
   for (const ev of nedEvents) {
     if (demoTitles.includes(ev.title)) {

@@ -137,6 +137,16 @@ export const eventJoinNotifications = pgTable("event_join_notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Event share notifications - notify friends when an event is shared with them
+export const eventShareNotifications = pgTable("event_share_notifications", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id").notNull().references(() => calendarEntries.id, { onDelete: 'cascade' }),
+  sharerId: varchar("sharer_id").notNull().references(() => users.id), // The person who shared the event
+  recipientId: varchar("recipient_id").notNull().references(() => users.id), // The friend who receives the notification
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Event itinerary items - photos and descriptions for event planning
 export const eventItineraryItems = pgTable("event_itinerary_items", {
   id: serial("id").primaryKey(),
@@ -233,6 +243,12 @@ export const insertEventJoinNotificationSchema = createInsertSchema(eventJoinNot
   isRead: true
 });
 
+export const insertEventShareNotificationSchema = createInsertSchema(eventShareNotifications).omit({
+  id: true,
+  createdAt: true,
+  isRead: true
+});
+
 export const insertEventItineraryItemSchema = createInsertSchema(eventItineraryItems).omit({
   id: true,
   createdAt: true,
@@ -278,6 +294,8 @@ export type AvailabilityKnock = typeof availabilityKnocks.$inferSelect;
 export type InsertAvailabilityKnock = z.infer<typeof insertAvailabilityKnockSchema>;
 export type EventJoinNotification = typeof eventJoinNotifications.$inferSelect;
 export type InsertEventJoinNotification = z.infer<typeof insertEventJoinNotificationSchema>;
+export type EventShareNotification = typeof eventShareNotifications.$inferSelect;
+export type InsertEventShareNotification = z.infer<typeof insertEventShareNotificationSchema>;
 export type EventItineraryItem = typeof eventItineraryItems.$inferSelect;
 export type InsertEventItineraryItem = z.infer<typeof insertEventItineraryItemSchema>;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
@@ -330,6 +348,11 @@ export type AvailabilityKnockResponse = AvailabilityKnock & {
 export type EventJoinNotificationResponse = EventJoinNotification & {
   event: CalendarEntry;
   joiner: User;
+};
+
+export type EventShareNotificationResponse = EventShareNotification & {
+  event: CalendarEntry;
+  sharer: User;
 };
 
 export type EventItineraryItemResponse = EventItineraryItem & {

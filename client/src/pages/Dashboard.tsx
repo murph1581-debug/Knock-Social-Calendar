@@ -1110,7 +1110,7 @@ export default function Dashboard() {
         onClose={() => setIsDialogOpen(false)}
         selectedDate={selectedSlot}
         existingEvent={selectedEvent
-          ? (entries?.find(e => e.id === selectedEvent.id) ?? selectedEvent)
+          ? (entries?.find((e: CalendarEntryResponse) => e.id === selectedEvent.id) ?? selectedEvent)
           : undefined}
         isOwner={selectedEvent ? selectedEvent.userId === user?.id : isOwner}
         onSubmit={handleCreateOrUpdate}
