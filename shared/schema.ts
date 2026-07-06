@@ -147,6 +147,16 @@ export const eventShareNotifications = pgTable("event_share_notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Safety reports - in-app reporting of safety concerns (including child safety)
+export const safetyReports = pgTable("safety_reports", {
+  id: serial("id").primaryKey(),
+  reporterId: varchar("reporter_id").notNull().references(() => users.id, { onDelete: 'cascade' }),
+  category: varchar("category").notNull(), // 'child_safety' | 'harassment' | 'inappropriate_content' | 'other'
+  reportedUsername: varchar("reported_username"),
+  description: text("description").notNull(),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Event itinerary items - photos and descriptions for event planning
 export const eventItineraryItems = pgTable("event_itinerary_items", {
   id: serial("id").primaryKey(),
@@ -249,6 +259,16 @@ export const insertEventShareNotificationSchema = createInsertSchema(eventShareN
   isRead: true
 });
 
+export const insertSafetyReportSchema = createInsertSchema(safetyReports).omit({
+  id: true,
+  reporterId: true,
+  createdAt: true
+}).extend({
+  category: z.enum(["child_safety", "harassment", "inappropriate_content", "other"]),
+  description: z.string().min(1, "Please describe your concern").max(5000, "Description is too long"),
+  reportedUsername: z.string().max(100).optional().nullable(),
+});
+
 export const insertEventItineraryItemSchema = createInsertSchema(eventItineraryItems).omit({
   id: true,
   createdAt: true,
@@ -296,6 +316,8 @@ export type EventJoinNotification = typeof eventJoinNotifications.$inferSelect;
 export type InsertEventJoinNotification = z.infer<typeof insertEventJoinNotificationSchema>;
 export type EventShareNotification = typeof eventShareNotifications.$inferSelect;
 export type InsertEventShareNotification = z.infer<typeof insertEventShareNotificationSchema>;
+export type InsertSafetyReport = z.infer<typeof insertSafetyReportSchema>;
+export type SafetyReport = typeof safetyReports.$inferSelect;
 export type EventItineraryItem = typeof eventItineraryItems.$inferSelect;
 export type InsertEventItineraryItem = z.infer<typeof insertEventItineraryItemSchema>;
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;

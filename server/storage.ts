@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventShareNotifications, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
+  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventShareNotifications, safetyReports, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
   type User, type Friendship, type CalendarEntry, type EventAttendee, type EventShare, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage, type FriendRecommendation, type FriendRecommendationResponse,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
-  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventShareNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem
+  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventShareNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem, type InsertSafetyReport, type SafetyReport
 } from "@shared/schema";
 import { eq, or, and, ne, desc, inArray, gte } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
@@ -100,6 +100,9 @@ export interface IStorage {
   deleteEventShareNotification(id: number, userId: string): Promise<boolean>;
   deleteEventChangeNotification(id: number, userId: string): Promise<boolean>;
   deleteAvailabilityKnock(id: number, userId: string): Promise<boolean>;
+
+  // Safety reports - in-app reporting of safety concerns (including child safety)
+  createSafetyReport(reporterId: string, data: InsertSafetyReport): Promise<SafetyReport>;
   
   // Event itinerary
   getItineraryItems(entryId: number): Promise<EventItineraryItemResponse[]>;
@@ -1315,6 +1318,13 @@ export class DatabaseStorage implements IStorage {
     await db.update(eventJoinNotifications)
       .set({ isRead: true })
       .where(eq(eventJoinNotifications.id, id));
+  }
+
+  async createSafetyReport(reporterId: string, data: InsertSafetyReport): Promise<SafetyReport> {
+    const [report] = await db.insert(safetyReports)
+      .values({ ...data, reporterId })
+      .returning();
+    return report;
   }
 
   // Creates notifications only for recipients who don't already have one for

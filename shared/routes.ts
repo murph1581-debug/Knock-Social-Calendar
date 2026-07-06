@@ -628,6 +628,18 @@ export const api = {
       },
     },
   },
+
+  // Safety reports (including child safety concerns)
+  safety: {
+    createReport: {
+      method: 'POST' as const,
+      path: '/api/safety-reports',
+      responses: {
+        201: z.object({ success: z.boolean() }),
+        400: errorSchemas.validation,
+      },
+    },
+  },
 };
 
 // ============================================

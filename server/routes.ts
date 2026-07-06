@@ -7,6 +7,8 @@ import { isAuthenticated } from "./authMiddleware";
 import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
 import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
 import { registerOtpRoutes } from "./otpAuth";
+import { insertSafetyReportSchema } from "@shared/schema";
+import { getUncachableResendClient } from "./resendClient";
 import { authStorage } from "./replit_integrations/auth/storage";
 import { seedDemoData, removeDemoData, seedKnockDemoData, removeKnockDemoData } from "./seedDemo";
 
@@ -959,6 +961,66 @@ export async function registerRoutes(
     const userId = (req as any).user.id;
     await storage.markAllNotificationsRead(userId);
     res.json({ success: true });
+  });
+
+  // Submit a safety report (including child safety concerns)
+  const safetyReportTimestamps = new Map<string, number[]>();
+  const SAFETY_REPORT_LIMIT = 5;
+  const SAFETY_REPORT_WINDOW_MS = 60 * 60 * 1000;
+  app.post(api.safety.createReport.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+
+    const now = Date.now();
+    const recent = (safetyReportTimestamps.get(userId) || []).filter(
+      (t) => now - t < SAFETY_REPORT_WINDOW_MS
+    );
+    if (recent.length >= SAFETY_REPORT_LIMIT) {
+      return res.status(429).json({ message: "Too many reports submitted. Please try again later." });
+    }
+
+    const parsed = insertSafetyReportSchema.safeParse(req.body);
+    if (!parsed.success) {
+      const firstError = parsed.error.errors[0];
+      return res.status(400).json({
+        message: firstError?.message || "Invalid report",
+        field: firstError?.path?.join(".") || undefined,
+      });
+    }
+
+    recent.push(now);
+    safetyReportTimestamps.set(userId, recent);
+
+    const report = await storage.createSafetyReport(userId, parsed.data);
+
+    // Email the report to the safety inbox (best-effort; report is already stored)
+    try {
+      const reporter = await authStorage.getUser(userId);
+      const { client, fromEmail } = await getUncachableResendClient();
+      const categoryLabels: Record<string, string> = {
+        child_safety: "CHILD SAFETY",
+        harassment: "Harassment",
+        inappropriate_content: "Inappropriate content",
+        other: "Other",
+      };
+      await client.emails.send({
+        from: fromEmail || "support@knockcalendar.com",
+        to: "knockcalendarapp@gmail.com",
+        subject: `[Safety Report] ${categoryLabels[parsed.data.category] || parsed.data.category} — report #${report.id}`,
+        text: [
+          `Category: ${categoryLabels[parsed.data.category] || parsed.data.category}`,
+          `Report ID: ${report.id}`,
+          `Reporter: ${reporter?.username || "unknown"} (${reporter?.email || userId})`,
+          `Reported user: ${parsed.data.reportedUsername || "not specified"}`,
+          ``,
+          `Description:`,
+          parsed.data.description,
+        ].join("\n"),
+      });
+    } catch (err) {
+      console.error("Failed to email safety report:", err);
+    }
+
+    res.status(201).json({ success: true });
   });
 
   // Delete event join notification (only if user is the host)

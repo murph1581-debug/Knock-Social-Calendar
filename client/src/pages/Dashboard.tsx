@@ -17,10 +17,11 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw, Rows3, UserMinus } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw, Rows3, UserMinus, ShieldAlert } from "lucide-react";
 import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, addDays, subDays, format, isSameDay, isSameMonth, differenceInCalendarDays } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
+import { SafetyReportDialog } from "@/components/SafetyReportDialog";
 import { useToast } from "@/hooks/use-toast";
 import { Sheet, SheetContent, SheetTrigger, SheetTitle, SheetDescription } from "@/components/ui/sheet";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
@@ -52,6 +53,7 @@ export default function Dashboard() {
   const [selectedEvent, setSelectedEvent] = useState<CalendarEntryResponse | undefined>(undefined);
   
   const [isProfileDialogOpen, setIsProfileDialogOpen] = useState(false);
+  const [isSafetyReportOpen, setIsSafetyReportOpen] = useState(false);
   const [isProfileSetupOpen, setIsProfileSetupOpen] = useState(false);
   const [profileFirstName, setProfileFirstName] = useState("");
   const [profileLastName, setProfileLastName] = useState("");
@@ -982,6 +984,15 @@ export default function Dashboard() {
                     Refresh Screen
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
+                  <DropdownMenuItem 
+                    onClick={() => setIsSafetyReportOpen(true)} 
+                    className="cursor-pointer" 
+                    data-testid="button-report-safety"
+                  >
+                    <ShieldAlert className="w-4 h-4 mr-2" />
+                    Report a Safety Concern
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem onClick={() => logout()} className="text-destructive dark:text-red-400 cursor-pointer" data-testid="button-logout">
                     <LogOut className="w-4 h-4 mr-2" />
                     Sign Out
@@ -1120,6 +1131,12 @@ export default function Dashboard() {
         onChangeStatus={handleChangeStatus}
         onInvite={handleInvite}
         isProcessing={isMutating}
+      />
+
+      {/* Safety Report Dialog */}
+      <SafetyReportDialog
+        open={isSafetyReportOpen}
+        onOpenChange={setIsSafetyReportOpen}
       />
 
       {/* Delete Confirmation Dialog */}
