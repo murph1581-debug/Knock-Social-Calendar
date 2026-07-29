@@ -101,6 +101,14 @@ export default function Dashboard() {
   const [singleDayView, setSingleDayView] = useState(() => {
     return localStorage.getItem("knockSingleDayView") === "true";
   });
+  // Select a view from the picker and keep the Single Day View setting in sync
+  const selectCalendarView = (view: 'day' | '3day') => {
+    setCalendarView(view);
+    setPreviousCalendarView(view);
+    const isSingle = view === 'day';
+    setSingleDayView(isSingle);
+    localStorage.setItem("knockSingleDayView", isSingle.toString());
+  };
   const toggleSingleDayView = () => {
     setSingleDayView(prev => {
       const next = !prev;
@@ -782,7 +790,7 @@ export default function Dashboard() {
                           variant={calendarView === 'day' ? "default" : "outline"}
                           size="sm"
                           className="flex-1 h-7 text-xs"
-                          onClick={() => { setCalendarView('day'); setIsMonthPickerOpen(false); }}
+                          onClick={() => { selectCalendarView('day'); setIsMonthPickerOpen(false); }}
                           data-testid="button-view-day"
                         >
                           Day
@@ -791,7 +799,7 @@ export default function Dashboard() {
                           variant={calendarView === '3day' ? "default" : "outline"}
                           size="sm"
                           className="flex-1 h-7 text-xs"
-                          onClick={() => { setCalendarView('3day'); setIsMonthPickerOpen(false); }}
+                          onClick={() => { selectCalendarView('3day'); setIsMonthPickerOpen(false); }}
                           data-testid="button-view-3day"
                         >
                           3 Day
@@ -895,7 +903,7 @@ export default function Dashboard() {
                           variant={calendarView === 'day' ? "default" : "outline"}
                           size="sm"
                           className="flex-1 h-7 text-xs"
-                          onClick={() => { setCalendarView('day'); setIsMobileMonthPickerOpen(false); }}
+                          onClick={() => { selectCalendarView('day'); setIsMobileMonthPickerOpen(false); }}
                           data-testid="button-view-day-mobile"
                         >
                           Day
@@ -904,7 +912,7 @@ export default function Dashboard() {
                           variant={calendarView === '3day' ? "default" : "outline"}
                           size="sm"
                           className="flex-1 h-7 text-xs"
-                          onClick={() => { setCalendarView('3day'); setIsMobileMonthPickerOpen(false); }}
+                          onClick={() => { selectCalendarView('3day'); setIsMobileMonthPickerOpen(false); }}
                           data-testid="button-view-3day-mobile"
                         >
                           3 Day
