@@ -415,9 +415,9 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
                   )}
 
                   {[...friends].sort((a, b) => {
-                    const aIsDemo = a.friend.id.startsWith("demo-") ? 0 : 1;
-                    const bIsDemo = b.friend.id.startsWith("demo-") ? 0 : 1;
-                    return aIsDemo - bIsDemo;
+                    const displayName = (u: typeof a.friend) =>
+                      (u.username || `${u.firstName || ''} ${u.lastName || ''}`.trim() || u.email || "").toLowerCase();
+                    return displayName(a.friend).localeCompare(displayName(b.friend));
                   }).map(friendship => (
                     <button 
                       type="button"
