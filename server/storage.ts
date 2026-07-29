@@ -153,7 +153,12 @@ export class DatabaseStorage implements IStorage {
       return { ...f, friend, isMuted };
     }));
     
-    return results;
+    // Alphabetical order by display name (first name, else username, else email)
+    return results.sort((a, b) => {
+      const nameA = (a.friend.firstName || a.friend.username || a.friend.email || "").toLowerCase();
+      const nameB = (b.friend.firstName || b.friend.username || b.friend.email || "").toLowerCase();
+      return nameA.localeCompare(nameB);
+    });
   }
 
   async getPendingFriendRequests(userId: string): Promise<(Friendship & { friend: User })[]> {
