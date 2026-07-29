@@ -374,6 +374,8 @@ export function UnifiedNotifications() {
       case 'rsvp_invite': {
         const event = notification.data;
         const eventStart = parseISO(event.startTime as unknown as string);
+        const eventEnd = event.endTime ? parseISO(event.endTime as unknown as string) : eventStart;
+        const isPastEvent = eventEnd < new Date();
         return (
           <SwipeableNotification
             key={`rsvp-${event.id}`}
@@ -408,40 +410,49 @@ export function UnifiedNotifications() {
                 </div>
               </div>
               
-              <div className="flex gap-2 mt-3">
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="flex-1 text-red-600 border-red-200"
-                  onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "declined" })}
-                  disabled={rsvpMutation.isPending}
-                  data-testid={`rsvp-no-${event.id}`}
+              {isPastEvent ? (
+                <div
+                  className="mt-3 text-xs text-muted-foreground bg-muted rounded-md px-3 py-2"
+                  data-testid={`rsvp-past-${event.id}`}
                 >
-                  <X className="w-4 h-4 mr-1" />
-                  No
-                </Button>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="flex-1 text-amber-600 border-amber-200"
-                  onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "maybe" })}
-                  disabled={rsvpMutation.isPending}
-                  data-testid={`rsvp-maybe-${event.id}`}
-                >
-                  <HelpCircle className="w-4 h-4 mr-1" />
-                  Maybe
-                </Button>
-                <Button
-                  size="sm"
-                  className="flex-1"
-                  onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "going" })}
-                  disabled={rsvpMutation.isPending}
-                  data-testid={`rsvp-yes-${event.id}`}
-                >
-                  <Check className="w-4 h-4 mr-1" />
-                  Yes
-                </Button>
-              </div>
+                  This event has already passed. Swipe to dismiss.
+                </div>
+              ) : (
+                <div className="flex gap-2 mt-3">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 text-red-600 border-red-200"
+                    onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "declined" })}
+                    disabled={rsvpMutation.isPending}
+                    data-testid={`rsvp-no-${event.id}`}
+                  >
+                    <X className="w-4 h-4 mr-1" />
+                    No
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 text-amber-600 border-amber-200"
+                    onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "maybe" })}
+                    disabled={rsvpMutation.isPending}
+                    data-testid={`rsvp-maybe-${event.id}`}
+                  >
+                    <HelpCircle className="w-4 h-4 mr-1" />
+                    Maybe
+                  </Button>
+                  <Button
+                    size="sm"
+                    className="flex-1"
+                    onClick={() => rsvpMutation.mutate({ eventId: event.id, status: "going" })}
+                    disabled={rsvpMutation.isPending}
+                    data-testid={`rsvp-yes-${event.id}`}
+                  >
+                    <Check className="w-4 h-4 mr-1" />
+                    Yes
+                  </Button>
+                </div>
+              )}
             </div>
           </SwipeableNotification>
         );
