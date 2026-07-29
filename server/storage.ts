@@ -889,12 +889,13 @@ export class DatabaseStorage implements IStorage {
 
   async getAcceptedHangoutRequests(userId: string): Promise<HangoutRequestResponse[]> {
     // Get accepted hangout requests that this user made (they are the requester)
-    // Return all accepted requests (notified and not notified) - UI will style them differently
+    // Only return ones the user hasn't dismissed yet (requesterNotified = false)
     const requests = await db.select()
       .from(hangoutRequests)
       .where(and(
         eq(hangoutRequests.requesterId, userId),
-        eq(hangoutRequests.status, "accepted")
+        eq(hangoutRequests.status, "accepted"),
+        eq(hangoutRequests.requesterNotified, false)
       ))
       .orderBy(desc(hangoutRequests.createdAt));
 
