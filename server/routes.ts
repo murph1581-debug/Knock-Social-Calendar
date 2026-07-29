@@ -33,7 +33,7 @@ export async function registerRoutes(
   });
 
   app.get(api.friends.search.path, isAuthenticated, async (req, res) => {
-    const query = req.query.query as string;
+    const query = ((req.query.query as string) || "").trim();
     const userId = (req as any).user.id;
     if (!query || query.length < 2) return res.json([]);
     

@@ -94,7 +94,7 @@ export function FriendList({ onSelectFriend, selectedFriendId, onMyCalendarClick
     if (!searchQuery.trim()) return;
     setIsSearching(true);
     try {
-      const results = await searchUsers(searchQuery);
+      const results = await searchUsers(searchQuery.trim());
       setSearchResults(results);
     } finally {
       setIsSearching(false);
