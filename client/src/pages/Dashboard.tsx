@@ -17,7 +17,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw, Rows3, UserMinus, ShieldAlert } from "lucide-react";
+import { ChevronLeft, ChevronRight, LogOut, Calendar as CalendarIcon, Loader2, Menu, Plus, X, ChevronDown, Hand, ArrowLeft, Sun, Moon, Settings, Volume2, VolumeX, Bell, BellOff, RefreshCw, Rows3, Columns2, UserMinus, ShieldAlert } from "lucide-react";
 import { parseISO } from "date-fns";
 import { addWeeks, subWeeks, addDays, subDays, format, isSameDay, isSameMonth, differenceInCalendarDays } from "date-fns";
 import type { CalendarEntryResponse, User } from "@shared/schema";
@@ -45,8 +45,12 @@ export default function Dashboard() {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [displayDate, setDisplayDate] = useState(new Date()); // Separate state for month header display
   const [selectedFriend, setSelectedFriend] = useState<User | undefined>(undefined);
-  const [calendarView, setCalendarView] = useState<'day' | '3day' | 'month'>('3day');
-  const [previousCalendarView, setPreviousCalendarView] = useState<'day' | '3day'>('3day'); // Track view before switching to month
+  const [calendarView, setCalendarView] = useState<'day' | '3day' | 'month'>(() => {
+    return localStorage.getItem("knockSingleDayView") === "true" ? 'day' : '3day';
+  });
+  const [previousCalendarView, setPreviousCalendarView] = useState<'day' | '3day'>(() => {
+    return localStorage.getItem("knockSingleDayView") === "true" ? 'day' : '3day';
+  }); // Track view before switching to month
   
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState<Date | undefined>(undefined);
@@ -90,6 +94,20 @@ export default function Dashboard() {
     setCondensedView(prev => {
       const next = !prev;
       localStorage.setItem("knockCondensedView", next.toString());
+      return next;
+    });
+  };
+
+  const [singleDayView, setSingleDayView] = useState(() => {
+    return localStorage.getItem("knockSingleDayView") === "true";
+  });
+  const toggleSingleDayView = () => {
+    setSingleDayView(prev => {
+      const next = !prev;
+      localStorage.setItem("knockSingleDayView", next.toString());
+      const nextView = next ? 'day' : '3day';
+      setPreviousCalendarView(nextView);
+      setCalendarView(current => (current === 'month' ? current : nextView));
       return next;
     });
   };
@@ -972,6 +990,17 @@ export default function Dashboard() {
                       checked={condensedView} 
                       onCheckedChange={toggleCondensedView}
                       data-testid="switch-compact-view"
+                    />
+                  </div>
+                  <div className="px-3 py-2 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <Columns2 className="w-4 h-4" />
+                      <span className="text-sm">Single Day View</span>
+                    </div>
+                    <Switch 
+                      checked={singleDayView} 
+                      onCheckedChange={toggleSingleDayView}
+                      data-testid="switch-single-day-view"
                     />
                   </div>
                   <DropdownMenuSeparator />
