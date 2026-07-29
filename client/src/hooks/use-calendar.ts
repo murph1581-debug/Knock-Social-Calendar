@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, buildUrl } from "@shared/routes";
 import { useToast } from "@/hooks/use-toast";
 import { authFetch } from "@/lib/queryClient";
@@ -16,7 +16,8 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   const { toast } = useToast();
   const queryClient = useQueryClient();
 
-  const queryKey = [api.calendar.list.path, userId, start, end].filter(Boolean);
+  // Stable key shape (nulls kept) so we can compare whose calendar a cached query belongs to
+  const queryKey = [api.calendar.list.path, userId ?? null, start ?? null, end ?? null];
 
   const { data: rawEntries = [], isLoading, isFetching } = useQuery({
     queryKey,
@@ -36,7 +37,14 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
       return res.json();
     },
     enabled,
-    placeholderData: keepPreviousData,
+    // Keep previous data only when still viewing the SAME user's calendar
+    // (e.g. date-range changes). When switching between your calendar and a
+    // friend's, show nothing until the new data arrives — otherwise the old
+    // calendar's events flash on screen for a moment.
+    placeholderData: (prevData: any, prevQuery: any) => {
+      const prevUserId = prevQuery?.queryKey?.[1] ?? null;
+      return prevUserId === (userId ?? null) ? prevData : undefined;
+    },
     refetchInterval: 30000,
     refetchIntervalInBackground: true,
   });
