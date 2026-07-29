@@ -750,7 +750,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
             if (onDateChange) {
               onDateChange(addDays(currentDate, direction > 0 ? -1 : 1));
             }
-            viewDragOffset.jump(0);
+            // Note: viewDragOffset is reset synchronously by the useLayoutEffect
+            // keyed on currentDate, after the new days have rendered. Resetting it
+            // here (before React re-renders) caused a one-frame flash of the old day.
           }
         });
       } else {
@@ -773,9 +775,18 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
     };
   }, [isMobile, viewMode, currentDate, onDateChange, viewDragOffset]);
 
-  // Reset drag offset when date changes
-  useEffect(() => {
+  // Reset drag offset when date changes — must run synchronously before paint
+  // (useLayoutEffect) so the newly-rendered days appear already centered,
+  // avoiding a one-frame flash of the old position.
+  useLayoutEffect(() => {
     viewDragOffset.jump(0);
+    // Recenter the combined offset for the freshly rendered day strip
+    if (isMobile && viewMode === 'day') {
+      const wrapperWidth = daysWrapperRef.current?.offsetWidth || window.innerWidth;
+      dayViewBaseOffsetRef.current = -wrapperWidth;
+      dayViewCombinedOffset.jump(-wrapperWidth);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentDate, viewDragOffset]);
 
   // Get container width for calculating thresholds
