@@ -80,7 +80,7 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
     if (proposedStart < slotStart || proposedEnd > slotEnd) {
       toast({
         title: "Invalid time",
-        description: "Your proposed time must be within the available slot",
+        description: `Please choose a time between ${format(slotStart, "h:mm a")} and ${format(slotEnd, "h:mm a")} on ${format(slotStart, "MMMM d")}.`,
         variant: "destructive",
       });
       return;
@@ -131,6 +131,15 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
   
   // Get current start time for end time minimum
   const currentStartTime = form.watch("proposedStartTime");
+
+  // Friendly validation message instead of the browser's raw "2026-07-29T08:00" format
+  const timeRangeMessage = `Please choose a time between ${format(slotStart, "h:mm a")} and ${format(slotEnd, "h:mm a")} on ${format(slotStart, "MMMM d")}.`;
+  const handleInvalidTime = (e: React.FormEvent<HTMLInputElement>) => {
+    (e.target as HTMLInputElement).setCustomValidity(timeRangeMessage);
+  };
+  const clearCustomValidity = (e: React.FormEvent<HTMLInputElement>) => {
+    (e.target as HTMLInputElement).setCustomValidity("");
+  };
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -223,6 +232,8 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
                           {...field}
                           min={minDateTime}
                           max={maxDateTime}
+                          onInvalid={handleInvalidTime}
+                          onInput={clearCustomValidity}
                           data-testid="input-hangout-start"
                           className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 [color-scheme:light] dark:[color-scheme:dark]"
                         />
@@ -243,6 +254,8 @@ export function HangoutRequestDialog({ isOpen, onClose, availableSlot }: Hangout
                           {...field}
                           min={currentStartTime || minDateTime}
                           max={maxDateTime}
+                          onInvalid={handleInvalidTime}
+                          onInput={clearCustomValidity}
                           data-testid="input-hangout-end"
                           className="w-full rounded-lg border border-input bg-background px-2 py-1.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 [color-scheme:light] dark:[color-scheme:dark]"
                         />
