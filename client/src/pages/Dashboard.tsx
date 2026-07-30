@@ -651,7 +651,8 @@ export default function Dashboard() {
   };
 
   const handleAddEvent = () => {
-    setSelectedSlot(new Date());
+    // No slot: the dialog shows "Start"/"End" prompts instead of pre-filled times
+    setSelectedSlot(undefined);
     setSelectedEvent(undefined);
     setIsDialogOpen(true);
   };

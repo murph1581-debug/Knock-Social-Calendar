@@ -391,15 +391,11 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
   };
 
   const startContent = (showValuesImmediately || startPicked) ? renderValue(startValue) : null;
-  const endContent = (showValuesImmediately || endPicked) ? renderValue(endValue) : null;
+  // Once a start time is picked, the end auto-fills to an hour later — show it
+  const endContent = (showValuesImmediately || endPicked || startPicked) ? renderValue(endValue) : null;
 
-  // Two-line prompt ("Choose start" / "time") so both buttons wrap identically
-  // and stay the same size as the two-line value display.
-  const renderPrompt = (firstLine: string) => (
-    <span className="flex flex-col items-center leading-tight">
-      <span className="text-sm font-semibold text-foreground">{firstLine}</span>
-      <span className="text-sm font-semibold text-foreground">time</span>
-    </span>
+  const renderPrompt = (label: string) => (
+    <span className="text-sm font-semibold text-foreground">{label}</span>
   );
 
   return (
@@ -412,7 +408,7 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
           tabIndex={-1}
           className="w-full min-h-[3.5rem] flex items-center justify-center rounded-lg border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {startContent ?? renderPrompt("Choose start")}
+          {startContent ?? renderPrompt("Start")}
         </button>
         <input
           type="datetime-local" value={startValue}
@@ -433,7 +429,7 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
           tabIndex={-1}
           className="w-full min-h-[3.5rem] flex items-center justify-center rounded-lg border border-input bg-background px-3 py-2 text-sm font-semibold text-foreground disabled:opacity-50 disabled:cursor-not-allowed"
         >
-          {endContent ?? renderPrompt("Choose end")}
+          {endContent ?? renderPrompt("End")}
         </button>
         <input
           type="datetime-local" value={endValue}
