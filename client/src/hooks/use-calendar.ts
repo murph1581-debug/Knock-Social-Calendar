@@ -246,10 +246,12 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
   });
 
   const leaveMutation = useMutation({
-    mutationFn: async (id: number) => {
+    mutationFn: async ({ id, unshare }: { id: number; unshare?: boolean }) => {
       const url = buildUrl(api.calendar.leave.path, { id });
       const res = await authFetch(url, {
         method: api.calendar.leave.method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ unshare: unshare === true }),
       });
       if (!res.ok) throw new Error("Failed to leave event");
     },

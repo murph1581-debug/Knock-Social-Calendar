@@ -33,6 +33,8 @@ import { NotificationPermissionPrompt } from "@/components/NotificationPermissio
 import { FriendKnockboardSheet } from "@/components/FriendKnockboardSheet";
 import { setMonth, setYear, getMonth, getYear } from "date-fns";
 import { useQuery } from "@tanstack/react-query";
+import { authFetch } from "@/lib/queryClient";
+import { api, buildUrl } from "@shared/routes";
 import { Check, Loader2 as Loader2Icon } from "lucide-react";
 
 export default function Dashboard() {
@@ -487,12 +489,33 @@ export default function Dashboard() {
     }
   };
 
-  const handleLeave = () => {
-    if (selectedEvent) {
-      leaveEvent(selectedEvent.id, {
-        onSuccess: () => setIsDialogOpen(false)
-      });
+  // Leaving an event: if the user shared it with their friends, ask whether
+  // their friends should keep seeing it or lose it too.
+  const [leaveChoiceOpen, setLeaveChoiceOpen] = useState(false);
+
+  const handleLeave = async () => {
+    if (!selectedEvent) return;
+    try {
+      const res = await authFetch(buildUrl(api.calendar.shareMine.path, { id: selectedEvent.id }));
+      const { shared } = res.ok ? await res.json() : { shared: false };
+      if (shared) {
+        setLeaveChoiceOpen(true);
+        return;
+      }
+    } catch {
+      // If the check fails, fall through to a plain leave
     }
+    leaveEvent({ id: selectedEvent.id }, {
+      onSuccess: () => setIsDialogOpen(false)
+    });
+  };
+
+  const confirmLeave = (unshare: boolean) => {
+    if (!selectedEvent) return;
+    setLeaveChoiceOpen(false);
+    leaveEvent({ id: selectedEvent.id, unshare }, {
+      onSuccess: () => setIsDialogOpen(false)
+    });
   };
 
   const handleChangeStatus = (status: "going" | "maybe") => {
@@ -1185,6 +1208,43 @@ export default function Dashboard() {
         onDeleteAll={handleDeleteAll}
         isProcessing={isMutating}
       />
+
+      {/* Leave choice: user shared this event — keep it visible for their friends or remove it too? */}
+      <Dialog open={leaveChoiceOpen} onOpenChange={setLeaveChoiceOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Leave this event?</DialogTitle>
+            <DialogDescription>
+              You shared this event with your friends. Should they still be able to see and join it after you leave?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col sm:flex-col gap-2">
+            <Button
+              className="w-full"
+              onClick={() => confirmLeave(false)}
+              data-testid="button-leave-keep-share"
+            >
+              Leave, but keep it visible for my friends
+            </Button>
+            <Button
+              variant="destructive"
+              className="w-full"
+              onClick={() => confirmLeave(true)}
+              data-testid="button-leave-unshare"
+            >
+              Leave and remove it for my friends
+            </Button>
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={() => setLeaveChoiceOpen(false)}
+              data-testid="button-leave-cancel"
+            >
+              Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Profile Edit Dialog */}
       <Dialog open={isProfileDialogOpen} onOpenChange={setIsProfileDialogOpen}>

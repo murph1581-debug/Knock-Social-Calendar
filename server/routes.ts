@@ -456,9 +456,19 @@ export async function registerRoutes(
   app.post(api.calendar.leave.path, isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;
     const { id } = req.params;
-    
-    await storage.leaveEvent(Number(id), userId);
+    const { unshare } = api.calendar.leave.input?.parse(req.body ?? {}) ?? {};
+
+    await storage.leaveEvent(Number(id), userId, unshare === true);
     res.json({ message: "Left event" });
+  });
+
+  // Has the current user shared this event with their friends? (drives the
+  // "leave for me only / also remove for my friends" prompt on leave)
+  app.get(api.calendar.shareMine.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { id } = req.params;
+    const share = await storage.getEventShareForUser(Number(id), userId);
+    res.json({ shared: !!share && (share.sharedWithFriendIds?.length ?? 0) > 0 });
   });
 
   // Guest shares an event with their own friends (host must allow it)

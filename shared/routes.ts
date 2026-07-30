@@ -227,8 +227,20 @@ export const api = {
     leave: {
       method: 'POST' as const,
       path: '/api/calendar/:id/leave',
+      input: z.object({
+        // When true, also revoke the leaver's share so their friends lose visibility
+        unshare: z.boolean().optional(),
+      }).optional(),
       responses: {
         200: z.void(),
+        404: errorSchemas.notFound,
+      },
+    },
+    shareMine: {
+      method: 'GET' as const,
+      path: '/api/calendar/:id/share/mine',
+      responses: {
+        200: z.object({ shared: z.boolean() }),
         404: errorSchemas.notFound,
       },
     },

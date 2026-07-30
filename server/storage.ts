@@ -52,7 +52,7 @@ export interface IStorage {
 
   // Attendees/Invites
   joinEvent(entryId: number, userId: string, status: "going" | "maybe" | "invited"): Promise<EventAttendee>;
-  leaveEvent(entryId: number, userId: string): Promise<void>;
+  leaveEvent(entryId: number, userId: string, unshare?: boolean): Promise<void>;
   inviteToEvent(entryId: number, friendId: string): Promise<EventAttendee>;
   updateAttendeeStatus(entryId: number, userId: string, status: "going" | "maybe" | "declined"): Promise<EventAttendee | undefined>;
   
@@ -647,17 +647,11 @@ export class DatabaseStorage implements IStorage {
       if (valid.has(share.entryId)) continue;
       const entry = entryById.get(share.entryId);
       if (!entry || !entry.allowGuestsToShare) continue;
-      if (entry.userId !== share.sharedByUserId) {
-        const [sharerAttendance] = await db.select()
-          .from(eventAttendees)
-          .where(and(
-            eq(eventAttendees.entryId, share.entryId),
-            eq(eventAttendees.userId, share.sharedByUserId),
-            or(eq(eventAttendees.status, 'going'), eq(eventAttendees.status, 'maybe'))
-          ))
-          .limit(1);
-        if (!sharerAttendance) continue;
-      }
+      // Private events are never visible through guest shares
+      if (entry.visibility === 'only_me') continue;
+      // A share stays valid until the sharer explicitly revokes it (unshare on
+      // leave) or the host turns off guest sharing — the sharer leaving the
+      // event no longer silently revokes visibility for their friends.
       valid.add(share.entryId);
     }
     return Array.from(valid);
@@ -754,6 +748,7 @@ export class DatabaseStorage implements IStorage {
 
   async deleteCalendarEntry(id: number): Promise<void> {
     await db.delete(eventAttendees).where(eq(eventAttendees.entryId, id));
+    await db.delete(eventShares).where(eq(eventShares.entryId, id));
     await db.delete(calendarEntries).where(eq(calendarEntries.id, id));
   }
 
@@ -818,8 +813,11 @@ export class DatabaseStorage implements IStorage {
     return attendee;
   }
 
-  async leaveEvent(entryId: number, userId: string): Promise<void> {
+  async leaveEvent(entryId: number, userId: string, unshare = false): Promise<void> {
     await db.delete(eventAttendees).where(and(eq(eventAttendees.entryId, entryId), eq(eventAttendees.userId, userId)));
+    if (unshare) {
+      await db.delete(eventShares).where(and(eq(eventShares.entryId, entryId), eq(eventShares.sharedByUserId, userId)));
+    }
   }
 
   async inviteToEvent(entryId: number, friendId: string): Promise<EventAttendee> {
