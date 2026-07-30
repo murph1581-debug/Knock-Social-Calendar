@@ -378,6 +378,18 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
     );
   };
 
+  // Phones open the OS picker automatically when the overlaid input is tapped,
+  // but desktop browsers only focus the (invisible) input — so explicitly open
+  // the browser's picker on click where supported.
+  const openPicker = (e: React.MouseEvent<HTMLInputElement>) => {
+    try {
+      (e.currentTarget as HTMLInputElement & { showPicker?: () => void }).showPicker?.();
+    } catch {
+      // showPicker can throw (e.g. not user-activated or unsupported) — the
+      // input is still focused, so keyboard editing remains possible.
+    }
+  };
+
   const startContent = (showValuesImmediately || startPicked) ? renderValue(startValue) : null;
   const endContent = (showValuesImmediately || endPicked) ? renderValue(endValue) : null;
 
@@ -405,6 +417,7 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
         <input
           type="datetime-local" value={startValue}
           onFocus={() => setStartPicked(true)}
+          onClick={openPicker}
           onChange={(e) => { setStartPicked(true); onStartChange(e.target.value); }}
           disabled={disabled} data-testid="input-start-datetime"
           aria-label="Choose start time"
@@ -425,6 +438,7 @@ function MobileDateTimePicker({ startValue, endValue, onStartChange, onEndChange
         <input
           type="datetime-local" value={endValue}
           onFocus={() => setEndPicked(true)}
+          onClick={openPicker}
           onChange={(e) => { setEndPicked(true); onEndChange(e.target.value); }}
           disabled={disabled} data-testid="input-end-datetime"
           aria-label="Choose end time"
