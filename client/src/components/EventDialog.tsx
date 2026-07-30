@@ -920,34 +920,58 @@ export function EventDialog({
 
             {isOwner && (
               <>
-                {/* Repeat — compact dropdown above Guests */}
+                {/* Repeat (left) + Guests can share (right) on one compact row */}
                 <div className="space-y-2">
-                  <FormField
-                    control={form.control}
-                    name="recurrenceType"
-                    render={({ field }) => (
-                      <FormItem>
-                        <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
-                          <FormControl>
-                            <SelectTrigger data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-auto py-1.5 px-3 text-sm">
-                              <div className="flex items-center gap-2 min-w-0">
-                                <Repeat className="w-4 h-4 text-muted-foreground shrink-0" />
-                                <SelectValue placeholder="Does not repeat" />
-                              </div>
-                            </SelectTrigger>
-                          </FormControl>
-                          <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
-                            <SelectItem value="none">Does not repeat</SelectItem>
-                            <SelectItem value="daily">Every day</SelectItem>
-                            <SelectItem value="weekly">Every week</SelectItem>
-                            <SelectItem value="biweekly">Every 2 weeks</SelectItem>
-                            <SelectItem value="monthly">Every month</SelectItem>
-                            <SelectItem value="custom">Custom days</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </FormItem>
+                  <div className="grid grid-cols-2 gap-3">
+                    <FormField
+                      control={form.control}
+                      name="recurrenceType"
+                      render={({ field }) => (
+                        <FormItem>
+                          <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
+                            <FormControl>
+                              <SelectTrigger data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-full py-1.5 px-3 text-sm">
+                                <div className="flex items-center gap-2 min-w-0">
+                                  <Repeat className="w-4 h-4 text-muted-foreground shrink-0" />
+                                  <SelectValue placeholder="Does not repeat" />
+                                </div>
+                              </SelectTrigger>
+                            </FormControl>
+                            <SelectContent className="bg-white dark:bg-gray-900 border shadow-lg">
+                              <SelectItem value="none">Does not repeat</SelectItem>
+                              <SelectItem value="daily">Every day</SelectItem>
+                              <SelectItem value="weekly">Every week</SelectItem>
+                              <SelectItem value="biweekly">Every 2 weeks</SelectItem>
+                              <SelectItem value="monthly">Every month</SelectItem>
+                              <SelectItem value="custom">Custom days</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </FormItem>
+                      )}
+                    />
+                    {watchedType === "event" && (
+                      <FormField
+                        control={form.control}
+                        name="allowGuestsToShare"
+                        render={({ field }) => (
+                          <FormItem className="flex flex-row items-center justify-between gap-2 rounded-lg border px-3 py-1.5 space-y-0">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <Send className="w-4 h-4 text-purple-600 shrink-0" />
+                              <FormLabel className="text-sm font-normal leading-tight cursor-pointer">Guests can share</FormLabel>
+                            </div>
+                            <FormControl>
+                              <Switch
+                                checked={field.value}
+                                onCheckedChange={field.onChange}
+                                disabled={isReadOnly}
+                                data-testid="switch-allow-guests-to-share"
+                              />
+                            </FormControl>
+                          </FormItem>
+                        )}
+                      />
                     )}
-                  />
+                  </div>
                   {watchedRecurrenceType === "custom" && (
                     <div className="flex flex-wrap gap-1">
                       {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map(day => {
@@ -1310,35 +1334,6 @@ export function EventDialog({
                           </p>
                         </>
                       ))}
-
-                      {/* Guests can share — host lets joined guests extend visibility to their friends */}
-                      {watchedType === "event" && (
-                        <FormField
-                          control={form.control}
-                          name="allowGuestsToShare"
-                          render={({ field }) => (
-                            <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3">
-                              <div className="space-y-0.5 min-w-0 pr-2">
-                                <div className="flex items-center gap-2">
-                                  <Send className="w-4 h-4 text-purple-600" />
-                                  <FormLabel className="text-sm font-medium">Guests can share</FormLabel>
-                                </div>
-                                <p className="text-xs text-muted-foreground">
-                                  Friends who join can share this event with their own friends, so they can see and join it too.
-                                </p>
-                              </div>
-                              <FormControl>
-                                <Switch
-                                  checked={field.value}
-                                  onCheckedChange={field.onChange}
-                                  disabled={isReadOnly}
-                                  data-testid="switch-allow-guests-to-share"
-                                />
-                              </FormControl>
-                            </FormItem>
-                          )}
-                        />
-                      )}
 
                       {/* RSVP toggle — only when at least one friend is actually invited (can-see alone doesn't count) */}
                       {invitedFriendIds.size > 0 && (
