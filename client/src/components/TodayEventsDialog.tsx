@@ -320,13 +320,9 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
                   Today
                 </h2>
 
-                {/* ===== STILL GOING ON TODAY ===== */}
+                {/* ===== STILL GOING ON TODAY (no heading) ===== */}
                 {hasCurrentItems && (
                   <div className="space-y-3">
-                    <h3 className="text-sm font-semibold text-muted-foreground">
-                      Still Going On
-                    </h3>
-
                     {/* Your Events Today (Current) */}
                     {yourTodayEvents.map((event) => {
                       const eventStart = new Date(event.startTime as unknown as string);
