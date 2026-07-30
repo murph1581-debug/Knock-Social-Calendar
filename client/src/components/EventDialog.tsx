@@ -36,6 +36,7 @@ const eventFormSchema = z.object({
   type: z.enum(["available", "unavailable", "event"]),
   openToJoin: z.boolean().default(true),
   allowGuestsToShare: z.boolean().default(false),
+  allowAttendeeComments: z.boolean().default(true),
   notifyOnJoin: z.boolean().default(true),
   startTime: z.string(),
   endTime: z.string(),
@@ -162,6 +163,7 @@ export function EventDialog({
       type: "event",
       openToJoin: true, // Default to true since default visibility is all_friends
       allowGuestsToShare: false,
+      allowAttendeeComments: true,
       notifyOnJoin: true,
       title: "",
       description: "",
@@ -215,6 +217,7 @@ export function EventDialog({
           type: existingEvent.type as any,
           openToJoin: existingEvent.openToJoin || false,
           allowGuestsToShare: (existingEvent as any).allowGuestsToShare || false,
+          allowAttendeeComments: (existingEvent as any).allowAttendeeComments !== false,
           notifyOnJoin: (existingEvent as any).notifyOnJoin !== false,
           startTime: formattedStart,
           endTime: formattedEnd,
@@ -254,6 +257,7 @@ export function EventDialog({
           type: "event",
           openToJoin: true, // Default to true for events visible to all friends
           allowGuestsToShare: false,
+          allowAttendeeComments: true,
           notifyOnJoin: true,
           startTime: format(start, "yyyy-MM-dd'T'HH:mm"),
           endTime: format(end, "yyyy-MM-dd'T'HH:mm"),
@@ -391,6 +395,7 @@ export function EventDialog({
           ? (values.title || "Unavailable")
           : values.title,
       allowGuestsToShare: values.type === "event" ? values.allowGuestsToShare : false,
+      allowAttendeeComments: values.type === "event" ? values.allowAttendeeComments : true,
       startTime: new Date(values.startTime).toISOString(),
       endTime: new Date(values.endTime).toISOString(),
       visibility,
@@ -790,6 +795,28 @@ export function EventDialog({
                       />
                     )}
                   </div>
+                  {!existingEvent && watchedType === "event" && (
+                    <FormField
+                      control={form.control}
+                      name="allowAttendeeComments"
+                      render={({ field }) => (
+                        <FormItem className="flex flex-row items-center justify-between gap-2 rounded-lg border px-3 py-1.5 space-y-0">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <MessageSquare className="w-4 h-4 text-muted-foreground shrink-0" />
+                            <FormLabel className="text-sm font-normal leading-tight cursor-pointer">Guests can comment</FormLabel>
+                          </div>
+                          <FormControl>
+                            <Switch
+                              checked={field.value}
+                              onCheckedChange={field.onChange}
+                              disabled={isReadOnly}
+                              data-testid="switch-allow-comments-create"
+                            />
+                          </FormControl>
+                        </FormItem>
+                      )}
+                    />
+                  )}
                   {watchedRecurrenceType === "custom" && (
                     <div className="flex flex-wrap gap-1">
                       {["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"].map(day => {

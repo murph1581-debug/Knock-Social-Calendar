@@ -215,7 +215,11 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
     // restore the snapshots if the server rejects the delete.
     onMutate: async ({ id }) => {
       await queryClient.cancelQueries({ queryKey: [api.calendar.list.path] });
-      const snapshots = queryClient.getQueriesData({ queryKey: [api.calendar.list.path] });
+      // Only touch our own calendar caches (key[1] === null); a friend's view
+      // could hold an unrelated entry with the same id.
+      const snapshots = queryClient
+        .getQueriesData({ queryKey: [api.calendar.list.path] })
+        .filter(([key]) => (key as any[])[1] === null);
       for (const [key, old] of snapshots) {
         if (!Array.isArray(old)) continue;
         queryClient.setQueryData(key, (old as any[]).filter((e: any) => e.id !== id));
@@ -227,10 +231,12 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
       queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
     },
     onError: (error: Error, _vars, context: any) => {
-      // Put the entries back — the delete didn't go through
+      // Put the entries back — the delete didn't go through — then refetch so a
+      // stale snapshot can't overwrite anything newer that arrived meanwhile.
       for (const [key, old] of context?.snapshots ?? []) {
         queryClient.setQueryData(key, old);
       }
+      queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
       toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });
