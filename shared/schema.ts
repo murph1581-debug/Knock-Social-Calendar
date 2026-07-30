@@ -56,6 +56,8 @@ export const calendarEntries = pgTable("calendar_entries", {
   allowGuestsToShare: boolean("allow_guests_to_share").default(false),
   // If true (default), the host gets a notification whenever a friend joins this event
   notifyOnJoin: boolean("notify_on_join").default(true),
+  // If true (default), attendees may post comments on this event; if false, only the host can
+  allowAttendeeComments: boolean("allow_attendee_comments").default(true),
   // Visibility control
   visibility: text("visibility", { enum: ["all_friends", "specific_group", "specific_friends", "only_me"] }).notNull().default("all_friends"),
   visibleToGroupId: integer("visible_to_group_id").references(() => friendGroups.id),
@@ -325,6 +327,9 @@ export type InsertEventItineraryItem = z.infer<typeof insertEventItineraryItemSc
 export type PushSubscription = typeof pushSubscriptions.$inferSelect;
 export type InsertPushSubscription = z.infer<typeof insertPushSubscriptionSchema>;
 export type EventMessage = typeof eventMessages.$inferSelect;
+export type EventMessageResponse = EventMessage & {
+  sender?: Pick<User, "id" | "username" | "firstName" | "lastName" | "email"> | null;
+};
 export type InsertEventMessage = z.infer<typeof insertEventMessageSchema>;
 export type FriendRecommendation = typeof friendRecommendations.$inferSelect;
 export type FriendRecommendationResponse = FriendRecommendation & {

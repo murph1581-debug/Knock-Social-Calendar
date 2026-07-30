@@ -959,7 +959,7 @@ export default function Dashboard() {
 
             {/* Unified Notifications */}
             <div className="mx-2">
-              <UnifiedNotifications />
+              <UnifiedNotifications onOpenEvent={handleTodayEventClick} />
             </div>
 
             {/* User Section */}

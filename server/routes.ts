@@ -1298,6 +1298,10 @@ export async function registerRoutes(
     const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
 
+    // Comments are private to the event: only the host and attendees can read them
+    const canRead = entry.userId === userId || (entry.attendees || []).some(a => a.userId === userId);
+    if (!canRead) return res.status(403).json({ message: "Only the host and attendees can view comments" });
+
     const messages = await storage.getEventMessages(numericEntryId);
     res.json(messages);
   });
@@ -1310,29 +1314,39 @@ export async function registerRoutes(
 
     const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
-    if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can send messages" });
+
+    const isHost = entry.userId === userId;
+    const isAttendee = (entry.attendees || []).some(a => a.userId === userId);
+    if (!isHost && !isAttendee) {
+      return res.status(403).json({ message: "Only the host and attendees can comment" });
+    }
+    if (!isHost && entry.allowAttendeeComments === false) {
+      return res.status(403).json({ message: "The host has turned off comments for this event" });
+    }
 
     const { content, notifyAttendees } = api.eventMessages.create.input.parse(req.body);
     const message = await storage.createEventMessage(numericEntryId, userId, content);
 
-    if (notifyAttendees && entry.attendees) {
-      const goingAttendeeIds = entry.attendees
-        .filter(a => a.status === 'going' || a.status === 'maybe')
-        .map(a => a.userId);
-      if (goingAttendeeIds.length > 0) {
-        const hostUser = await authStorage.getUser(userId);
-        sendPushNotification(goingAttendeeIds[0], {
-          type: 'event_message',
-          title: `Message from ${hostUser?.username || 'Host'} about "${entry.title}"`,
-          body: content.length > 100 ? content.slice(0, 97) + '...' : content,
-          data: { type: 'event_message', entryId: numericEntryId },
-        });
-        for (const attendeeId of goingAttendeeIds.slice(1)) {
-          sendPushNotification(attendeeId, {
+    if (notifyAttendees) {
+      // Notify the host and going/maybe attendees — everyone except the commenter
+      const recipientIds = new Set<string>(
+        (entry.attendees || [])
+          .filter(a => a.status === 'going' || a.status === 'maybe')
+          .map(a => a.userId)
+      );
+      recipientIds.add(entry.userId);
+      recipientIds.delete(userId);
+
+      if (recipientIds.size > 0) {
+        const commenter = await authStorage.getUser(userId);
+        const commenterName = commenter?.username || commenter?.firstName || 'Someone';
+        for (const recipientId of Array.from(recipientIds)) {
+          sendPushNotification(recipientId, {
             type: 'event_message',
-            title: `Message from ${hostUser?.username || 'Host'} about "${entry.title}"`,
+            title: `${commenterName} commented on "${entry.title}"`,
             body: content.length > 100 ? content.slice(0, 97) + '...' : content,
             data: { type: 'event_message', entryId: numericEntryId },
+            tag: `event-comment-${numericEntryId}-${message.id}`,
           });
         }
       }
@@ -1349,11 +1363,14 @@ export async function registerRoutes(
 
     const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
-    if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can edit messages" });
+    const existingMessages = await storage.getEventMessages(numericEntryId);
+    const target = existingMessages.find(m => m.id === Number(id));
+    if (!target) return res.status(404).json({ message: "Comment not found" });
+    if (target.hostId !== userId) return res.status(403).json({ message: "You can only edit your own comments" });
 
     const { content, notifyAttendees } = api.eventMessages.update.input.parse(req.body);
     const updated = await storage.updateEventMessage(Number(id), numericEntryId, content);
-    if (!updated) return res.status(404).json({ message: "Message not found" });
+    if (!updated) return res.status(404).json({ message: "Comment not found" });
 
     if (notifyAttendees && entry.attendees) {
       const goingAttendeeIds = entry.attendees
@@ -1381,10 +1398,16 @@ export async function registerRoutes(
 
     const entry = await storage.getCalendarEntry(numericEntryId);
     if (!entry) return res.status(404).json({ message: "Event not found" });
-    if (entry.userId !== userId) return res.status(403).json({ message: "Only the host can delete messages" });
+    // Comment authors can delete their own; the host can delete any comment
+    const allMessages = await storage.getEventMessages(numericEntryId);
+    const targetMsg = allMessages.find(m => m.id === Number(id));
+    if (!targetMsg) return res.status(404).json({ message: "Comment not found" });
+    if (targetMsg.hostId !== userId && entry.userId !== userId) {
+      return res.status(403).json({ message: "You can only delete your own comments" });
+    }
 
     const deleted = await storage.deleteEventMessage(Number(id), numericEntryId);
-    if (!deleted) return res.status(404).json({ message: "Message not found" });
+    if (!deleted) return res.status(404).json({ message: "Comment not found" });
     res.status(204).end();
   });
 

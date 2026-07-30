@@ -10,6 +10,7 @@ import { ItineraryContent, type DraftItineraryItem } from "./ItineraryDialog";
 import { ChevronDown, ChevronUp, ChevronRight } from "lucide-react";
 import { useItinerary } from "@/hooks/use-itinerary";
 import { useEventMessages } from "@/hooks/use-event-messages";
+import { useAuth } from "@/hooks/use-auth";
 import { DateTimePicker } from "./DateTimePicker";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
@@ -106,19 +107,49 @@ export function EventDialog({
   const [hasUserMadeChanges, setHasUserMadeChanges] = useState(false);
   const [showGroupPickerDialog, setShowGroupPickerDialog] = useState(false);
   const { items: itineraryItems } = useItinerary(existingEvent?.id || null);
-  const { messages, createMessage, updateMessage, deleteMessage, remindRsvp } = useEventMessages(existingEvent?.id || null);
   const { toast } = useToast();
-  const [newMessageText, setNewMessageText] = useState("");
-  const [showMessages, setShowMessages] = useState(false);
-  const [showMessageInput, setShowMessageInput] = useState(false);
-  const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
-  const [editingMessageText, setEditingMessageText] = useState("");
-  const [showSendUpdatedDialog, setShowSendUpdatedDialog] = useState(false);
+  const { user: currentUser } = useAuth();
+  // Comments are only readable by the host and attendees — don't fetch otherwise
+  const canSeeComments = !!existingEvent && existingEvent.type === 'event' &&
+    (existingEvent.userId === currentUser?.id || !!existingEvent.isAttendee);
+  const { messages, createMessage, deleteMessage, remindRsvp } = useEventMessages(canSeeComments ? existingEvent!.id : null);
+  const [newCommentText, setNewCommentText] = useState("");
+  const [commentsEnabled, setCommentsEnabled] = useState(true);
   const [showShareDialog, setShowShareDialog] = useState(false);
   const [shareFriendIds, setShareFriendIds] = useState<Set<string>>(new Set());
-  const [pendingEditId, setPendingEditId] = useState<number | null>(null);
-  const [pendingEditContent, setPendingEditContent] = useState("");
   const initialValuesRef = useRef<string>("");
+
+  // Keep the comment toggle in sync with the loaded event
+  useEffect(() => {
+    setCommentsEnabled((existingEvent as any)?.allowAttendeeComments !== false);
+  }, [existingEvent?.id, (existingEvent as any)?.allowAttendeeComments]);
+
+  // Host-only: flip attendee commenting on/off, saved immediately
+  const toggleCommentsMutation = useMutation({
+    mutationFn: async (allow: boolean) => {
+      const res = await apiRequest('PUT', `/api/calendar/${existingEvent?.id}`, { allowAttendeeComments: allow });
+      return res.json();
+    },
+    onSuccess: async () => {
+      const { queryClient } = await import("@/lib/queryClient");
+      queryClient.invalidateQueries({ queryKey: ['/api/calendar'] });
+    },
+    onError: () => {
+      setCommentsEnabled((existingEvent as any)?.allowAttendeeComments !== false);
+      toast({ title: "Couldn't update comment settings", variant: "destructive" });
+    },
+  });
+
+  const submitComment = async () => {
+    const content = newCommentText.trim();
+    if (!content) return;
+    try {
+      await createMessage.mutateAsync({ content, notifyAttendees: true });
+      setNewCommentText("");
+    } catch {
+      toast({ title: "Couldn't post comment", variant: "destructive" });
+    }
+  };
 
   // Check if this is a past event (end time has passed)
   const isPastEvent = existingEvent 
@@ -589,223 +620,6 @@ export function EventDialog({
                   <p className="text-sm text-muted-foreground mt-2">{existingEvent.description}</p>
                 )}
 
-                {/* ===== MESSAGES SECTION (pop-out) ===== */}
-                {existingEvent.type === 'event' && (
-                  <div className="mt-4 pt-3 border-t">
-                    <button
-                      type="button"
-                      onClick={() => setShowMessages(true)}
-                      className="w-full flex items-center justify-between p-3 rounded-lg border bg-muted/30 hover-elevate"
-                      data-testid="button-open-messages"
-                    >
-                      <span className="text-sm font-semibold flex items-center gap-2">
-                        <MessageSquare className="w-4 h-4 text-muted-foreground" />
-                        Messages from Host
-                        {messages.length > 0 && (
-                          <Badge variant="secondary" className="text-xs">{messages.length}</Badge>
-                        )}
-                      </span>
-                      <span className="flex items-center gap-1 text-xs text-muted-foreground shrink-0">
-                        {isOwner ? "Manage" : "View"}
-                        <ChevronRight className="w-4 h-4" />
-                      </span>
-                    </button>
-
-                    <Dialog
-                      open={showMessages}
-                      onOpenChange={(open) => {
-                        setShowMessages(open);
-                        if (!open) {
-                          setShowMessageInput(false);
-                          setNewMessageText("");
-                          setEditingMessageId(null);
-                          setEditingMessageText("");
-                        }
-                      }}
-                    >
-                      <DialogContent
-                        className="z-[70] sm:max-w-[500px] top-[calc(env(safe-area-inset-top,0px)+1rem)] translate-y-0 sm:top-[50%] sm:translate-y-[-50%] max-h-[calc(100dvh-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px)-2rem)] sm:max-h-[85vh] overflow-y-auto overflow-x-hidden"
-                        onOpenAutoFocus={(e) => e.preventDefault()}
-                      >
-                        <DialogHeader>
-                          <DialogTitle className="flex items-center gap-2">
-                            <MessageSquare className="w-5 h-5 text-muted-foreground" />
-                            Messages from Host
-                          </DialogTitle>
-                          <DialogDescription>
-                            {isOwner ? "Send updates to everyone attending this event." : "Updates from the event host."}
-                          </DialogDescription>
-                        </DialogHeader>
-
-                        <div className="space-y-3">
-                          {isOwner && (
-                            <div className="flex gap-2 flex-wrap">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="text-xs gap-1"
-                                onClick={() => setShowMessageInput(!showMessageInput)}
-                                data-testid="button-send-attendees-message"
-                              >
-                                <Send className="w-3 h-3" />
-                                Message Attendees
-                              </Button>
-                              {existingEvent.requiresRsvp && existingEvent.attendees?.some(a => a.status === 'invited') && (
-                                <Button
-                                  type="button"
-                                  variant="outline"
-                                  size="sm"
-                                  className="text-xs gap-1"
-                                  onClick={async () => {
-                                    try {
-                                      const result = await remindRsvp.mutateAsync();
-                                      toast({ title: `Reminder sent to ${result.sent} guest${result.sent !== 1 ? 's' : ''}` });
-                                    } catch {
-                                      toast({ title: "Failed to send reminders", variant: "destructive" });
-                                    }
-                                  }}
-                                  disabled={remindRsvp.isPending}
-                                  data-testid="button-remind-rsvp"
-                                >
-                                  <Bell className="w-3 h-3" />
-                                  Remind to RSVP
-                                </Button>
-                              )}
-                            </div>
-                          )}
-
-                    {/* New message input */}
-                    {showMessageInput && isOwner && (
-                      <div className="space-y-2">
-                        <Textarea
-                          placeholder="Type a message to your attendees..."
-                          value={newMessageText}
-                          onChange={(e) => setNewMessageText(e.target.value)}
-                          className="text-sm resize-none"
-                          rows={3}
-                          data-testid="input-new-message"
-                        />
-                        <div className="flex gap-2 justify-end">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            onClick={() => { setShowMessageInput(false); setNewMessageText(""); }}
-                          >
-                            Cancel
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            disabled={!newMessageText.trim() || createMessage.isPending}
-                            onClick={async () => {
-                              if (!newMessageText.trim()) return;
-                              try {
-                                await createMessage.mutateAsync({ content: newMessageText.trim(), notifyAttendees: true });
-                                setNewMessageText("");
-                                setShowMessageInput(false);
-                                toast({ title: "Message sent to attendees" });
-                              } catch {
-                                toast({ title: "Failed to send message", variant: "destructive" });
-                              }
-                            }}
-                            data-testid="button-send-message"
-                          >
-                            {createMessage.isPending ? "Sending..." : "Send"}
-                          </Button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Message list */}
-                    {messages.length === 0 && !showMessageInput && (
-                      <p className="text-xs text-muted-foreground italic">No messages yet.</p>
-                    )}
-                    {messages.map((msg) => (
-                      <div key={msg.id} className="p-3 bg-muted/50 rounded-lg border space-y-1" data-testid={`message-${msg.id}`}>
-                        {editingMessageId === msg.id ? (
-                          <div className="space-y-2">
-                            <Textarea
-                              value={editingMessageText}
-                              onChange={(e) => setEditingMessageText(e.target.value)}
-                              className="text-sm resize-none"
-                              rows={3}
-                              data-testid={`input-edit-message-${msg.id}`}
-                            />
-                            <div className="flex gap-2 justify-end">
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => { setEditingMessageId(null); setEditingMessageText(""); }}
-                              >
-                                Cancel
-                              </Button>
-                              <Button
-                                type="button"
-                                size="sm"
-                                disabled={!editingMessageText.trim() || updateMessage.isPending}
-                                onClick={() => {
-                                  if (!editingMessageText.trim()) return;
-                                  setPendingEditId(msg.id);
-                                  setPendingEditContent(editingMessageText.trim());
-                                  setShowSendUpdatedDialog(true);
-                                }}
-                                data-testid={`button-save-edit-${msg.id}`}
-                              >
-                                Save
-                              </Button>
-                            </div>
-                          </div>
-                        ) : (
-                          <>
-                            <p className="text-sm whitespace-pre-wrap">{msg.content}</p>
-                            <div className="flex items-center justify-between mt-1">
-                              <span className="text-xs text-muted-foreground">
-                                {format(new Date(msg.createdAt as unknown as string), "MMM d, h:mm a")}
-                                {msg.updatedAt !== msg.createdAt && " (edited)"}
-                              </span>
-                              {isOwner && (
-                                <div className="flex gap-1">
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-6 w-6 p-0"
-                                    onClick={() => { setEditingMessageId(msg.id); setEditingMessageText(msg.content); }}
-                                    data-testid={`button-edit-message-${msg.id}`}
-                                  >
-                                    <Pencil className="w-3 h-3" />
-                                  </Button>
-                                  <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="sm"
-                                    className="h-6 w-6 p-0 text-destructive hover:text-destructive"
-                                    onClick={async () => {
-                                      try {
-                                        await deleteMessage.mutateAsync(msg.id);
-                                      } catch {
-                                        toast({ title: "Failed to delete message", variant: "destructive" });
-                                      }
-                                    }}
-                                    data-testid={`button-delete-message-${msg.id}`}
-                                  >
-                                    <Trash2 className="w-3 h-3" />
-                                  </Button>
-                                </div>
-                              )}
-                            </div>
-                          </>
-                        )}
-                      </div>
-                    ))}
-                        </div>
-                      </DialogContent>
-                    </Dialog>
-                  </div>
-                )}
 
                 {/* ===== SHARE WITH MY FRIENDS — guest extends visibility ===== */}
                 {existingEvent.type === 'event' && !isOwner && (existingEvent as any).allowGuestsToShare &&
@@ -1403,24 +1217,131 @@ export function EventDialog({
                   )}
                 />
 
-                <FormField
-                  control={form.control}
-                  name="description"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Textarea 
-                          placeholder="Description" 
-                          className="resize-none" 
-                          {...field} 
-                          disabled={isReadOnly}
-                          data-testid="input-description"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
+                {/* ===== COMMENTS — replaces the old description box; details live in the itinerary ===== */}
+                {existingEvent && existingEvent.type === 'event' && canSeeComments && (() => {
+                  const canComment = isOwner || (commentsEnabled && (existingEvent.isAttendee || false));
+                  const displayName = (u?: { username?: string | null; firstName?: string | null; lastName?: string | null; email?: string | null } | null) => {
+                    if (!u) return "Someone";
+                    if (u.username) return u.username;
+                    const full = [u.firstName, u.lastName].filter(Boolean).join(" ");
+                    return full || u.email?.split("@")[0] || "Someone";
+                  };
+                  return (
+                    <div className="space-y-2 rounded-lg border p-3 bg-muted/20" data-testid="section-comments">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold flex items-center gap-2">
+                          <MessageSquare className="w-4 h-4 text-muted-foreground" />
+                          Comments
+                          {messages.length > 0 && (
+                            <Badge variant="secondary" className="text-xs">{messages.length}</Badge>
+                          )}
+                        </span>
+                        {isOwner && !isPastEvent && (
+                          <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer">
+                            Guests can comment
+                            <Switch
+                              checked={commentsEnabled}
+                              onCheckedChange={(checked) => {
+                                setCommentsEnabled(checked);
+                                toggleCommentsMutation.mutate(checked);
+                              }}
+                              data-testid="switch-allow-comments"
+                            />
+                          </label>
+                        )}
+                      </div>
+
+                      {messages.length > 0 && (
+                        <div className="max-h-40 overflow-y-auto space-y-2 pr-1" data-testid="list-comments">
+                          {messages.map((msg) => (
+                            <div key={msg.id} className="p-2 bg-background rounded-md border" data-testid={`comment-${msg.id}`}>
+                              <div className="flex items-start justify-between gap-2">
+                                <p className="text-sm whitespace-pre-wrap flex-1 min-w-0">
+                                  <span className="font-semibold">{displayName((msg as any).sender)}</span>{" "}
+                                  {msg.content}
+                                </p>
+                                {(isOwner || (msg as any).hostId === currentUser?.id) && !isPastEvent && (
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-6 w-6 p-0 shrink-0 text-muted-foreground hover:text-destructive"
+                                    onClick={async () => {
+                                      try {
+                                        await deleteMessage.mutateAsync(msg.id);
+                                      } catch {
+                                        toast({ title: "Couldn't delete comment", variant: "destructive" });
+                                      }
+                                    }}
+                                    data-testid={`button-delete-comment-${msg.id}`}
+                                  >
+                                    <Trash2 className="w-3 h-3" />
+                                  </Button>
+                                )}
+                              </div>
+                              <span className="text-xs text-muted-foreground">
+                                {format(new Date(msg.createdAt as unknown as string), "MMM d, h:mm a")}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {canComment && !isPastEvent ? (
+                        <div className="flex items-center gap-2">
+                          <Input
+                            placeholder="Write a comment"
+                            value={newCommentText}
+                            onChange={(e) => setNewCommentText(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter" && !e.shiftKey) {
+                                e.preventDefault();
+                                submitComment();
+                              }
+                            }}
+                            className="h-9 text-sm border-0 border-b rounded-none px-1 focus-visible:ring-0 focus-visible:border-primary bg-transparent"
+                            data-testid="input-new-comment"
+                          />
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="h-8 w-8 p-0 shrink-0"
+                            disabled={!newCommentText.trim() || createMessage.isPending}
+                            onClick={submitComment}
+                            data-testid="button-send-comment"
+                          >
+                            <Send className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      ) : !isPastEvent && !commentsEnabled ? (
+                        <p className="text-xs text-muted-foreground italic">The host has turned off comments for this event.</p>
+                      ) : null}
+
+                      {isOwner && !isPastEvent && existingEvent.requiresRsvp && existingEvent.attendees?.some(a => a.status === 'invited') && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="text-xs gap-1"
+                          onClick={async () => {
+                            try {
+                              const result = await remindRsvp.mutateAsync();
+                              toast({ title: `Reminder sent to ${result.sent} guest${result.sent !== 1 ? 's' : ''}` });
+                            } catch {
+                              toast({ title: "Failed to send reminders", variant: "destructive" });
+                            }
+                          }}
+                          disabled={remindRsvp.isPending}
+                          data-testid="button-remind-rsvp"
+                        >
+                          <Bell className="w-3 h-3" />
+                          Remind to RSVP
+                        </Button>
+                      )}
+                    </div>
+                  );
+                })()}
 
                 {/* Itinerary — combined with the description so they read as one
                     section. Available on the create window (staged as a draft)
@@ -1833,54 +1754,6 @@ export function EventDialog({
         </DialogContent>
       </Dialog>
       )}
-
-      {/* Send Updated Message Dialog */}
-      <Dialog open={showSendUpdatedDialog} onOpenChange={setShowSendUpdatedDialog}>
-        <DialogContent className="z-[80] sm:max-w-[400px]">
-          <DialogHeader>
-            <DialogTitle>Send updated message?</DialogTitle>
-            <DialogDescription>
-              Would you like to notify your guests about the updated message?
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2 sm:gap-0">
-            <Button
-              variant="outline"
-              onClick={async () => {
-                if (pendingEditId && pendingEditContent) {
-                  try {
-                    await updateMessage.mutateAsync({ id: pendingEditId, content: pendingEditContent, notifyAttendees: false });
-                    setEditingMessageId(null);
-                    setEditingMessageText("");
-                    setShowSendUpdatedDialog(false);
-                  } catch {
-                    toast({ title: "Failed to update message", variant: "destructive" });
-                  }
-                }
-              }}
-            >
-              Just Save
-            </Button>
-            <Button
-              onClick={async () => {
-                if (pendingEditId && pendingEditContent) {
-                  try {
-                    await updateMessage.mutateAsync({ id: pendingEditId, content: pendingEditContent, notifyAttendees: true });
-                    setEditingMessageId(null);
-                    setEditingMessageText("");
-                    setShowSendUpdatedDialog(false);
-                    toast({ title: "Message updated and guests notified" });
-                  } catch {
-                    toast({ title: "Failed to update message", variant: "destructive" });
-                  }
-                }
-              }}
-            >
-              Yes, Notify Guests
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </Dialog>
   );
 }

@@ -162,8 +162,18 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
       if (!res.ok) throw new Error("Failed to create entry");
       return res.json();
     },
-    onSuccess: () => {
+    onSuccess: (created: any) => {
       toast({ title: "Success", description: "Calendar updated!" });
+      // Show the new entry instantly: drop it into every cached view of our own
+      // calendar (userId key is null), then refetch in the background.
+      if (created?.id) {
+        for (const [key, old] of queryClient.getQueriesData({ queryKey: [api.calendar.list.path] })) {
+          // key = [path, userId, start, end]; null userId means "my calendar"
+          if ((key as any[])[1] !== null || !Array.isArray(old)) continue;
+          if ((old as any[]).some((e: any) => e.id === created.id)) continue;
+          queryClient.setQueryData(key, [...(old as any[]), created]);
+        }
+      }
       queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
     },
   });
@@ -201,11 +211,26 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
         throw new Error(errorData.message || "Failed to delete entry");
       }
     },
+    // Optimistic: wipe the entry from every cached calendar view immediately,
+    // restore the snapshots if the server rejects the delete.
+    onMutate: async ({ id }) => {
+      await queryClient.cancelQueries({ queryKey: [api.calendar.list.path] });
+      const snapshots = queryClient.getQueriesData({ queryKey: [api.calendar.list.path] });
+      for (const [key, old] of snapshots) {
+        if (!Array.isArray(old)) continue;
+        queryClient.setQueryData(key, (old as any[]).filter((e: any) => e.id !== id));
+      }
+      return { snapshots };
+    },
     onSuccess: () => {
       toast({ title: "Deleted", description: "Entry removed from calendar." });
       queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
     },
-    onError: (error: Error) => {
+    onError: (error: Error, _vars, context: any) => {
+      // Put the entries back — the delete didn't go through
+      for (const [key, old] of context?.snapshots ?? []) {
+        queryClient.setQueryData(key, old);
+      }
       toast({ title: "Error", description: error.message, variant: "destructive" });
     },
   });

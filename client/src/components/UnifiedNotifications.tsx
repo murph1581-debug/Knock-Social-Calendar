@@ -110,7 +110,12 @@ type NotificationType =
   | { type: 'friend_request'; data: any }
   | { type: 'friend_accepted'; data: any };
 
-export function UnifiedNotifications() {
+interface UnifiedNotificationsProps {
+  /** Navigate the calendar to an event referenced by a notification */
+  onOpenEvent?: (eventId: number, eventDate: Date, eventUserId: string, entryType: string) => void;
+}
+
+export function UnifiedNotifications({ onOpenEvent }: UnifiedNotificationsProps = {}) {
   const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, eventSharesReceived, pendingRecommendations, friendRequests, acceptedFriends, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markEventShareRead, markAllRead, markFriendAcceptedRead, respondFriendRequest, isRespondingFriendRequest, deleteEventJoin, deleteEventShare, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
@@ -120,6 +125,13 @@ export function UnifiedNotifications() {
   const [selectedRequest, setSelectedRequest] = useState<HangoutRequestWithRequester | null>(null);
   const [openToOthers, setOpenToOthers] = useState(false);
   const [popoverOpen, setPopoverOpen] = useState(false);
+
+  // Tapping an event notification jumps to that event on the calendar
+  const openEventFromNotification = (event: any) => {
+    if (!onOpenEvent || !event?.id || !event?.startTime || !event?.userId) return;
+    setPopoverOpen(false);
+    onOpenEvent(event.id, new Date(event.startTime as unknown as string), event.userId, event.type || 'event');
+  };
 
   const rsvpMutation = useMutation({
     mutationFn: async ({ eventId, status }: { eventId: number; status: "going" | "maybe" | "declined" }) => {
@@ -383,7 +395,11 @@ export function UnifiedNotifications() {
             onDismiss={() => rsvpMutation.mutate({ eventId: event.id, status: "declined" })}
           >
             <div className="p-3 border-b">
-              <div className="flex items-start gap-3">
+              <div
+                className="flex items-start gap-3 cursor-pointer"
+                onClick={() => openEventFromNotification(event)}
+                data-testid={`link-event-invite-${event.id}`}
+              >
                 <Avatar className="h-10 w-10">
                   <AvatarImage src={event.host?.profileImageUrl || undefined} />
                   <AvatarFallback>
@@ -468,7 +484,11 @@ export function UnifiedNotifications() {
             onDismiss={() => markEventJoinRead(join.id)}
             onDelete={() => deleteEventJoin(join.id)}
           >
-            <div className="p-3 border-b bg-blue-50 dark:bg-blue-900/20">
+            <div
+              className="p-3 border-b bg-blue-50 dark:bg-blue-900/20 cursor-pointer"
+              onClick={() => openEventFromNotification(join.event)}
+              data-testid={`link-event-join-${join.id}`}
+            >
               <div className="flex items-start gap-3">
                 <Avatar className="h-10 w-10">
                   <AvatarImage src={join.joiner?.profileImageUrl || undefined} />
@@ -507,7 +527,11 @@ export function UnifiedNotifications() {
             onDismiss={() => markEventShareRead(share.id)}
             onDelete={() => deleteEventShare(share.id)}
           >
-            <div className="p-3 border-b bg-purple-50 dark:bg-purple-900/20">
+            <div
+              className="p-3 border-b bg-purple-50 dark:bg-purple-900/20 cursor-pointer"
+              onClick={() => openEventFromNotification(share.event)}
+              data-testid={`link-event-share-${share.id}`}
+            >
               <div className="flex items-start gap-3">
                 <Avatar className="h-10 w-10">
                   <AvatarImage src={share.sharer?.profileImageUrl || undefined} />
@@ -577,7 +601,11 @@ export function UnifiedNotifications() {
             onDismiss={() => markEventChangeRead(change.id)}
             onDelete={() => deleteEventChange(change.id)}
           >
-            <div className="p-3 border-b">
+            <div
+              className="p-3 border-b cursor-pointer"
+              onClick={() => openEventFromNotification(change.event)}
+              data-testid={`link-event-change-${change.id}`}
+            >
               <div className="flex items-start gap-3">
                 <Avatar className="h-10 w-10">
                   <AvatarImage src={change.host?.profileImageUrl || undefined} />
