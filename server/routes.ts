@@ -435,8 +435,9 @@ export async function registerRoutes(
 
     const attendee = await storage.joinEvent(Number(id), userId, status);
     
-    // Notify the event host that someone joined (only if joiner is not the host)
-    if (entry.userId !== userId && (status === "going" || status === "maybe")) {
+    // Notify the event host that someone joined (only if joiner is not the host
+    // and the host hasn't turned off join notifications for this event)
+    if (entry.userId !== userId && (status === "going" || status === "maybe") && entry.notifyOnJoin !== false) {
       await storage.createEventJoinNotification(Number(id), entry.userId, userId, status);
       
       // Send push notification to host

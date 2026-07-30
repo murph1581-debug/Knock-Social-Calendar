@@ -54,6 +54,8 @@ export const calendarEntries = pgTable("calendar_entries", {
   openToJoin: boolean("open_to_join").default(false),
   // If true, joined guests may share (extend visibility of) this event with their own friends
   allowGuestsToShare: boolean("allow_guests_to_share").default(false),
+  // If true (default), the host gets a notification whenever a friend joins this event
+  notifyOnJoin: boolean("notify_on_join").default(true),
   // Visibility control
   visibility: text("visibility", { enum: ["all_friends", "specific_group", "specific_friends", "only_me"] }).notNull().default("all_friends"),
   visibleToGroupId: integer("visible_to_group_id").references(() => friendGroups.id),

@@ -35,6 +35,7 @@ const eventFormSchema = z.object({
   type: z.enum(["available", "unavailable", "event"]),
   openToJoin: z.boolean().default(true),
   allowGuestsToShare: z.boolean().default(false),
+  notifyOnJoin: z.boolean().default(true),
   startTime: z.string(),
   endTime: z.string(),
   visibility: z.enum(["all_friends", "specific_group", "specific_friends", "only_me"]).default("all_friends"),
@@ -130,6 +131,7 @@ export function EventDialog({
       type: "event",
       openToJoin: true, // Default to true since default visibility is all_friends
       allowGuestsToShare: false,
+      notifyOnJoin: true,
       title: "",
       description: "",
       location: "",
@@ -182,6 +184,7 @@ export function EventDialog({
           type: existingEvent.type as any,
           openToJoin: existingEvent.openToJoin || false,
           allowGuestsToShare: (existingEvent as any).allowGuestsToShare || false,
+          notifyOnJoin: (existingEvent as any).notifyOnJoin !== false,
           startTime: formattedStart,
           endTime: formattedEnd,
           visibility: existingEvent.visibility as any || "all_friends",
@@ -220,6 +223,7 @@ export function EventDialog({
           type: "event",
           openToJoin: true, // Default to true for events visible to all friends
           allowGuestsToShare: false,
+          notifyOnJoin: true,
           startTime: format(start, "yyyy-MM-dd'T'HH:mm"),
           endTime: format(end, "yyyy-MM-dd'T'HH:mm"),
           visibility: "all_friends",
@@ -1043,30 +1047,42 @@ export function EventDialog({
 
                   {showGuestsSection && (
                     <div className="border-t bg-background p-3 space-y-3">
-                      {/* Master toggle */}
-                      <div className="flex items-center justify-between p-2 rounded-md border">
-                        <div className="min-w-0 pr-2">
-                          <div className="text-sm font-medium">Visible to all friends</div>
-                          <div className="text-xs text-muted-foreground">
-                            {watchedType === "event"
-                              ? "Everyone in your friends list can see and join this event"
-                              : "Everyone in your friends list will see this time slot"}
-                          </div>
+                      {/* Master toggle (left) + join notifications (right) */}
+                      <div className="grid grid-cols-2 gap-2">
+                        <div className="flex items-center justify-between gap-2 p-2 rounded-md border">
+                          <div className="text-sm font-medium leading-tight min-w-0">Visible to all friends</div>
+                          <Switch
+                            checked={allFriendsCanSee}
+                            disabled={isReadOnly}
+                            onCheckedChange={(checked) => {
+                              setAllFriendsCanSee(checked);
+                              if (checked) {
+                                // Switching to All Friends clears the per-friend
+                                // "Can see" list (invites preserved).
+                                setSelectedFriendIds([]);
+                                if (watchedType !== "available") form.setValue("openToJoin", true);
+                              }
+                              setHasUserMadeChanges(true);
+                            }}
+                            data-testid="switch-all-friends-can-see"
+                          />
                         </div>
-                        <Switch
-                          checked={allFriendsCanSee}
-                          disabled={isReadOnly}
-                          onCheckedChange={(checked) => {
-                            setAllFriendsCanSee(checked);
-                            if (checked) {
-                              // Switching to All Friends clears the per-friend
-                              // "Can see" list (invites preserved).
-                              setSelectedFriendIds([]);
-                              if (watchedType !== "available") form.setValue("openToJoin", true);
-                            }
-                            setHasUserMadeChanges(true);
-                          }}
-                          data-testid="switch-all-friends-can-see"
+                        <FormField
+                          control={form.control}
+                          name="notifyOnJoin"
+                          render={({ field }) => (
+                            <FormItem className="flex flex-row items-center justify-between gap-2 p-2 rounded-md border space-y-0">
+                              <FormLabel className="text-sm font-medium leading-tight min-w-0 cursor-pointer font-normal">Notify me when friends join</FormLabel>
+                              <FormControl>
+                                <Switch
+                                  checked={field.value}
+                                  onCheckedChange={field.onChange}
+                                  disabled={isReadOnly}
+                                  data-testid="switch-notify-on-join"
+                                />
+                              </FormControl>
+                            </FormItem>
+                          )}
                         />
                       </div>
 
