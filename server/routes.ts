@@ -469,14 +469,17 @@ export async function registerRoutes(
     const userId = (req as any).user.id;
     const { id } = req.params;
     const share = await storage.getEventShareForUser(Number(id), userId);
-    res.json({ shared: !!share && (share.sharedWithFriendIds?.length ?? 0) > 0 });
+    res.json({
+      shared: !!share && (share.sharedWithFriendIds?.length ?? 0) > 0,
+      friendIds: share?.sharedWithFriendIds ?? [],
+    });
   });
 
   // Guest shares an event with their own friends (host must allow it)
   app.post(api.calendar.share.path, isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;
     const { id } = req.params;
-    const { allFriends, friendIds } = api.calendar.share.input.parse(req.body);
+    const { allFriends, friendIds, replace } = api.calendar.share.input.parse(req.body);
 
     const entry = await storage.getCalendarEntry(Number(id));
     if (!entry) return res.status(404).json({ message: "Entry not found" });
@@ -500,11 +503,15 @@ export async function registerRoutes(
       ? myFriendIds
       : (friendIds || []).filter(fid => myFriendIds.includes(fid));
 
-    if (targetIds.length === 0) {
+    if (!replace && targetIds.length === 0) {
       return res.status(400).json({ message: "No friends to share with" });
     }
 
-    const share = await storage.createEventShare(Number(id), userId, targetIds);
+    // replace = the list is the complete new share list (empty revokes it);
+    // otherwise additions are merged into any existing share
+    const share = replace
+      ? await storage.setEventShare(Number(id), userId, targetIds)
+      : await storage.createEventShare(Number(id), userId, targetIds);
 
     // Notify newly-shared friends (in-app bell + push), skipping repeats
     const newRecipients = await storage.createEventShareNotifications(Number(id), userId, targetIds);
@@ -532,8 +539,26 @@ export async function registerRoutes(
     
     const entry = await storage.getCalendarEntry(Number(id));
     if (!entry) return res.status(404).json({ message: "Entry not found" });
-    if (entry.userId !== userId) {
-      return res.status(403).json({ message: "Only the host can invite friends" });
+    const isHost = entry.userId === userId;
+    if (!isHost) {
+      // Guests may invite their own friends when the host allows sharing
+      if (!entry.allowGuestsToShare) {
+        return res.status(403).json({ message: "Only the host can invite friends to this event" });
+      }
+      const me = entry.attendees?.find(a => a.userId === userId && (a.status === 'going' || a.status === 'maybe'));
+      if (!me) {
+        return res.status(403).json({ message: "Join the event before inviting friends" });
+      }
+      // Never downgrade someone who already responded
+      const existing = entry.attendees?.find(a => a.userId === friendId);
+      if (existing && existing.status !== 'invited') {
+        return res.status(400).json({ message: "That friend is already part of this event" });
+      }
+    }
+    // Host or guest: can only invite their own accepted friends
+    const inviterFriendships = await storage.getFriendships(userId);
+    if (!inviterFriendships.some(f => f.friend.id === friendId)) {
+      return res.status(403).json({ message: "You can only invite your own friends" });
     }
 
     const attendee = await storage.inviteToEvent(Number(id), friendId);

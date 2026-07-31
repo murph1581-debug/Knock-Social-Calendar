@@ -48,6 +48,7 @@ export interface IStorage {
 
   // Event shares - guest extends event visibility to their own friends
   createEventShare(entryId: number, sharedByUserId: string, friendIds: string[]): Promise<EventShare>;
+  setEventShare(entryId: number, sharedByUserId: string, friendIds: string[]): Promise<EventShare | undefined>;
   getEventShareForUser(entryId: number, sharedByUserId: string): Promise<EventShare | undefined>;
 
   // Attendees/Invites
@@ -733,6 +734,28 @@ export class DatabaseStorage implements IStorage {
     return created;
   }
 
+  async setEventShare(entryId: number, sharedByUserId: string, friendIds: string[]): Promise<EventShare | undefined> {
+    const [existing] = await db.select()
+      .from(eventShares)
+      .where(and(eq(eventShares.entryId, entryId), eq(eventShares.sharedByUserId, sharedByUserId)))
+      .limit(1);
+    if (friendIds.length === 0) {
+      if (existing) await db.delete(eventShares).where(eq(eventShares.id, existing.id));
+      return undefined;
+    }
+    if (existing) {
+      const [updated] = await db.update(eventShares)
+        .set({ sharedWithFriendIds: friendIds })
+        .where(eq(eventShares.id, existing.id))
+        .returning();
+      return updated;
+    }
+    const [created] = await db.insert(eventShares)
+      .values({ entryId, sharedByUserId, sharedWithFriendIds: friendIds })
+      .returning();
+    return created;
+  }
+
   async getEventShareForUser(entryId: number, sharedByUserId: string): Promise<EventShare | undefined> {
     const [share] = await db.select()
       .from(eventShares)
@@ -753,6 +776,14 @@ export class DatabaseStorage implements IStorage {
   }
 
   async deleteCalendarEntry(id: number): Promise<void> {
+    // Remove every row that references this entry before deleting it,
+    // otherwise the FK constraints abort the delete.
+    await db.delete(eventJoinNotifications).where(eq(eventJoinNotifications.entryId, id));
+    await db.delete(eventChangeNotifications).where(eq(eventChangeNotifications.entryId, id));
+    await db.delete(eventShareNotifications).where(eq(eventShareNotifications.entryId, id));
+    await db.delete(eventCommentNotifications).where(eq(eventCommentNotifications.entryId, id));
+    await db.delete(eventMessages).where(eq(eventMessages.entryId, id));
+    await db.delete(eventItineraryItems).where(eq(eventItineraryItems.entryId, id));
     await db.delete(eventAttendees).where(eq(eventAttendees.entryId, id));
     await db.delete(eventShares).where(eq(eventShares.entryId, id));
     await db.delete(calendarEntries).where(eq(calendarEntries.id, id));
@@ -794,10 +825,9 @@ export class DatabaseStorage implements IStorage {
       return eStartTime >= entryStartTime;
     });
 
-    // Delete all matching entries
+    // Delete all matching entries (full cleanup so FK constraints can't abort)
     for (const e of entriesToDelete) {
-      await db.delete(eventAttendees).where(eq(eventAttendees.entryId, e.id));
-      await db.delete(calendarEntries).where(eq(calendarEntries.id, e.id));
+      await this.deleteCalendarEntry(e.id);
     }
   }
 

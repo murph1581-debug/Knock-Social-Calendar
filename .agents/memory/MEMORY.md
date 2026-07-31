@@ -6,4 +6,5 @@
 - [Service worker badge counts](sw-badge-counts.md) — SW can't fetch /api/notifications (JWT lives in page localStorage); push count to SW via payload + SET_BADGE_COUNT, never pull.
 - [Event guest-share semantics](event-share-semantics.md) — shares outlive the sharer leaving unless explicitly unshared; only_me events never visible via shares.
 - [Event comments](event-comments.md) — comments reuse event_messages (hostId = sender); readable only by host+attendees; allowAttendeeComments gates attendee posting.
+- [Entry delete FK cleanup](entry-delete-fk-cleanup.md) — all entry deletion must go through deleteCalendarEntry; bare deletes hit FK constraints and crash the server process.
 - [App-store demo account](demo-review-account.md) — reviewer demo login uses Google Sign-In; password lives only in Replit Secrets, never in files or memory.

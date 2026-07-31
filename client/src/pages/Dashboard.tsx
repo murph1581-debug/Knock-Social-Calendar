@@ -481,11 +481,38 @@ export default function Dashboard() {
     });
   };
 
+  // After joining a friend's shareable event, offer to make it visible to
+  // the joiner's own friend circle right away.
+  const [joinShareEvent, setJoinShareEvent] = useState<{ id: number; title: string } | null>(null);
+
   const handleJoin = () => {
     if (selectedEvent) {
-      joinEvent({ id: selectedEvent.id, status: "going" }, {
-        onSuccess: () => setIsDialogOpen(false)
+      const evt = selectedEvent;
+      joinEvent({ id: evt.id, status: "going" }, {
+        onSuccess: () => {
+          setIsDialogOpen(false);
+          if (evt.userId !== user?.id && (evt as any).allowGuestsToShare) {
+            setJoinShareEvent({ id: evt.id, title: evt.title });
+          }
+        }
       });
+    }
+  };
+
+  const shareWithAllFriends = async () => {
+    if (!joinShareEvent) return;
+    const evt = joinShareEvent;
+    setJoinShareEvent(null);
+    try {
+      const res = await authFetch(buildUrl(api.calendar.share.path, { id: evt.id }), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ allFriends: true }),
+      });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || "Sharing failed");
+      toast({ title: "Shared!", description: `"${evt.title}" is now visible to all your friends.` });
+    } catch (e: any) {
+      toast({ title: "Couldn't share event", description: e?.message, variant: "destructive" });
     }
   };
 
@@ -1242,6 +1269,35 @@ export default function Dashboard() {
               data-testid="button-leave-cancel"
             >
               Cancel
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Post-join share prompt */}
+      <Dialog open={!!joinShareEvent} onOpenChange={(open) => { if (!open) setJoinShareEvent(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>You're going to "{joinShareEvent?.title}"!</DialogTitle>
+            <DialogDescription>
+              The host left this event open for guests to share. Want it visible to all your friends so they can see it and join too? You can fine-tune who sees it, or invite specific friends, anytime by opening the event.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="flex-col sm:flex-col gap-2">
+            <Button
+              className="w-full"
+              onClick={shareWithAllFriends}
+              data-testid="button-join-share-all"
+            >
+              Make it visible to all my friends
+            </Button>
+            <Button
+              variant="ghost"
+              className="w-full"
+              onClick={() => setJoinShareEvent(null)}
+              data-testid="button-join-share-skip"
+            >
+              Not now
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -216,6 +216,9 @@ export const api = {
       input: z.object({
         allFriends: z.boolean().optional(),
         friendIds: z.array(z.string()).optional(),
+        // When true, friendIds is the complete new list (removals allowed;
+        // empty list revokes the share entirely)
+        replace: z.boolean().optional(),
       }),
       responses: {
         200: z.any(),
@@ -240,7 +243,7 @@ export const api = {
       method: 'GET' as const,
       path: '/api/calendar/:id/share/mine',
       responses: {
-        200: z.object({ shared: z.boolean() }),
+        200: z.object({ shared: z.boolean(), friendIds: z.array(z.string()) }),
         404: errorSchemas.notFound,
       },
     },

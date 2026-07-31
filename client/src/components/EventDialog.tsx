@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useCallback } from "react";
-import { useMutation } from "@tanstack/react-query";
-import { apiRequest } from "@/lib/queryClient";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { apiRequest, authFetch } from "@/lib/queryClient";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -118,6 +118,8 @@ export function EventDialog({
   const [commentsEnabled, setCommentsEnabled] = useState(true);
   const [showShareDialog, setShowShareDialog] = useState(false);
   const [shareFriendIds, setShareFriendIds] = useState<Set<string>>(new Set());
+  const [shareAllFriends, setShareAllFriends] = useState(false);
+  const [shareInviteIds, setShareInviteIds] = useState<Set<string>>(new Set());
   const initialValuesRef = useRef<string>("");
 
   // Keep the comment toggle in sync with the loaded event
@@ -424,21 +426,52 @@ export function EventDialog({
   };
 
 
-  // Guest share — extends visibility of the event to the guest's own friends
+  // Guest share — extends visibility of the event to the guest's own friends.
+  // Saves the complete new list (replace) and sends any new invites.
   const shareMutation = useMutation({
-    mutationFn: async (friendIds: string[]) => {
-      const res = await apiRequest("POST", `/api/calendar/${existingEvent?.id}/share`, { friendIds });
-      return res.json();
+    mutationFn: async ({ friendIds, inviteIds }: { friendIds: string[]; inviteIds: string[] }) => {
+      const res = await apiRequest("POST", `/api/calendar/${existingEvent?.id}/share`, { friendIds, replace: true });
+      if (!res.ok) throw new Error((await res.json().catch(() => ({}))).message || "Couldn't share event");
+      for (const friendId of inviteIds) {
+        const inviteRes = await apiRequest("POST", `/api/calendar/${existingEvent?.id}/invite`, { friendId });
+        if (!inviteRes.ok) throw new Error((await inviteRes.json().catch(() => ({}))).message || "Couldn't send an invite");
+      }
     },
-    onSuccess: () => {
-      toast({ title: "Event shared with your friends!" });
+    onSuccess: async () => {
+      toast({ title: "Sharing updated!" });
       setShowShareDialog(false);
-      setShareFriendIds(new Set());
+      const { queryClient } = await import("@/lib/queryClient");
+      queryClient.invalidateQueries({ queryKey: ['/api/calendar'] });
     },
-    onError: (err: any) => {
-      toast({ title: "Couldn't share event", description: err?.message, variant: "destructive" });
+    onError: async (err: any) => {
+      toast({ title: "Couldn't update sharing", description: err?.message, variant: "destructive" });
+      // The share may have been saved before an invite failed — refetch so the
+      // UI reflects what actually went through.
+      const { queryClient } = await import("@/lib/queryClient");
+      queryClient.invalidateQueries({ queryKey: ['/api/calendar'] });
     },
   });
+
+  // Current share state, loaded when the guest opens the event
+  const { data: myShare } = useQuery<{ shared: boolean; friendIds: string[] }>({
+    queryKey: ['/api/calendar', existingEvent?.id, 'share-mine'],
+    queryFn: async () => {
+      const res = await authFetch(`/api/calendar/${existingEvent!.id}/share/mine`);
+      if (!res.ok) throw new Error("Failed to load share state");
+      return res.json();
+    },
+    enabled: !!existingEvent && existingEvent.type === 'event' && !isOwner &&
+      (existingEvent as any).allowGuestsToShare === true,
+  });
+
+  const openShareDialog = () => {
+    const myFriendIds = friends.map(f => f?.friend?.id).filter(Boolean) as string[];
+    const current = (myShare?.friendIds || []).filter(id => myFriendIds.includes(id));
+    setShareFriendIds(new Set(current));
+    setShareAllFriends(myFriendIds.length > 0 && current.length === myFriendIds.length);
+    setShareInviteIds(new Set());
+    setShowShareDialog(true);
+  };
 
   const attendeeUserIds = existingEvent?.attendees?.map(a => a.userId) || [];
   const uninvitedFriends = friends.filter(f => !attendeeUserIds.includes(f.friend.id));
@@ -629,33 +662,61 @@ export function EventDialog({
                 {/* ===== SHARE WITH MY FRIENDS — guest extends visibility ===== */}
                 {existingEvent.type === 'event' && !isOwner && (existingEvent as any).allowGuestsToShare &&
                   (existingEvent.viewerAttendanceStatus === 'going' || existingEvent.viewerAttendanceStatus === 'maybe') && (
-                  <div className="mt-3">
+                  <div className="mt-3 rounded-lg border border-purple-200 dark:border-purple-900 bg-purple-50 dark:bg-purple-950/30 p-3 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Send className="w-4 h-4 text-purple-600 dark:text-purple-400 shrink-0" />
+                      <p className="text-xs text-purple-900 dark:text-purple-200 leading-snug">
+                        {(myShare?.friendIds?.length ?? 0) === 0
+                          ? "Your friends can't see this event yet. Choose who can see it or invite them."
+                          : myShare!.friendIds.length === friends.length && friends.length > 0
+                            ? "All your friends can see this event. Edit who can see it or send invites."
+                            : `${myShare!.friendIds.length} of your friends can see this event. Edit who can see it or send invites.`}
+                      </p>
+                    </div>
                     <Button
                       type="button"
                       variant="outline"
                       size="sm"
-                      className="w-full gap-2"
-                      onClick={() => { setShareFriendIds(new Set()); setShowShareDialog(true); }}
+                      className="shrink-0"
+                      onClick={openShareDialog}
                       data-testid="button-share-event"
                     >
-                      <Send className="w-4 h-4" />
-                      Share with my friends
+                      <Pencil className="w-3.5 h-3.5 mr-1" />
+                      Edit
                     </Button>
                     <Dialog open={showShareDialog} onOpenChange={setShowShareDialog}>
                       <DialogContent
-                        className="z-[70] sm:max-w-[400px] max-h-[80vh] overflow-hidden flex flex-col"
+                        className="z-[70] sm:max-w-[440px] max-h-[85vh] overflow-hidden flex flex-col"
                         onOpenAutoFocus={(e) => e.preventDefault()}
                       >
                         <DialogHeader>
                           <DialogTitle className="flex items-center gap-2">
-                            <Send className="w-5 h-5 text-muted-foreground" />
-                            Share this event
+                            <Users className="w-5 h-5 text-muted-foreground" />
+                            Share with my friends
                           </DialogTitle>
                           <DialogDescription>
-                            The host allows guests to share. Friends you pick will see this event on their calendar and can join.
+                            The host allows guests to share. Friends who can see this event get it on their calendar and can join; invited friends are also asked to RSVP.
                           </DialogDescription>
                         </DialogHeader>
-                        <div className="flex-1 max-h-[45vh] overflow-y-auto space-y-1" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
+                        <div className="flex items-center justify-between gap-2 p-2 rounded-md border">
+                          <div className="text-sm font-medium leading-tight min-w-0">Visible to all my friends</div>
+                          <Switch
+                            checked={shareAllFriends}
+                            onCheckedChange={(checked) => {
+                              setShareAllFriends(checked);
+                              if (checked) setShareFriendIds(new Set(friends.map(f => f?.friend?.id).filter(Boolean) as string[]));
+                            }}
+                            data-testid="switch-share-all-friends"
+                          />
+                        </div>
+                        {friends.length > 0 && (
+                          <div className="flex items-center gap-2 px-2 text-[11px] font-medium text-muted-foreground">
+                            <div className="flex-1" />
+                            <div className="w-16 text-center">Can see</div>
+                            <div className="w-16 text-center">Invite</div>
+                          </div>
+                        )}
+                        <div className="flex-1 max-h-[40vh] overflow-y-auto space-y-1" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
                           {friends.length === 0 ? (
                             <p className="text-sm text-muted-foreground italic py-4 text-center">No friends to share with yet</p>
                           ) : (
@@ -666,30 +727,60 @@ export function EventDialog({
                                 || (f.friend.username ? `@${f.friend.username}` : null)
                                 || f.friend.email
                                 || "Friend";
-                              const checked = shareFriendIds.has(friendId);
+                              const attendee = existingEvent?.attendees?.find((a: any) => a.userId === friendId);
+                              const hasResponded = attendee && attendee.status !== 'invited';
+                              const alreadyInvited = attendee?.status === 'invited';
+                              const isInvitedNow = shareInviteIds.has(friendId);
+                              const canSee = shareAllFriends || shareFriendIds.has(friendId) || isInvitedNow;
                               return (
-                                <label
+                                <div
                                   key={friendId}
-                                  className="flex items-center gap-3 p-2.5 rounded-lg hover-elevate cursor-pointer border"
+                                  className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-muted/50"
                                   data-testid={`share-friend-${friendId}`}
                                 >
-                                  <Checkbox
-                                    checked={checked}
-                                    onCheckedChange={(c) => {
-                                      setShareFriendIds(prev => {
-                                        const next = new Set(prev);
-                                        if (c) next.add(friendId); else next.delete(friendId);
-                                        return next;
-                                      });
-                                    }}
-                                    data-testid={`checkbox-share-${friendId}`}
-                                  />
                                   <Avatar className="w-7 h-7 shrink-0">
                                     <AvatarImage src={f.friend.profileImageUrl || undefined} />
                                     <AvatarFallback className="text-[10px]">{name[0]?.toUpperCase() || "?"}</AvatarFallback>
                                   </Avatar>
-                                  <span className="text-sm font-medium truncate">{name}</span>
-                                </label>
+                                  <span className="flex-1 min-w-0 text-sm font-medium truncate">{name}</span>
+                                  {hasResponded || alreadyInvited ? (
+                                    <Badge variant="outline" className="text-[10px] h-5 capitalize w-[136px] justify-center">
+                                      {attendee!.status === 'going' ? 'Going' : attendee!.status === 'maybe' ? 'Maybe' : attendee!.status === 'declined' ? 'Declined' : 'Invited'}
+                                    </Badge>
+                                  ) : (
+                                    <>
+                                      <div className="w-16 flex justify-center">
+                                        <Checkbox
+                                          checked={canSee}
+                                          disabled={shareAllFriends || isInvitedNow}
+                                          onCheckedChange={(c) => {
+                                            setShareFriendIds(prev => {
+                                              const next = new Set(prev);
+                                              if (c) next.add(friendId); else next.delete(friendId);
+                                              return next;
+                                            });
+                                          }}
+                                          data-testid={`checkbox-share-${friendId}`}
+                                          aria-label={`${name} can see this event`}
+                                        />
+                                      </div>
+                                      <div className="w-16 flex justify-center">
+                                        <Checkbox
+                                          checked={isInvitedNow}
+                                          onCheckedChange={(c) => {
+                                            setShareInviteIds(prev => {
+                                              const next = new Set(prev);
+                                              if (c) next.add(friendId); else next.delete(friendId);
+                                              return next;
+                                            });
+                                          }}
+                                          data-testid={`checkbox-share-invite-${friendId}`}
+                                          aria-label={`Invite ${name}`}
+                                        />
+                                      </div>
+                                    </>
+                                  )}
+                                </div>
                               );
                             })
                           )}
@@ -699,20 +790,24 @@ export function EventDialog({
                             type="button"
                             variant="outline"
                             size="sm"
-                            onClick={() => setShareFriendIds(new Set(friends.map(f => f?.friend?.id).filter(Boolean) as string[]))}
-                            disabled={friends.length === 0}
-                            data-testid="button-share-select-all"
+                            onClick={() => setShowShareDialog(false)}
+                            data-testid="button-share-cancel"
                           >
-                            Select all
+                            Cancel
                           </Button>
                           <Button
                             type="button"
                             size="sm"
-                            onClick={() => shareMutation.mutate(Array.from(shareFriendIds))}
-                            disabled={shareFriendIds.size === 0 || shareMutation.isPending}
+                            onClick={() => {
+                              const allIds = friends.map(fr => fr?.friend?.id).filter(Boolean) as string[];
+                              const canSeeIds = shareAllFriends ? allIds : Array.from(shareFriendIds);
+                              const friendIds = Array.from(new Set([...canSeeIds, ...Array.from(shareInviteIds)]));
+                              shareMutation.mutate({ friendIds, inviteIds: Array.from(shareInviteIds) });
+                            }}
+                            disabled={shareMutation.isPending}
                             data-testid="button-share-confirm"
                           >
-                            {shareMutation.isPending ? "Sharing..." : `Share${shareFriendIds.size > 0 ? ` (${shareFriendIds.size})` : ""}`}
+                            {shareMutation.isPending ? "Saving..." : "Save"}
                           </Button>
                         </DialogFooter>
                       </DialogContent>
