@@ -496,18 +496,11 @@ export class DatabaseStorage implements IStorage {
       }
     }
 
-    // When viewing own calendar, also include events a friend shared with the viewer
-    // (so shared events appear on the recipient's calendar as promised in the UI)
-    if (userId === viewerId) {
-      const sharedEntryIds = await this.getValidShareEntryIdsForViewer(viewerId);
-      const missingSharedIds = sharedEntryIds.filter(id => !entries.some(e => e.id === id));
-      if (missingSharedIds.length > 0) {
-        const sharedEntries = await db.select()
-          .from(calendarEntries)
-          .where(inArray(calendarEntries.id, missingSharedIds));
-        entries = [...entries, ...sharedEntries.filter(e => e.type === 'event' && e.visibility !== 'only_me')];
-      }
-    }
+    // Note: events merely shared with the viewer are intentionally NOT added to
+    // their own calendar. An event only lands on someone's personal calendar
+    // when they're actually attending (going/maybe). Shared events are
+    // discoverable via the docket (/api/friends/upcoming-events) and when
+    // browsing the sharer's calendar.
 
     // Get accepted hangout requests for available slots to subtract taken time
     const availableSlotIds = entries.filter(e => e.type === 'available').map(e => e.id);

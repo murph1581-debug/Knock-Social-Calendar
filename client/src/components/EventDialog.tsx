@@ -695,7 +695,7 @@ export function EventDialog({
                             Share with my friends
                           </DialogTitle>
                           <DialogDescription>
-                            The host allows guests to share. Friends who can see this event get it on their calendar and can join; invited friends are also asked to RSVP.
+                            The host allows guests to share. Friends who can see this event can find it and join; invited friends are also asked to RSVP.
                           </DialogDescription>
                         </DialogHeader>
                         <div className="flex items-center justify-between gap-2 p-2 rounded-md border">
@@ -1187,7 +1187,7 @@ export function EventDialog({
                             })}
                           </div>
                           <p className="text-[10px] text-muted-foreground italic px-1">
-                            <strong>Can see</strong> shows the event on their calendar and lets them join. <strong>Invite</strong> also sends them a notification. Invited friends automatically get visibility.
+                            <strong>Can see</strong> lets them find the event on your calendar and in their docket, and join it. <strong>Invite</strong> also sends them a notification. Invited friends automatically get visibility.
                           </p>
                         </>
                       ))}
