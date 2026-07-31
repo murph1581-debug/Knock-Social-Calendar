@@ -47,3 +47,7 @@ integrations = ["javascript_log_in_with_replit:2.0.0", "javascript_object_storag
 VAPID_PUBLIC_KEY = "BIE2fc0aZJxGWMO7IQhCsePY6f0_prRtq7aAZgeSMN7sAtvHPm_HaVXmu_b0rQMvCCOG9efZfId70SEV0I807vc"
 VAPID_PRIVATE_KEY = "cEA5DcEzaBS6b9Wi_x0USoU_ofRiJV2Rn6EDkYeH3SU"
 VAPID_SUBJECT = "mailto:admin@knock.app"
+
+[postMerge]
+path = "scripts/post-merge.sh"
+timeoutMs = 180000
