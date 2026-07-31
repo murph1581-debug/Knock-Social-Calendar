@@ -727,6 +727,7 @@ export function EventDialog({
                                 || (f.friend.username ? `@${f.friend.username}` : null)
                                 || f.friend.email
                                 || "Friend";
+                              const isEventHost = existingEvent?.userId === friendId;
                               const attendee = existingEvent?.attendees?.find((a: any) => a.userId === friendId);
                               const hasResponded = attendee && attendee.status !== 'invited';
                               const alreadyInvited = attendee?.status === 'invited';
@@ -743,7 +744,11 @@ export function EventDialog({
                                     <AvatarFallback className="text-[10px]">{name[0]?.toUpperCase() || "?"}</AvatarFallback>
                                   </Avatar>
                                   <span className="flex-1 min-w-0 text-sm font-medium truncate">{name}</span>
-                                  {hasResponded || alreadyInvited ? (
+                                  {isEventHost ? (
+                                    <Badge variant="outline" className="text-[10px] h-5 w-[136px] justify-center">
+                                      Host
+                                    </Badge>
+                                  ) : hasResponded || alreadyInvited ? (
                                     <Badge variant="outline" className="text-[10px] h-5 capitalize w-[136px] justify-center">
                                       {attendee!.status === 'going' ? 'Going' : attendee!.status === 'maybe' ? 'Maybe' : attendee!.status === 'declined' ? 'Declined' : 'Invited'}
                                     </Badge>

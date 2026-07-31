@@ -549,16 +549,24 @@ export async function registerRoutes(
       if (!me) {
         return res.status(403).json({ message: "Join the event before inviting friends" });
       }
-      // Never downgrade someone who already responded
-      const existing = entry.attendees?.find(a => a.userId === friendId);
-      if (existing && existing.status !== 'invited') {
-        return res.status(400).json({ message: "That friend is already part of this event" });
-      }
     }
     // Host or guest: can only invite their own accepted friends
     const inviterFriendships = await storage.getFriendships(userId);
     if (!inviterFriendships.some(f => f.friend.id === friendId)) {
       return res.status(403).json({ message: "You can only invite your own friends" });
+    }
+    // No one can invite the host to their own event
+    if (friendId === entry.userId) {
+      return res.status(400).json({ message: "That friend is the host of this event" });
+    }
+    // Never downgrade someone who already responded (going/maybe/declined)
+    const existingAttendee = entry.attendees?.find(a => a.userId === friendId);
+    if (existingAttendee && existingAttendee.status !== 'invited') {
+      return res.status(400).json({ message: "That friend is already part of this event" });
+    }
+    // Already invited by someone else — first invite wins, don't re-notify
+    if (existingAttendee && existingAttendee.status === 'invited') {
+      return res.json(existingAttendee);
     }
 
     const attendee = await storage.inviteToEvent(Number(id), friendId);
