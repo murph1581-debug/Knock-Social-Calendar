@@ -857,6 +857,9 @@ export async function registerRoutes(
     // Get event share notifications (when a friend shares an event with you)
     const eventSharesReceived = await storage.getEventShareNotifications(userId);
 
+    // Get event comment notifications (when someone comments on an event you're part of)
+    const eventComments = await storage.getEventCommentNotifications(userId);
+
     // Get pending friend recommendations
     const pendingRecommendations = await storage.getPendingRecommendations(userId);
 
@@ -866,7 +869,7 @@ export async function registerRoutes(
     // Friend requests this user sent that were just accepted
     const acceptedFriends = await storage.getAcceptedFriendNotifications(userId);
 
-    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, eventSharesReceived, pendingRecommendations, friendRequests, acceptedFriends });
+    res.json({ hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, eventSharesReceived, eventComments, pendingRecommendations, friendRequests, acceptedFriends });
   });
 
   // Mark an accepted-friend notification as seen by the requester
@@ -961,6 +964,25 @@ export async function registerRoutes(
     const userId = (req as any).user.id;
     const { id } = req.params;
     const deleted = await storage.deleteEventShareNotification(Number(id), userId);
+    if (!deleted) {
+      return res.status(404).json({ message: "Notification not found or not authorized" });
+    }
+    res.json({ success: true });
+  });
+
+  // Mark event comment notification as read (recipient only)
+  app.post(api.notifications.markEventCommentRead.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { id } = req.params;
+    await storage.markEventCommentNotificationRead(Number(id), userId);
+    res.json({ success: true });
+  });
+
+  // Delete event comment notification (only if user is the recipient)
+  app.delete(api.notifications.deleteEventComment.path, isAuthenticated, async (req, res) => {
+    const userId = (req as any).user.id;
+    const { id } = req.params;
+    const deleted = await storage.deleteEventCommentNotification(Number(id), userId);
     if (!deleted) {
       return res.status(404).json({ message: "Notification not found or not authorized" });
     }
@@ -1338,6 +1360,15 @@ export async function registerRoutes(
       recipientIds.delete(userId);
 
       if (recipientIds.size > 0) {
+        // Record in-app notifications so the comment shows in the bell,
+        // not just as a push banner
+        await storage.createEventCommentNotifications(
+          numericEntryId,
+          message.id,
+          userId,
+          Array.from(recipientIds)
+        );
+
         const commenter = await authStorage.getUser(userId);
         const commenterName = commenter?.username || commenter?.firstName || 'Someone';
         for (const recipientId of Array.from(recipientIds)) {

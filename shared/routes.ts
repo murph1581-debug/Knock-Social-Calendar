@@ -356,6 +356,7 @@ export const api = {
           availabilityKnocks: z.array(z.any()),
           eventJoins: z.array(z.any()),
           eventSharesReceived: z.array(z.any()),
+          eventComments: z.array(z.any()),
           pendingRecommendations: z.array(z.any()),
           friendRequests: z.array(z.any()),
           acceptedFriends: z.array(z.any()),
@@ -417,6 +418,21 @@ export const api = {
     deleteEventShare: {
       method: 'DELETE' as const,
       path: '/api/notifications/event-share/:id',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+        404: errorSchemas.notFound,
+      },
+    },
+    markEventCommentRead: {
+      method: 'POST' as const,
+      path: '/api/notifications/event-comment/:id/read',
+      responses: {
+        200: z.object({ success: z.boolean() }),
+      },
+    },
+    deleteEventComment: {
+      method: 'DELETE' as const,
+      path: '/api/notifications/event-comment/:id',
       responses: {
         200: z.object({ success: z.boolean() }),
         404: errorSchemas.notFound,

@@ -1,9 +1,9 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventShareNotifications, safetyReports, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
+  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventShareNotifications, eventCommentNotifications, safetyReports, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
   type User, type Friendship, type CalendarEntry, type EventAttendee, type EventShare, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage, type EventMessageResponse, type FriendRecommendation, type FriendRecommendationResponse,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
-  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventShareNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem, type InsertSafetyReport, type SafetyReport
+  type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventShareNotificationResponse, type EventCommentNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem, type InsertSafetyReport, type SafetyReport
 } from "@shared/schema";
 import { eq, or, and, ne, desc, inArray, gte } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
@@ -100,6 +100,12 @@ export interface IStorage {
   deleteEventShareNotification(id: number, userId: string): Promise<boolean>;
   deleteEventChangeNotification(id: number, userId: string): Promise<boolean>;
   deleteAvailabilityKnock(id: number, userId: string): Promise<boolean>;
+
+  // Event comment notifications - notify host/attendees when someone comments on an event
+  createEventCommentNotifications(entryId: number, messageId: number, commenterId: string, recipientIds: string[]): Promise<void>;
+  getEventCommentNotifications(userId: string): Promise<EventCommentNotificationResponse[]>;
+  markEventCommentNotificationRead(id: number, userId: string): Promise<void>;
+  deleteEventCommentNotification(id: number, userId: string): Promise<boolean>;
 
   // Safety reports - in-app reporting of safety concerns (including child safety)
   createSafetyReport(reporterId: string, data: InsertSafetyReport): Promise<SafetyReport>;
@@ -1391,7 +1397,58 @@ export class DatabaseStorage implements IStorage {
     return result.length > 0;
   }
 
+  async createEventCommentNotifications(entryId: number, messageId: number, commenterId: string, recipientIds: string[]): Promise<void> {
+    const recipients = recipientIds.filter(rid => rid !== commenterId);
+    if (recipients.length === 0) return;
+    await db.insert(eventCommentNotifications)
+      .values(recipients.map(recipientId => ({ entryId, messageId, commenterId, recipientId })));
+  }
+
+  async getEventCommentNotifications(userId: string): Promise<EventCommentNotificationResponse[]> {
+    const notifications = await db.select()
+      .from(eventCommentNotifications)
+      .where(eq(eventCommentNotifications.recipientId, userId))
+      .orderBy(desc(eventCommentNotifications.createdAt));
+
+    const results = await Promise.all(notifications.map(async (notif) => {
+      const event = await db.select().from(calendarEntries).where(eq(calendarEntries.id, notif.entryId)).then(r => r[0]);
+      const commenter = await this.getUser(notif.commenterId);
+      if (!event || !commenter) return null;
+      const message = notif.messageId
+        ? await db.select().from(eventMessages).where(eq(eventMessages.id, notif.messageId)).then(r => r[0] ?? null)
+        : null;
+      return { ...notif, event, commenter, message };
+    }));
+    return results.filter((r): r is NonNullable<typeof results[number]> => r !== null);
+  }
+
+  async markEventCommentNotificationRead(id: number, userId: string): Promise<void> {
+    await db.update(eventCommentNotifications)
+      .set({ isRead: true })
+      .where(and(
+        eq(eventCommentNotifications.id, id),
+        eq(eventCommentNotifications.recipientId, userId)
+      ));
+  }
+
+  async deleteEventCommentNotification(id: number, userId: string): Promise<boolean> {
+    const result = await db.delete(eventCommentNotifications)
+      .where(
+        and(
+          eq(eventCommentNotifications.id, id),
+          eq(eventCommentNotifications.recipientId, userId)
+        )
+      )
+      .returning({ id: eventCommentNotifications.id });
+    return result.length > 0;
+  }
+
   async markAllNotificationsRead(userId: string): Promise<void> {
+    // Mark all event comment notifications as read
+    await db.update(eventCommentNotifications)
+      .set({ isRead: true })
+      .where(eq(eventCommentNotifications.recipientId, userId));
+
     // Mark all event share notifications as read
     await db.update(eventShareNotifications)
       .set({ isRead: true })
@@ -1698,6 +1755,9 @@ export class DatabaseStorage implements IStorage {
     await db.delete(eventChangeNotifications).where(eq(eventChangeNotifications.userId, userId));
     await db.delete(eventShareNotifications).where(
       or(eq(eventShareNotifications.sharerId, userId), eq(eventShareNotifications.recipientId, userId))
+    );
+    await db.delete(eventCommentNotifications).where(
+      or(eq(eventCommentNotifications.commenterId, userId), eq(eventCommentNotifications.recipientId, userId))
     );
     await db.delete(friendRecommendations).where(
       or(

@@ -151,6 +151,17 @@ export const eventShareNotifications = pgTable("event_share_notifications", {
   createdAt: timestamp("created_at").defaultNow(),
 });
 
+// Event comment notifications - notify host/attendees when someone comments on an event
+export const eventCommentNotifications = pgTable("event_comment_notifications", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id").notNull().references(() => calendarEntries.id, { onDelete: 'cascade' }),
+  messageId: integer("message_id").references(() => eventMessages.id, { onDelete: 'cascade' }),
+  commenterId: varchar("commenter_id").notNull().references(() => users.id), // The person who commented
+  recipientId: varchar("recipient_id").notNull().references(() => users.id), // The host/attendee who receives the notification
+  isRead: boolean("is_read").default(false),
+  createdAt: timestamp("created_at").defaultNow(),
+});
+
 // Safety reports - in-app reporting of safety concerns (including child safety)
 export const safetyReports = pgTable("safety_reports", {
   id: serial("id").primaryKey(),
@@ -263,6 +274,12 @@ export const insertEventShareNotificationSchema = createInsertSchema(eventShareN
   isRead: true
 });
 
+export const insertEventCommentNotificationSchema = createInsertSchema(eventCommentNotifications).omit({
+  id: true,
+  createdAt: true,
+  isRead: true
+});
+
 export const insertSafetyReportSchema = createInsertSchema(safetyReports).omit({
   id: true,
   reporterId: true,
@@ -320,6 +337,8 @@ export type EventJoinNotification = typeof eventJoinNotifications.$inferSelect;
 export type InsertEventJoinNotification = z.infer<typeof insertEventJoinNotificationSchema>;
 export type EventShareNotification = typeof eventShareNotifications.$inferSelect;
 export type InsertEventShareNotification = z.infer<typeof insertEventShareNotificationSchema>;
+export type EventCommentNotification = typeof eventCommentNotifications.$inferSelect;
+export type InsertEventCommentNotification = z.infer<typeof insertEventCommentNotificationSchema>;
 export type InsertSafetyReport = z.infer<typeof insertSafetyReportSchema>;
 export type SafetyReport = typeof safetyReports.$inferSelect;
 export type EventItineraryItem = typeof eventItineraryItems.$inferSelect;
@@ -386,4 +405,10 @@ export type EventShareNotificationResponse = EventShareNotification & {
 
 export type EventItineraryItemResponse = EventItineraryItem & {
   creator: User;
+};
+
+export type EventCommentNotificationResponse = EventCommentNotification & {
+  event: CalendarEntry;
+  commenter: User;
+  message?: EventMessage | null;
 };

@@ -107,6 +107,7 @@ type NotificationType =
   | { type: 'availability_knock'; data: any }
   | { type: 'event_join'; data: any }
   | { type: 'event_share'; data: any }
+  | { type: 'event_comment'; data: any }
   | { type: 'friend_request'; data: any }
   | { type: 'friend_accepted'; data: any };
 
@@ -116,7 +117,7 @@ interface UnifiedNotificationsProps {
 }
 
 export function UnifiedNotifications({ onOpenEvent }: UnifiedNotificationsProps = {}) {
-  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, eventSharesReceived, pendingRecommendations, friendRequests, acceptedFriends, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markEventShareRead, markAllRead, markFriendAcceptedRead, respondFriendRequest, isRespondingFriendRequest, deleteEventJoin, deleteEventShare, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
+  const { hangoutRequests, acceptedHangouts, specificEvents, eventChanges, availabilityKnocks, eventJoins, eventSharesReceived, eventComments, pendingRecommendations, friendRequests, acceptedFriends, refetch: refetchNotifications, markEventChangeRead, markAvailabilityKnockRead, markHangoutNotified, markEventJoinRead, markEventShareRead, markEventCommentRead, markAllRead, markFriendAcceptedRead, respondFriendRequest, isRespondingFriendRequest, deleteEventJoin, deleteEventShare, deleteEventComment, deleteEventChange, deleteAvailabilityKnock } = useNotifications();
   const { respondToRequest, isResponding } = useHangouts();
   const { toast } = useToast();
   const { user } = useAuth();
@@ -172,6 +173,7 @@ export function UnifiedNotifications({ onOpenEvent }: UnifiedNotificationsProps 
     ...availabilityKnocks.map(k => ({ type: 'availability_knock' as const, data: k })),
     ...eventJoins.map(j => ({ type: 'event_join' as const, data: j })),
     ...eventSharesReceived.map(s => ({ type: 'event_share' as const, data: s })),
+    ...eventComments.map(c => ({ type: 'event_comment' as const, data: c })),
     ...friendRequests.map(f => ({ type: 'friend_request' as const, data: f })),
     ...acceptedFriends.map(f => ({ type: 'friend_accepted' as const, data: f })),
   ];
@@ -187,6 +189,7 @@ export function UnifiedNotifications({ onOpenEvent }: UnifiedNotificationsProps 
     availabilityKnocks.filter(k => !k.isRead).length +
     eventJoins.filter(j => !j.isRead).length +
     eventSharesReceived.filter(s => !s.isRead).length +
+    eventComments.filter(c => !c.isRead).length +
     friendRequests.length + // Incoming friend requests are always "unread"
     acceptedFriends.length + // Accepted-friend notifications not yet acknowledged
     (pendingRecommendations.length > 0 ? 1 : 0); // 1 if any recommendations pending
@@ -207,6 +210,8 @@ export function UnifiedNotifications({ onOpenEvent }: UnifiedNotificationsProps 
       case 'event_join':
         return notification.data.isRead === true;
       case 'event_share':
+        return notification.data.isRead === true;
+      case 'event_comment':
         return notification.data.isRead === true;
       case 'friend_request':
         return false; // Incoming requests are always unread until responded
@@ -549,6 +554,49 @@ export function UnifiedNotifications({ onOpenEvent }: UnifiedNotificationsProps 
                   <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
                     <Clock className="w-3 h-3" />
                     {format(shareEventStart, "EEE, MMM d")} at {format(shareEventStart, "h:mm a")}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </SwipeableNotification>
+        );
+      }
+
+      case 'event_comment': {
+        const comment = notification.data;
+        const commentEventStart = new Date(comment.event?.startTime as unknown as string);
+        const commenterName = comment.commenter?.username || comment.commenter?.firstName || "Someone";
+        return (
+          <SwipeableNotification
+            key={`comment-${comment.id}`}
+            testId={`event-comment-${comment.id}`}
+            onDismiss={() => markEventCommentRead(comment.id)}
+            onDelete={() => deleteEventComment(comment.id)}
+          >
+            <div
+              className="p-3 border-b bg-amber-50 dark:bg-amber-900/20 cursor-pointer"
+              onClick={() => openEventFromNotification(comment.event)}
+              data-testid={`link-event-comment-${comment.id}`}
+            >
+              <div className="flex items-start gap-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarImage src={comment.commenter?.profileImageUrl || undefined} />
+                  <AvatarFallback>
+                    {(comment.commenter?.username || comment.commenter?.firstName || comment.commenter?.email || "?")[0].toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="font-medium text-sm text-amber-700 dark:text-amber-400">
+                    {commenterName} commented on {comment.event?.title}
+                  </p>
+                  {comment.message?.content && (
+                    <p className="text-sm text-muted-foreground truncate" data-testid={`text-comment-preview-${comment.id}`}>
+                      "{comment.message.content}"
+                    </p>
+                  )}
+                  <div className="flex items-center gap-1 text-xs text-muted-foreground mt-1">
+                    <Clock className="w-3 h-3" />
+                    {format(commentEventStart, "EEE, MMM d")} at {format(commentEventStart, "h:mm a")}
                   </div>
                 </div>
               </div>
