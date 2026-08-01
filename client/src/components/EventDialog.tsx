@@ -1643,7 +1643,7 @@ export function EventDialog({
                   <span className="flex items-center gap-2">
                     <Users className="w-4 h-4 text-blue-600" />
                     <span className="text-sm font-medium text-blue-800">
-                      Joining event with you ({existingEvent.attendees.length})
+                      Joining "{existingEvent.title}" with you ({existingEvent.attendees.length})
                     </span>
                   </span>
                   {showAttendeesList
@@ -1652,7 +1652,28 @@ export function EventDialog({
                 </button>
                 {showAttendeesList && (
                 <div className="space-y-2">
-                  {existingEvent.attendees.map(att => (
+                  {(existingEvent as any).host && (
+                    <div className="flex items-center gap-2 bg-white rounded-lg px-3 py-2 shadow-sm" data-testid="attendee-row-host">
+                      <Avatar className="w-8 h-8">
+                        <AvatarImage src={(existingEvent as any).host.profileImageUrl || undefined} />
+                        <AvatarFallback className="text-xs">{((existingEvent as any).host.firstName || (existingEvent as any).host.username || "H")[0]}</AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1 min-w-0">
+                        <div className="text-sm font-medium truncate">
+                          {(existingEvent as any).host.username || (existingEvent as any).host.firstName || (existingEvent as any).host.email}
+                        </div>
+                        {(existingEvent as any).host.firstName && (existingEvent as any).host.username && (
+                          <div className="text-xs text-muted-foreground truncate">
+                            @{(existingEvent as any).host.username}
+                          </div>
+                        )}
+                      </div>
+                      <Badge variant="outline" className="text-[10px] h-5 bg-blue-100 text-blue-700 border-blue-300">
+                        Host
+                      </Badge>
+                    </div>
+                  )}
+                  {existingEvent.attendees.filter(att => att.userId !== existingEvent.userId).map(att => (
                     <div key={att.id} className="flex items-center gap-2 bg-white rounded-lg px-3 py-2 shadow-sm">
                       <Avatar className="w-8 h-8">
                         <AvatarImage src={att.user?.profileImageUrl || undefined} />
