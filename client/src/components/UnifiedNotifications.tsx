@@ -813,17 +813,29 @@ export function UnifiedNotifications({ onOpenEvent }: UnifiedNotificationsProps 
                     : `${totalNotifications} notification${totalNotifications === 1 ? '' : 's'}`}
               </p>
             </div>
-            {unreadCount > 0 && (
-              <Button 
-                variant="ghost" 
-                size="sm" 
-                className="text-xs"
-                onClick={() => markAllRead()}
-                data-testid="button-mark-all-read"
+            <div className="flex items-center gap-1 shrink-0">
+              {unreadCount > 0 && (
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  className="text-xs"
+                  onClick={() => markAllRead()}
+                  data-testid="button-mark-all-read"
+                >
+                  Mark all read
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="icon"
+                className="h-8 w-8"
+                onClick={() => handlePopoverOpenChange(false)}
+                aria-label="Close notifications"
+                data-testid="button-close-notifications"
               >
-                Mark all read
+                <X className="w-4 h-4" />
               </Button>
-            )}
+            </div>
           </div>
           
           <div className="overflow-y-auto overscroll-contain" style={{ maxHeight: "min(70vh, 520px)" }}>
@@ -857,7 +869,7 @@ export function UnifiedNotifications({ onOpenEvent }: UnifiedNotificationsProps 
                 {allNotifications.map((notification, index) => (
                   <div 
                     key={`wrapper-${index}`} 
-                    className={isNotificationRead(notification) ? "opacity-60" : ""}
+                    className={isNotificationRead(notification) ? "saturate-[0.85]" : ""}
                   >
                     {renderNotification(notification, index)}
                   </div>
