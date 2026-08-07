@@ -1,11 +1,11 @@
 import { db } from "./db";
 import { 
-  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventShareNotifications, eventCommentNotifications, safetyReports, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations,
+  users, friendships, calendarEntries, eventAttendees, eventShares, friendGroups, friendGroupMembers, hangoutRequests, eventChangeNotifications, availabilityKnocks, eventJoinNotifications, eventShareNotifications, eventCommentNotifications, safetyReports, eventItineraryItems, pushSubscriptions, eventMessages, friendRecommendations, eventReminders,
   type User, type Friendship, type CalendarEntry, type EventAttendee, type EventShare, type FriendGroup, type HangoutRequest, type EventChangeNotification, type AvailabilityKnock, type EventJoinNotification, type EventItineraryItem, type PushSubscription, type EventMessage, type EventMessageResponse, type FriendRecommendation, type FriendRecommendationResponse,
   type CreateFriendRequest, type CreateCalendarEntryRequest, type UpdateCalendarEntryRequest,
   type CalendarEntryResponse, type FriendGroupResponse, type HangoutRequestResponse, type InsertHangoutRequest, type EventChangeNotificationResponse, type AvailabilityKnockResponse, type EventJoinNotificationResponse, type EventShareNotificationResponse, type EventCommentNotificationResponse, type EventItineraryItemResponse, type InsertEventItineraryItem, type InsertSafetyReport, type SafetyReport
 } from "@shared/schema";
-import { eq, or, and, ne, desc, inArray, gte } from "drizzle-orm";
+import { eq, or, and, ne, desc, inArray, gte, lt } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
 
 export interface IStorage {
@@ -120,6 +120,10 @@ export interface IStorage {
   
   // Push subscriptions
   savePushSubscription(userId: string, endpoint: string, p256dh: string, auth: string): Promise<PushSubscription>;
+  updateUserTzOffset(userId: string, tzOffsetMinutes: number): Promise<void>;
+  getPushUsersWithTz(): Promise<{ userId: string; tzOffsetMinutes: number }[]>;
+  getEventsUserAttendsInRange(userId: string, startUtc: Date, endUtc: Date): Promise<{ id: number; title: string; startTime: Date }[]>;
+  tryRecordEventReminder(entryId: number, userId: string): Promise<boolean>;
   getPushSubscriptions(userId: string): Promise<PushSubscription[]>;
   deletePushSubscription(endpoint: string): Promise<boolean>;
   getAllPushSubscriptionsForUsers(userIds: string[]): Promise<PushSubscription[]>;
@@ -779,6 +783,7 @@ export class DatabaseStorage implements IStorage {
     await db.delete(eventItineraryItems).where(eq(eventItineraryItems.entryId, id));
     await db.delete(eventAttendees).where(eq(eventAttendees.entryId, id));
     await db.delete(eventShares).where(eq(eventShares.entryId, id));
+    await db.delete(eventReminders).where(eq(eventReminders.entryId, id));
     await db.delete(calendarEntries).where(eq(calendarEntries.id, id));
   }
 
@@ -1647,6 +1652,50 @@ export class DatabaseStorage implements IStorage {
       .values({ userId, endpoint, p256dh, auth })
       .returning();
     return subscription;
+  }
+
+  async updateUserTzOffset(userId: string, tzOffsetMinutes: number): Promise<void> {
+    await db.update(users).set({ tzOffsetMinutes }).where(eq(users.id, userId));
+  }
+
+  async getPushUsersWithTz(): Promise<{ userId: string; tzOffsetMinutes: number }[]> {
+    const rows = await db.selectDistinct({ userId: pushSubscriptions.userId, tzOffsetMinutes: users.tzOffsetMinutes })
+      .from(pushSubscriptions)
+      .innerJoin(users, eq(pushSubscriptions.userId, users.id));
+    return rows.filter((r): r is { userId: string; tzOffsetMinutes: number } => r.tzOffsetMinutes !== null);
+  }
+
+  async getEventsUserAttendsInRange(userId: string, startUtc: Date, endUtc: Date): Promise<{ id: number; title: string; startTime: Date }[]> {
+    // Events the user hosts
+    const hosted = await db.select({ id: calendarEntries.id, title: calendarEntries.title, startTime: calendarEntries.startTime })
+      .from(calendarEntries)
+      .where(and(
+        eq(calendarEntries.userId, userId),
+        eq(calendarEntries.type, 'event'),
+        gte(calendarEntries.startTime, startUtc),
+        lt(calendarEntries.startTime, endUtc)
+      ));
+    // Events the user is going to / maybe attending
+    const attending = await db.select({ id: calendarEntries.id, title: calendarEntries.title, startTime: calendarEntries.startTime })
+      .from(eventAttendees)
+      .innerJoin(calendarEntries, eq(eventAttendees.entryId, calendarEntries.id))
+      .where(and(
+        eq(eventAttendees.userId, userId),
+        or(eq(eventAttendees.status, 'going'), eq(eventAttendees.status, 'maybe')),
+        eq(calendarEntries.type, 'event'),
+        gte(calendarEntries.startTime, startUtc),
+        lt(calendarEntries.startTime, endUtc)
+      ));
+    const seen = new Set<number>();
+    return [...hosted, ...attending].filter(e => (seen.has(e.id) ? false : (seen.add(e.id), true)));
+  }
+
+  async tryRecordEventReminder(entryId: number, userId: string): Promise<boolean> {
+    const inserted = await db.insert(eventReminders)
+      .values({ entryId, userId })
+      .onConflictDoNothing()
+      .returning();
+    return inserted.length > 0;
   }
 
   async getPushSubscriptions(userId: string): Promise<PushSubscription[]> {

@@ -642,6 +642,7 @@ export const api = {
           p256dh: z.string(),
           auth: z.string(),
         }),
+        tzOffset: z.number().int().optional(),
       }),
       responses: {
         201: z.object({ message: z.string() }),

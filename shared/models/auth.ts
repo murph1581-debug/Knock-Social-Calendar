@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { index, integer, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -22,6 +22,9 @@ export const users = pgTable("users", {
   lastName: varchar("last_name"),
   username: varchar("username", { length: 20 }).unique(),
   profileImageUrl: varchar("profile_image_url"),
+  // Minutes to add to local time to get UTC (JS getTimezoneOffset semantics).
+  // Refreshed by the client so day-before reminders fire at local 7:30 PM.
+  tzOffsetMinutes: integer("tz_offset_minutes"),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

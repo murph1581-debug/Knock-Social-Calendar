@@ -1512,9 +1512,12 @@ export async function registerRoutes(
   // Subscribe to push notifications
   app.post(api.push.subscribe.path, isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;
-    const { endpoint, keys } = api.push.subscribe.input.parse(req.body);
+    const { endpoint, keys, tzOffset } = api.push.subscribe.input.parse(req.body);
     
     await storage.savePushSubscription(userId, endpoint, keys.p256dh, keys.auth);
+    if (typeof tzOffset === 'number') {
+      await storage.updateUserTzOffset(userId, tzOffset);
+    }
     res.status(201).json({ message: "Subscribed to push notifications" });
   });
   

@@ -39,6 +39,22 @@ export function usePushNotifications() {
       const subscription = await registration.pushManager.getSubscription();
       const hasSubscription = !!subscription;
       setIsSubscribed(hasSubscription);
+      // Keep the server's copy of this user's timezone fresh (drives the
+      // 7:30 PM day-before reminders) — re-register the existing subscription
+      if (hasSubscription && user) {
+        const subJson = subscription!.toJSON();
+        if (subJson.endpoint && subJson.keys?.p256dh && subJson.keys?.auth) {
+          authFetch('/api/push/subscribe', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              endpoint: subJson.endpoint,
+              keys: { p256dh: subJson.keys.p256dh, auth: subJson.keys.auth },
+              tzOffset: new Date().getTimezoneOffset()
+            })
+          }).catch(() => {});
+        }
+      }
       return hasSubscription;
     } catch (e) {
       console.error('Error checking subscription:', e);
@@ -82,7 +98,8 @@ export function usePushNotifications() {
           keys: {
             p256dh: subJson.keys?.p256dh,
             auth: subJson.keys?.auth
-          }
+          },
+          tzOffset: new Date().getTimezoneOffset()
         })
       });
 

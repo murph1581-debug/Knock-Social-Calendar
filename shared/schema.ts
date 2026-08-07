@@ -1,4 +1,4 @@
-import { pgTable, text, serial, integer, boolean, timestamp, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, integer, boolean, timestamp, varchar, uniqueIndex } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 import { users } from "./models/auth";
@@ -92,6 +92,15 @@ export const eventShares = pgTable("event_shares", {
   sharedWithFriendIds: text("shared_with_friend_ids").array().notNull(),
   createdAt: timestamp("created_at").defaultNow(),
 });
+
+// Day-before event reminders — one row per (event, user) so each person is
+// only reminded once, even across server restarts.
+export const eventReminders = pgTable("event_reminders", {
+  id: serial("id").primaryKey(),
+  entryId: integer("entry_id").notNull().references(() => calendarEntries.id),
+  userId: varchar("user_id").notNull().references(() => users.id),
+  sentAt: timestamp("sent_at").defaultNow().notNull(),
+}, (table) => [uniqueIndex("event_reminders_entry_user_idx").on(table.entryId, table.userId)]);
 
 // Hangout requests - when a friend wants to meet during an available time slot
 export const hangoutRequests = pgTable("hangout_requests", {

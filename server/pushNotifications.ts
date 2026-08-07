@@ -25,7 +25,8 @@ export type PushNotificationType =
   | 'event_change'
   | 'friend_recommendation'
   | 'event_message'
-  | 'rsvp_reminder';
+  | 'rsvp_reminder'
+  | 'event_reminder';
 
 export interface PushNotificationPayload {
   type: PushNotificationType;
