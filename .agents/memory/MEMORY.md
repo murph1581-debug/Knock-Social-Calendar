@@ -7,5 +7,5 @@
 - [Event guest-share semantics](event-share-semantics.md) — shares outlive the sharer leaving unless explicitly unshared; only_me events never visible via shares.
 - [Event comments](event-comments.md) — comments reuse event_messages (hostId = sender); readable only by host+attendees; allowAttendeeComments gates attendee posting.
 - [Entry delete FK cleanup](entry-delete-fk-cleanup.md) — all entry deletion must go through deleteCalendarEntry; bare deletes hit FK constraints and crash the server process.
-- [Day-before reminders](day-before-reminders.md) — 7:30 PM local push via users.tz_offset_minutes + DB-deduped event_reminders; window must stay >= tick interval.
+- [Day-before reminders](day-before-reminders.md) — per-user time/off prefs; wrap-aware window >= tick interval; deploys need startup schema guard for new columns.
 - [App-store demo account](demo-review-account.md) — reviewer demo login uses Google Sign-In; password lives only in Replit Secrets, never in files or memory.

@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, integer, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
+import { boolean, index, integer, jsonb, pgTable, timestamp, varchar } from "drizzle-orm/pg-core";
 
 // Session storage table.
 // (IMPORTANT) This table is mandatory for Replit Auth, don't drop it.
@@ -25,6 +25,10 @@ export const users = pgTable("users", {
   // Minutes to add to local time to get UTC (JS getTimezoneOffset semantics).
   // Refreshed by the client so day-before reminders fire at local 7:30 PM.
   tzOffsetMinutes: integer("tz_offset_minutes"),
+  // Day-before event reminder preferences. When disabled, no reminders are sent.
+  // reminderMinutesOfDay is minutes since local midnight (default 19:30 = 1170).
+  remindersEnabled: boolean("reminders_enabled").notNull().default(true),
+  reminderMinutesOfDay: integer("reminder_minutes_of_day").notNull().default(1170),
   createdAt: timestamp("created_at").defaultNow(),
   updatedAt: timestamp("updated_at").defaultNow(),
 });

@@ -32,7 +32,7 @@ export interface IStorage {
   // Users
   searchUsers(query: string, currentUserId: string): Promise<User[]>;
   getUser(id: string): Promise<User | undefined>;
-  updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string }): Promise<User | undefined>;
+  updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string; remindersEnabled?: boolean; reminderMinutesOfDay?: number }): Promise<User | undefined>;
   checkUsernameAvailability(username: string, excludeUserId?: string): Promise<boolean>;
 
   // Calendar
@@ -121,7 +121,7 @@ export interface IStorage {
   // Push subscriptions
   savePushSubscription(userId: string, endpoint: string, p256dh: string, auth: string): Promise<PushSubscription>;
   updateUserTzOffset(userId: string, tzOffsetMinutes: number): Promise<void>;
-  getPushUsersWithTz(): Promise<{ userId: string; tzOffsetMinutes: number }[]>;
+  getPushUsersWithTz(): Promise<{ userId: string; tzOffsetMinutes: number; reminderMinutesOfDay: number }[]>;
   getEventsUserAttendsInRange(userId: string, startUtc: Date, endUtc: Date): Promise<{ id: number; title: string; startTime: Date }[]>;
   tryRecordEventReminder(entryId: number, userId: string): Promise<boolean>;
   getPushSubscriptions(userId: string): Promise<PushSubscription[]>;
@@ -360,7 +360,7 @@ export class DatabaseStorage implements IStorage {
     return authStorage.getUser(id);
   }
 
-  async updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string }): Promise<User | undefined> {
+  async updateUserProfile(userId: string, updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string; remindersEnabled?: boolean; reminderMinutesOfDay?: number }): Promise<User | undefined> {
     // If updating username, check availability first
     if (updates.username) {
       const isAvailable = await this.checkUsernameAvailability(updates.username, userId);
@@ -1658,11 +1658,16 @@ export class DatabaseStorage implements IStorage {
     await db.update(users).set({ tzOffsetMinutes }).where(eq(users.id, userId));
   }
 
-  async getPushUsersWithTz(): Promise<{ userId: string; tzOffsetMinutes: number }[]> {
-    const rows = await db.selectDistinct({ userId: pushSubscriptions.userId, tzOffsetMinutes: users.tzOffsetMinutes })
+  async getPushUsersWithTz(): Promise<{ userId: string; tzOffsetMinutes: number; reminderMinutesOfDay: number }[]> {
+    const rows = await db.selectDistinct({
+      userId: pushSubscriptions.userId,
+      tzOffsetMinutes: users.tzOffsetMinutes,
+      reminderMinutesOfDay: users.reminderMinutesOfDay,
+    })
       .from(pushSubscriptions)
-      .innerJoin(users, eq(pushSubscriptions.userId, users.id));
-    return rows.filter((r): r is { userId: string; tzOffsetMinutes: number } => r.tzOffsetMinutes !== null);
+      .innerJoin(users, eq(pushSubscriptions.userId, users.id))
+      .where(eq(users.remindersEnabled, true));
+    return rows.filter((r): r is { userId: string; tzOffsetMinutes: number; reminderMinutesOfDay: number } => r.tzOffsetMinutes !== null);
   }
 
   async getEventsUserAttendsInRange(userId: string, startUtc: Date, endUtc: Date): Promise<{ id: number; title: string; startTime: Date }[]> {

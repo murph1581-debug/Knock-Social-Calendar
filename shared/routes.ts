@@ -281,6 +281,8 @@ export const api = {
         lastName: z.string().optional(),
         profileImageUrl: z.string().optional(),
         username: z.string().min(2).max(20).regex(/^[a-zA-Z0-9-]+$/).optional(),
+        remindersEnabled: z.boolean().optional(),
+        reminderMinutesOfDay: z.number().int().min(0).max(1439).optional(),
       }),
       responses: {
         200: z.any(),

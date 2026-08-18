@@ -65,6 +65,8 @@ export default function Dashboard() {
   const [profileLastName, setProfileLastName] = useState("");
   const [profileImageUrl, setProfileImageUrl] = useState("");
   const [profileUsername, setProfileUsername] = useState("");
+  const [profileRemindersEnabled, setProfileRemindersEnabled] = useState(true);
+  const [profileReminderTime, setProfileReminderTime] = useState("19:30");
   
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isFriendKnockboardOpen, setIsFriendKnockboardOpen] = useState(false);
@@ -220,6 +222,13 @@ export default function Dashboard() {
       setProfileLastName(user.lastName || "");
       setProfileImageUrl(user.profileImageUrl || "");
       setProfileUsername(user.username || "");
+      setProfileRemindersEnabled(user.remindersEnabled ?? true);
+      {
+        const mins = user.reminderMinutesOfDay ?? 1170;
+        const hh = Math.floor(mins / 60).toString().padStart(2, "0");
+        const mm = (mins % 60).toString().padStart(2, "0");
+        setProfileReminderTime(`${hh}:${mm}`);
+      }
       
       if (!user.username) {
         setIsProfileSetupOpen(true);
@@ -624,10 +633,15 @@ export default function Dashboard() {
   }, [isTodayDialogOpen, upcomingFriendsEvents]);
 
   const doSaveProfile = () => {
-    const updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string } = {
+    const [reminderHours, reminderMins] = profileReminderTime.split(":").map(Number);
+    const updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string; remindersEnabled?: boolean; reminderMinutesOfDay?: number } = {
       firstName: profileFirstName,
       lastName: profileLastName,
       profileImageUrl: profileImageUrl,
+      remindersEnabled: profileRemindersEnabled,
+      reminderMinutesOfDay: (Number.isFinite(reminderHours) && Number.isFinite(reminderMins))
+        ? reminderHours * 60 + reminderMins
+        : undefined,
     };
 
     if (isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && usernameAvailability?.available) {
@@ -1386,6 +1400,33 @@ export default function Dashboard() {
                   data-testid="input-last-name"
                 />
               </div>
+            </div>
+            <div className="space-y-3 pt-2 border-t">
+              <div className="flex items-center justify-between">
+                <div className="space-y-0.5">
+                  <Label htmlFor="reminders-enabled">Event reminders</Label>
+                  <p className="text-xs text-muted-foreground">Get a push the day before your events</p>
+                </div>
+                <Switch
+                  id="reminders-enabled"
+                  checked={profileRemindersEnabled}
+                  onCheckedChange={setProfileRemindersEnabled}
+                  data-testid="switch-reminders-enabled"
+                />
+              </div>
+              {profileRemindersEnabled && (
+                <div className="flex items-center justify-between gap-4">
+                  <Label htmlFor="reminder-time" className="text-sm text-muted-foreground">Reminder time</Label>
+                  <Input
+                    id="reminder-time"
+                    type="time"
+                    value={profileReminderTime}
+                    onChange={(e) => setProfileReminderTime(e.target.value)}
+                    className="w-32"
+                    data-testid="input-reminder-time"
+                  />
+                </div>
+              )}
             </div>
           </div>
           <div className="pt-2 border-t">

@@ -49,6 +49,8 @@ type ProfileUpdate = {
   lastName?: string;
   profileImageUrl?: string;
   username?: string;
+  remindersEnabled?: boolean;
+  reminderMinutesOfDay?: number;
 };
 
 export function useAuth() {

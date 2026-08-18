@@ -1,19 +1,19 @@
+import { sql } from "drizzle-orm";
+import { db } from "./db";
 import { storage } from "./storage";
 import { sendPushNotification } from "./pushNotifications";
 
-// Day-before event reminders: at ~7:30 PM in each user's local timezone,
+// Day-before event reminders: at each user's preferred local time (default 7:30 PM),
 // push a reminder for every event they host or are attending (going/maybe)
 // that starts the next day. Dedupe is handled by the event_reminders table,
 // so restarts and overlapping ticks can't double-notify.
 
 const CHECK_INTERVAL_MS = 10 * 60 * 1000; // every 10 minutes
-const REMINDER_HOUR = 19;
-const REMINDER_MINUTE = 30;
 // Window width must be >= check interval so no tick misses it
 const WINDOW_MINUTES = 15;
 
 export async function sendDayBeforeReminders(now: Date = new Date()): Promise<void> {
-  let candidates: { userId: string; tzOffsetMinutes: number }[] = [];
+  let candidates: { userId: string; tzOffsetMinutes: number; reminderMinutesOfDay: number }[] = [];
   try {
     candidates = await storage.getPushUsersWithTz();
   } catch (err) {
@@ -21,17 +21,24 @@ export async function sendDayBeforeReminders(now: Date = new Date()): Promise<vo
     return;
   }
 
-  for (const { userId, tzOffsetMinutes } of candidates) {
+  for (const { userId, tzOffsetMinutes, reminderMinutesOfDay } of candidates) {
     try {
       // Local time = UTC - offset (JS getTimezoneOffset semantics)
       const localNow = new Date(now.getTime() - tzOffsetMinutes * 60 * 1000);
       const minutesOfDay = localNow.getUTCHours() * 60 + localNow.getUTCMinutes();
-      const target = REMINDER_HOUR * 60 + REMINDER_MINUTE;
-      if (minutesOfDay < target || minutesOfDay >= target + WINDOW_MINUTES) continue;
+      const target = reminderMinutesOfDay;
+      // Wrap-aware distance since the target time, so windows that cross
+      // midnight (e.g. a 23:55 reminder checked at 00:05) still match.
+      const sinceTarget = ((minutesOfDay - target) % 1440 + 1440) % 1440;
+      if (sinceTarget >= WINDOW_MINUTES) continue;
+
+      // Anchor date math to the day the window started, so a post-midnight
+      // tick still reminds about the correct "tomorrow".
+      const localAnchor = new Date(localNow.getTime() - sinceTarget * 60 * 1000);
 
       // Tomorrow, in the user's local timezone
       const localTomorrowStart = new Date(Date.UTC(
-        localNow.getUTCFullYear(), localNow.getUTCMonth(), localNow.getUTCDate() + 1
+        localAnchor.getUTCFullYear(), localAnchor.getUTCMonth(), localAnchor.getUTCDate() + 1
       ));
       const localTomorrowEnd = new Date(localTomorrowStart.getTime() + 24 * 60 * 60 * 1000);
       // Convert local range back to UTC
@@ -64,11 +71,25 @@ export async function sendDayBeforeReminders(now: Date = new Date()): Promise<vo
   }
 }
 
+// Idempotent schema guard: the project deploys without a migration step
+// (drizzle-kit push is dev-only), so ensure the reminder preference columns
+// exist before the scheduler queries them against an older database.
+async function ensureReminderColumns(): Promise<void> {
+  await db.execute(sql`
+    ALTER TABLE users
+      ADD COLUMN IF NOT EXISTS reminders_enabled boolean NOT NULL DEFAULT true,
+      ADD COLUMN IF NOT EXISTS reminder_minutes_of_day integer NOT NULL DEFAULT 1170
+  `);
+}
+
 export function startReminderScheduler(): void {
+  const ready = ensureReminderColumns().catch((err) => {
+    console.error("[reminders] failed to ensure reminder columns:", err);
+  });
   setInterval(() => {
-    sendDayBeforeReminders().catch(console.error);
+    ready.then(() => sendDayBeforeReminders()).catch(console.error);
   }, CHECK_INTERVAL_MS);
   // Also run shortly after boot so a restart during the window still fires
-  setTimeout(() => sendDayBeforeReminders().catch(console.error), 15 * 1000);
+  setTimeout(() => ready.then(() => sendDayBeforeReminders()).catch(console.error), 15 * 1000);
   console.log("[reminders] day-before reminder scheduler started");
 }
