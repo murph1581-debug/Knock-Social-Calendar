@@ -230,6 +230,21 @@ export default function Landing() {
                   data-testid="input-email"
                 />
               </div>
+              {error && <p className="text-sm text-red-500" data-testid="text-error">{error}</p>}
+              <Button 
+                type="submit"
+                size="lg" 
+                className="w-full h-14 text-lg rounded-full shadow-xl shadow-primary/20 font-semibold"
+                disabled={isLoading}
+                data-testid="button-send-code"
+              >
+                {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Send Login Code"}
+              </Button>
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-px bg-orange-200/60" />
+                <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">or</span>
+                <div className="flex-1 h-px bg-orange-200/60" />
+              </div>
               <a
                 href="/auth/google"
                 data-testid="button-google-signin-email"
@@ -259,21 +274,6 @@ export default function Landing() {
                   Continue with Apple
                 </Button>
               )}
-              <div className="flex items-center gap-3">
-                <div className="flex-1 h-px bg-orange-200/60" />
-                <span className="text-xs text-muted-foreground font-medium uppercase tracking-wider">or</span>
-                <div className="flex-1 h-px bg-orange-200/60" />
-              </div>
-              {error && <p className="text-sm text-red-500" data-testid="text-error">{error}</p>}
-              <Button 
-                type="submit"
-                size="lg" 
-                className="w-full h-14 text-lg rounded-full shadow-xl shadow-primary/20 font-semibold"
-                disabled={isLoading}
-                data-testid="button-send-code"
-              >
-                {isLoading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Send Login Code"}
-              </Button>
               <Button 
                 type="button"
                 variant="ghost"
