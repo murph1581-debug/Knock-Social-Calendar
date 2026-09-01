@@ -556,7 +556,12 @@ export default function Dashboard() {
 
   const handleChangeStatus = (status: "going" | "maybe") => {
     if (selectedEvent) {
-      respondRsvp({ id: selectedEvent.id, status });
+      const options = { onSuccess: () => setIsDialogOpen(false) };
+      if (selectedEvent.isAttendee) {
+        respondRsvp({ id: selectedEvent.id, status }, options);
+      } else {
+        joinEvent({ id: selectedEvent.id, status }, options);
+      }
     }
   };
 

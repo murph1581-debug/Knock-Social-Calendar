@@ -252,9 +252,15 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
       if (!res.ok) throw new Error("Failed to join event");
       return res.json();
     },
-    onSuccess: () => {
-      toast({ title: "Joined!", description: "You're on the list." });
+    onSuccess: (_, { status }) => {
+      const description = status === "maybe"
+        ? "You selected maybe for this event."
+        : "You're going and have been added to the event.";
+      toast({ title: status === "maybe" ? "Maybe selected" : "Joined!", description });
       queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Couldn't update event", description: error.message, variant: "destructive" });
     },
   });
 
@@ -273,6 +279,9 @@ export function useCalendar({ userId, start, end, enabled = true }: UseCalendarO
       const msg = status === "going" ? "You're going!" : status === "maybe" ? "Marked as maybe." : "Declined.";
       toast({ title: "Updated", description: msg });
       queryClient.invalidateQueries({ queryKey: [api.calendar.list.path] });
+    },
+    onError: (error: Error) => {
+      toast({ title: "Couldn't update RSVP", description: error.message, variant: "destructive" });
     },
   });
 
