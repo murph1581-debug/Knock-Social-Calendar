@@ -8,6 +8,8 @@ import {
 import { eq, or, and, ne, desc, inArray, gte, lt } from "drizzle-orm";
 import { authStorage } from "./replit_integrations/auth/storage";
 
+export type MutualAudienceUser = Pick<User, "id" | "username" | "firstName" | "lastName" | "profileImageUrl">;
+
 export interface IStorage {
   // Friendships
   getFriendships(userId: string): Promise<(Friendship & { friend: User })[]>;
@@ -45,6 +47,7 @@ export interface IStorage {
   
   // Visibility (visible = joinable)
   canViewerSeeEntry(entry: CalendarEntry, viewerId: string): Promise<boolean>;
+  getMutualEventAudience(entry: CalendarEntry, viewerId: string): Promise<MutualAudienceUser[]>;
 
   // Event shares - guest extends event visibility to their own friends
   createEventShare(entryId: number, sharedByUserId: string, friendIds: string[]): Promise<EventShare>;
@@ -761,6 +764,70 @@ export class DatabaseStorage implements IStorage {
       return !!member;
     }
     return false;
+  }
+
+  async getMutualEventAudience(entry: CalendarEntry, viewerId: string): Promise<MutualAudienceUser[]> {
+    // Find accepted friendships in either direction for both the host and viewer.
+    // Muting does not remove someone from this initial social-graph intersection;
+    // actual event access is decided below by the canonical visibility function.
+    const acceptedFriendIds = async (userId: string): Promise<Set<string>> => {
+      const rows = await db.select({
+        requesterId: friendships.requesterId,
+        receiverId: friendships.receiverId,
+      })
+        .from(friendships)
+        .where(and(
+          eq(friendships.status, "accepted"),
+          or(eq(friendships.requesterId, userId), eq(friendships.receiverId, userId))
+        ));
+
+      return new Set(rows.map(row =>
+        row.requesterId === userId ? row.receiverId : row.requesterId
+      ));
+    };
+
+    const [hostFriendIds, viewerFriendIds] = await Promise.all([
+      acceptedFriendIds(entry.userId),
+      acceptedFriendIds(viewerId),
+    ]);
+    const candidateIds = Array.from(hostFriendIds).filter(candidateId =>
+      candidateId !== entry.userId &&
+      candidateId !== viewerId &&
+      viewerFriendIds.has(candidateId)
+    );
+    if (candidateIds.length === 0) return [];
+
+    // canViewerSeeEntry intentionally remains the sole visibility authority so
+    // attendance and valid shares override mute in exactly the same way as they
+    // do when opening the event itself.
+    const visibility = await Promise.all(
+      candidateIds.map(async candidateId => ({
+        candidateId,
+        canSee: await this.canViewerSeeEntry(entry, candidateId),
+      }))
+    );
+    const visibleCandidateIds = visibility
+      .filter(candidate => candidate.canSee)
+      .map(candidate => candidate.candidateId);
+    if (visibleCandidateIds.length === 0) return [];
+
+    const audience = await db.select({
+      id: users.id,
+      username: users.username,
+      firstName: users.firstName,
+      lastName: users.lastName,
+      profileImageUrl: users.profileImageUrl,
+    })
+      .from(users)
+      .where(inArray(users.id, visibleCandidateIds));
+
+    const readableName = (user: MutualAudienceUser) =>
+      (`${user.firstName ?? ""} ${user.lastName ?? ""}`.trim() || user.username || "").toLocaleLowerCase();
+    return audience.sort((a, b) =>
+      readableName(a).localeCompare(readableName(b)) ||
+      (a.username ?? "").localeCompare(b.username ?? "") ||
+      a.id.localeCompare(b.id)
+    );
   }
 
   async createEventShare(entryId: number, sharedByUserId: string, friendIds: string[]): Promise<EventShare> {

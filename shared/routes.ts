@@ -159,6 +159,24 @@ export const api = {
         200: z.array(z.any()),
       },
     },
+    mutualAudience: {
+      method: 'GET' as const,
+      path: '/api/calendar/:id/mutual-audience',
+      responses: {
+        200: z.object({
+          users: z.array(z.object({
+            id: z.string(),
+            username: z.string().nullable(),
+            firstName: z.string().nullable(),
+            lastName: z.string().nullable(),
+            profileImageUrl: z.string().nullable(),
+          })),
+        }),
+        400: errorSchemas.validation,
+        403: errorSchemas.unauthorized,
+        404: errorSchemas.notFound,
+      },
+    },
     create: {
       method: 'POST' as const,
       path: '/api/calendar',

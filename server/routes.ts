@@ -246,6 +246,33 @@ export async function registerRoutes(
     res.json(hydratedEntries);
   });
 
+  app.get(api.calendar.mutualAudience.path, isAuthenticated, async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+
+    const rawId = req.params.id;
+    const entryId = Number(rawId);
+    if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(entryId) || entryId <= 0) {
+      return res.status(400).json({ message: "Event ID must be a positive integer", field: "id" });
+    }
+
+    const entry = await storage.getCalendarEntry(entryId);
+    if (!entry) {
+      return res.status(404).json({ message: "Entry not found" });
+    }
+
+    const viewerId = (req as any).user.id;
+    const canSee = await storage.canViewerSeeEntry(entry, viewerId);
+    if (!canSee) {
+      return res.status(403).json({ message: "This event isn't visible to you" });
+    }
+    if (entry.type !== "event") {
+      return res.status(400).json({ message: "Mutual audience is only available for events" });
+    }
+
+    const users = await storage.getMutualEventAudience(entry, viewerId);
+    res.json({ users });
+  });
+
   app.post(api.calendar.create.path, isAuthenticated, async (req, res) => {
     const userId = (req as any).user.id;
     const body = api.calendar.create.input.parse(req.body);

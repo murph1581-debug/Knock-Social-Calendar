@@ -1,6 +1,7 @@
 import * as React from "react";
 import { Users } from "lucide-react";
 import type { CalendarEntryResponse } from "@shared/schema";
+import { MutualEventAudience } from "./MutualEventAudience";
 
 type AudienceEvent = Pick<CalendarEntryResponse,
   "type" | "visibility" | "userId" | "visibleToFriendIds" |
@@ -33,7 +34,9 @@ export function getEventAudienceLabel(event: AudienceEvent): string | null {
   }
 }
 
-export function EventAudience({ event }: { event: AudienceEvent }) {
+export function EventAudience({ event }: { event: AudienceEvent & { id: number } }) {
+  const [expanded, setExpanded] = React.useState(false);
+  const listId = React.useId();
   const label = getEventAudienceLabel(event);
   if (!label) return null;
 
@@ -43,6 +46,19 @@ export function EventAudience({ event }: { event: AudienceEvent }) {
         <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
         <span data-testid="event-audience-label">{label}</span>
       </p>
+      <button
+        type="button"
+        className="min-h-11 rounded px-1 text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        aria-expanded={expanded}
+        aria-controls={listId}
+        onClick={() => setExpanded(value => !value)}
+        data-testid="button-see-mutual-friends"
+      >
+        {expanded ? "Hide mutual friends" : "See mutual friends"}
+      </button>
+      <div id={listId} hidden={!expanded}>
+        {expanded && <MutualEventAudience entryId={event.id} />}
+      </div>
       {event.allowGuestsToShare && event.visibility !== "only_me" && (
         <p className="text-xs" data-testid="event-audience-sharing">
           Guests can share with their friends.

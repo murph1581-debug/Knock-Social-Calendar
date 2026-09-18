@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { EventAudience, getEventAudienceLabel } from "./EventAudience";
 
 const base = {
-  type: "event", visibility: "all_friends", userId: "host",
+  id: 1, type: "event", visibility: "all_friends", userId: "host",
   visibleToFriendIds: null, allowGuestsToShare: false,
 } as const;
 
@@ -45,4 +45,12 @@ test("private settings do not claim guest sharing; masked blocks show no audienc
   }} />), /Guests can share/);
   assert.equal(renderToStaticMarkup(<EventAudience event={{ ...base, isMasked: true }} />), "");
   assert.equal(getEventAudienceLabel({ ...base, type: "available" }), null);
+});
+
+test("mutual friend list starts closed with an accessible link-style button", () => {
+  const html = renderToStaticMarkup(<EventAudience event={base} />);
+  assert.match(html, /See mutual friends/);
+  assert.match(html, /type="button"/);
+  assert.match(html, /aria-expanded="false"/);
+  assert.doesNotMatch(html, /mutual-audience-list/);
 });

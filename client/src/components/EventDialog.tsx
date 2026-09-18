@@ -507,7 +507,7 @@ export function EventDialog({
                ? `Hosted by ${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}`
                : "Set your availability or plan an event."}
           </DialogDescription>
-          {!isOwner && existingEvent && <EventAudience event={existingEvent} />}
+          {!isOwner && existingEvent && <EventAudience key={existingEvent.id} event={existingEvent} />}
           {/* Show if viewer is also invited/attending this event */}
           {!isOwner && existingEvent && existingEvent.isAttendee && (
             <div className="mt-2 p-2 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
