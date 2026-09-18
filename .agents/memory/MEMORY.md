@@ -5,6 +5,7 @@
 - [Backend restart required](backend-restart-required.md) — tsx has no watch mode; restart the workflow after server/shared edits before API verification.
 - [Service worker badge counts](sw-badge-counts.md) — SW can't fetch /api/notifications (JWT lives in page localStorage); push count to SW via payload + SET_BADGE_COUNT, never pull.
 - [Event guest-share semantics](event-share-semantics.md) — shares outlive the sharer leaving unless explicitly unshared; only_me events never visible via shares.
+- [Event audience privacy](event-audience-privacy.md) — labels describe the selected audience; muted exclusions stay private, selected audiences show counts rather than names.
 - [Event comments](event-comments.md) — comments reuse event_messages (hostId = sender); readable only by host+attendees; allowAttendeeComments gates attendee posting.
 - [Entry delete FK cleanup](entry-delete-fk-cleanup.md) — all entry deletion must go through deleteCalendarEntry; bare deletes hit FK constraints and crash the server process.
 - [Day-before reminders](day-before-reminders.md) — per-user time/off prefs; wrap-aware window >= tick interval; deploys need startup schema guard for new columns.

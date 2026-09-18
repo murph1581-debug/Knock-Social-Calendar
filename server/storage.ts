@@ -144,6 +144,54 @@ export interface IStorage {
 }
 
 export class DatabaseStorage implements IStorage {
+  private async enrichAudienceCounts(entries: CalendarEntryResponse[]): Promise<CalendarEntryResponse[]> {
+    const countableEntries = entries.filter(entry =>
+      entry.type === 'event' &&
+      !entry.isMasked &&
+      (entry.visibility === 'specific_friends' || entry.visibility === 'specific_group')
+    );
+
+    const groupIds = Array.from(new Set(
+      countableEntries
+        .filter(entry => entry.visibility === 'specific_group' && entry.visibleToGroupId != null)
+        .map(entry => entry.visibleToGroupId!)
+    ));
+    const groupMembers = groupIds.length > 0
+      ? await db.select({
+          groupId: friendGroupMembers.groupId,
+          friendId: friendGroupMembers.friendId,
+        })
+          .from(friendGroupMembers)
+          .where(inArray(friendGroupMembers.groupId, groupIds))
+      : [];
+    const friendIdsByGroup = new Map<number, Set<string>>();
+    for (const member of groupMembers) {
+      const friendIds = friendIdsByGroup.get(member.groupId) ?? new Set<string>();
+      friendIds.add(member.friendId);
+      friendIdsByGroup.set(member.groupId, friendIds);
+    }
+
+    return entries.map(entry => {
+      if (entry.type !== 'event' || entry.isMasked) return entry;
+      if (entry.visibility === 'specific_friends') {
+        const audienceIds = new Set(
+          (entry.visibleToFriendIds ?? []).filter(friendId => friendId !== entry.userId)
+        );
+        return { ...entry, audienceCount: audienceIds.size };
+      }
+      if (entry.visibility === 'specific_group') {
+        const audienceIds = new Set(
+          entry.visibleToGroupId == null
+            ? []
+            : friendIdsByGroup.get(entry.visibleToGroupId) ?? []
+        );
+        audienceIds.delete(entry.userId);
+        return { ...entry, audienceCount: audienceIds.size };
+      }
+      return entry;
+    });
+  }
+
   // --- Friendships ---
   async getFriendships(userId: string): Promise<(Friendship & { friend: User; isMuted: boolean })[]> {
     const friends = await db.select()
@@ -612,7 +660,7 @@ export class DatabaseStorage implements IStorage {
       processedEntries.push({ ...entry, host: host!, attendees: attendeesWithUsers, isAttendee, viewerAttendanceStatus, isMasked: false });
     }
     
-    return processedEntries;
+    return this.enrichAudienceCounts(processedEntries);
   }
 
   async getCalendarEntry(id: number): Promise<CalendarEntryResponse | undefined> {
@@ -624,7 +672,10 @@ export class DatabaseStorage implements IStorage {
       const user = await this.getUser(att.userId);
       return { ...att, user: user! };
     }));
-    return { ...entry, host: host!, attendees: attendeesWithUsers };
+    const [response] = await this.enrichAudienceCounts([
+      { ...entry, host: host!, attendees: attendeesWithUsers },
+    ]);
+    return response;
   }
 
   // A share only grants access while the host still allows guest sharing AND the
@@ -995,7 +1046,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Get full entry responses with host and attendees
-    return Promise.all(specificEntries.map(async (entry) => {
+    const responses = await Promise.all(specificEntries.map(async (entry) => {
       const host = await this.getUser(entry.userId);
       const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
       const attendeesWithUsers = await Promise.all(attendees.map(async (att) => {
@@ -1005,6 +1056,7 @@ export class DatabaseStorage implements IStorage {
       const viewerAttendance = attendees.find(a => a.userId === userId);
       return { ...entry, host: host!, attendees: attendeesWithUsers, isAttendee: !!viewerAttendance, isMasked: false };
     }));
+    return this.enrichAudienceCounts(responses);
   }
 
   async getTodayEvents(userId: string, tzOffset: number = 0): Promise<CalendarEntryResponse[]> {
@@ -1130,7 +1182,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Get full entry responses
-    return Promise.all(allEntries.map(async (entry) => {
+    const responses = await Promise.all(allEntries.map(async (entry) => {
       const host = await this.getUser(entry.userId);
       const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
       const attendeesWithUsers = await Promise.all(attendees.map(async (att) => {
@@ -1148,6 +1200,7 @@ export class DatabaseStorage implements IStorage {
         isMasked: false 
       };
     }));
+    return this.enrichAudienceCounts(responses);
   }
 
   async getUpcomingFriendsEvents(userId: string, startDate: Date, endDate: Date): Promise<CalendarEntryResponse[]> {
@@ -1216,7 +1269,7 @@ export class DatabaseStorage implements IStorage {
     }
 
     // Get full entry responses
-    return Promise.all(visibleEntries.map(async (entry) => {
+    const responses = await Promise.all(visibleEntries.map(async (entry) => {
       const host = await this.getUser(entry.userId);
       const attendees = await db.select().from(eventAttendees).where(eq(eventAttendees.entryId, entry.id));
       const attendeesWithUsers = await Promise.all(attendees.map(async (att) => {
@@ -1233,6 +1286,7 @@ export class DatabaseStorage implements IStorage {
         isMasked: false 
       };
     }));
+    return this.enrichAudienceCounts(responses);
   }
 
   // --- Event Change Notifications ---

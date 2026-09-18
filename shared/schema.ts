@@ -386,6 +386,7 @@ export type CalendarEntryResponse = CalendarEntry & {
   isAttendee?: boolean;
   viewerAttendanceStatus?: "going" | "maybe" | "invited" | "requested" | null;
   isMasked?: boolean; // true when viewer is not attendee/host and event has accepted attendees
+  audienceCount?: number; // deduplicated audience explicitly selected by the host
 };
 
 export type HangoutRequestResponse = HangoutRequest & {

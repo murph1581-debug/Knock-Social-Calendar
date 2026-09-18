@@ -7,6 +7,7 @@ import { z } from "zod";
 import { format, addHours, addMonths, startOfHour, parseISO } from "date-fns";
 import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin, List, MessageSquare, Send, Bell, Pencil, Trash2, X } from "lucide-react";
 import { ItineraryContent, type DraftItineraryItem } from "./ItineraryDialog";
+import { EventAudience } from "./EventAudience";
 import { ChevronDown, ChevronUp, ChevronRight } from "lucide-react";
 import { useItinerary } from "@/hooks/use-itinerary";
 import { useEventMessages } from "@/hooks/use-event-messages";
@@ -506,6 +507,7 @@ export function EventDialog({
                ? `Hosted by ${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}`
                : "Set your availability or plan an event."}
           </DialogDescription>
+          {!isOwner && existingEvent && <EventAudience event={existingEvent} />}
           {/* Show if viewer is also invited/attending this event */}
           {!isOwner && existingEvent && existingEvent.isAttendee && (
             <div className="mt-2 p-2 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
