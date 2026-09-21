@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useAuth } from "@/hooks/use-auth";
+import { ReminderSettingsDialog } from "@/components/ReminderSettingsDialog";
 import { useTheme } from "@/hooks/use-theme";
 import { useCalendar } from "@/hooks/use-calendar";
 import { useFriends } from "@/hooks/use-friends";
@@ -65,8 +66,7 @@ export default function Dashboard() {
   const [profileLastName, setProfileLastName] = useState("");
   const [profileImageUrl, setProfileImageUrl] = useState("");
   const [profileUsername, setProfileUsername] = useState("");
-  const [profileRemindersEnabled, setProfileRemindersEnabled] = useState(true);
-  const [profileReminderTime, setProfileReminderTime] = useState("19:30");
+  const [isReminderSettingsOpen, setIsReminderSettingsOpen] = useState(false);
   
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isFriendKnockboardOpen, setIsFriendKnockboardOpen] = useState(false);
@@ -222,13 +222,6 @@ export default function Dashboard() {
       setProfileLastName(user.lastName || "");
       setProfileImageUrl(user.profileImageUrl || "");
       setProfileUsername(user.username || "");
-      setProfileRemindersEnabled(user.remindersEnabled ?? true);
-      {
-        const mins = user.reminderMinutesOfDay ?? 1170;
-        const hh = Math.floor(mins / 60).toString().padStart(2, "0");
-        const mm = (mins % 60).toString().padStart(2, "0");
-        setProfileReminderTime(`${hh}:${mm}`);
-      }
       
       if (!user.username) {
         setIsProfileSetupOpen(true);
@@ -638,15 +631,10 @@ export default function Dashboard() {
   }, [isTodayDialogOpen, upcomingFriendsEvents]);
 
   const doSaveProfile = () => {
-    const [reminderHours, reminderMins] = profileReminderTime.split(":").map(Number);
-    const updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string; remindersEnabled?: boolean; reminderMinutesOfDay?: number } = {
+    const updates: { firstName?: string; lastName?: string; profileImageUrl?: string; username?: string } = {
       firstName: profileFirstName,
       lastName: profileLastName,
       profileImageUrl: profileImageUrl,
-      remindersEnabled: profileRemindersEnabled,
-      reminderMinutesOfDay: (Number.isFinite(reminderHours) && Number.isFinite(reminderMins))
-        ? reminderHours * 60 + reminderMins
-        : undefined,
     };
 
     if (isUsernameChanged && isValidUsernameFormat && isValidUsernameLength && usernameAvailability?.available) {
@@ -1026,6 +1014,11 @@ export default function Dashboard() {
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="bg-white dark:bg-gray-900 border shadow-lg min-w-[200px]">
+                  <DropdownMenuItem onSelect={() => setIsReminderSettingsOpen(true)} className="cursor-pointer" data-testid="button-reminder-settings">
+                    <Bell className="w-4 h-4 mr-2" />
+                    Event reminders
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
                   <div className="px-3 py-2 flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       {theme === "dark" ? <Moon className="w-4 h-4" /> : <Sun className="w-4 h-4" />}
@@ -1323,6 +1316,7 @@ export default function Dashboard() {
       </Dialog>
 
       {/* Profile Edit Dialog */}
+      <ReminderSettingsDialog open={isReminderSettingsOpen} onOpenChange={setIsReminderSettingsOpen} />
       <Dialog open={isProfileDialogOpen} onOpenChange={setIsProfileDialogOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -1406,43 +1400,6 @@ export default function Dashboard() {
                 />
               </div>
             </div>
-            <div className="space-y-3 pt-2 border-t">
-              <div className="flex items-center justify-between">
-                <div className="space-y-0.5">
-                  <Label htmlFor="reminders-enabled">Event reminders</Label>
-                  <p className="text-xs text-muted-foreground">Get a push the day before your events</p>
-                </div>
-                <Switch
-                  id="reminders-enabled"
-                  checked={profileRemindersEnabled}
-                  onCheckedChange={setProfileRemindersEnabled}
-                  data-testid="switch-reminders-enabled"
-                />
-              </div>
-              {profileRemindersEnabled && (
-                <div className="flex items-center justify-between gap-4">
-                  <Label htmlFor="reminder-time" className="text-sm text-muted-foreground">Reminder time</Label>
-                  <Input
-                    id="reminder-time"
-                    type="time"
-                    value={profileReminderTime}
-                    onChange={(e) => setProfileReminderTime(e.target.value)}
-                    className="w-32"
-                    data-testid="input-reminder-time"
-                  />
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="pt-2 border-t">
-            <Button
-              variant="ghost"
-              className="w-full text-destructive hover:text-destructive hover:bg-destructive/10 text-sm"
-              onClick={() => { setIsProfileDialogOpen(false); setIsDeleteAccountOpen(true); }}
-              data-testid="button-open-delete-account"
-            >
-              Delete Account
-            </Button>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setIsProfileDialogOpen(false)} data-testid="button-cancel-profile">
@@ -1463,6 +1420,16 @@ export default function Dashboard() {
               {isUpdatingProfile ? "Saving..." : "Save Changes"}
             </Button>
           </DialogFooter>
+          <div className="mt-6 border-t pt-6 pb-2">
+            <Button
+              variant="ghost"
+              className="w-full text-destructive hover:text-destructive hover:bg-destructive/10 text-sm"
+              onClick={() => { setIsProfileDialogOpen(false); setIsDeleteAccountOpen(true); }}
+              data-testid="button-open-delete-account"
+            >
+              Delete Account
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
