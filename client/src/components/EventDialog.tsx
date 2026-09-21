@@ -807,6 +807,21 @@ export function EventDialog({
               />
             )}
 
+            {watchedType !== "available" && watchedType !== "unavailable" && (
+              <FormField
+                control={form.control}
+                name="location"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Input placeholder="Location" {...field} disabled={isReadOnly} data-testid="input-location" />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            )}
+
             {isOwner && (
               <>
                 {/* Repeat (left) + Guests can share (right) on one compact row */}
@@ -819,7 +834,7 @@ export function EventDialog({
                         <FormItem>
                           <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
                             <FormControl>
-                              <SelectTrigger aria-label="Repeat event" data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-24 flex-col justify-center gap-2 px-1.5 py-2 text-xs min-[400px]:text-sm [&>svg]:h-11 [&>svg]:py-3">
+                              <SelectTrigger aria-label="Repeat event" data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-14 flex-col justify-center gap-0.5 px-1.5 py-1 text-xs min-[400px]:text-sm">
                                 <div className="flex items-center justify-center gap-1 whitespace-nowrap">
                                   <Repeat className="hidden min-[400px]:block w-4 h-4 text-muted-foreground shrink-0" />
                                   <SelectValue placeholder="Does not repeat" />
@@ -844,7 +859,7 @@ export function EventDialog({
                         name="allowGuestsToShare"
                         render={({ field }) => (
                           <FormItem className="space-y-0">
-                            <div className="flex h-24 flex-col items-center justify-center gap-2 rounded-lg border px-1.5 py-2">
+                            <div className="flex h-14 flex-col items-center justify-center gap-0 rounded-lg border px-1.5 py-0.5">
                               <div className="flex items-center justify-center gap-1 whitespace-nowrap">
                                 <Send className="hidden min-[400px]:block w-4 h-4 text-purple-600 shrink-0" />
                                 <FormLabel className="text-xs min-[400px]:text-sm font-normal">Guests can share</FormLabel>
@@ -852,7 +867,7 @@ export function EventDialog({
                               <FormControl>
                                 <div role="radiogroup" aria-label="Guests can share" aria-required="true" className="flex items-center justify-center gap-3">
                                   {[true, false].map(value => (
-                                    <label key={String(value)} className={cn("flex min-h-11 cursor-pointer items-center gap-1.5 text-sm", isReadOnly && "cursor-not-allowed opacity-50")}>
+                                    <label key={String(value)} className={cn("flex min-h-8 cursor-pointer items-center gap-1.5 px-1 text-sm", isReadOnly && "cursor-not-allowed opacity-50")}>
                                       <input
                                         type="radio"
                                         name={field.name}
@@ -1313,22 +1328,9 @@ export function EventDialog({
               </>
             )}
 
-            {/* Hide location and description for available and blocked-out time slots */}
+            {/* Hide comments and itinerary for available and blocked-out time slots */}
             {watchedType !== "available" && watchedType !== "unavailable" && (
               <>
-                <FormField
-                  control={form.control}
-                  name="location"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormControl>
-                        <Input placeholder="Location" {...field} disabled={isReadOnly} data-testid="input-location" />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
                 {/* ===== COMMENTS — replaces the old description box; details live in the itinerary ===== */}
                 {existingEvent && existingEvent.type === 'event' && canSeeComments && (() => {
                   const canComment = isOwner || (commentsEnabled && (existingEvent.isAttendee || false));
