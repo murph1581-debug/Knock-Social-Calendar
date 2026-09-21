@@ -477,7 +477,6 @@ export function EventDialog({
                ? `Hosted by ${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}`
                : "Set your availability or plan an event."}
           </DialogDescription>
-          {!isOwner && existingEvent && <EventAudience key={existingEvent.id} event={existingEvent} />}
           {/* Show if viewer is also invited/attending this event */}
           {!isOwner && existingEvent && existingEvent.isAttendee && (
             <div className="mt-2 p-2 bg-blue-50 dark:bg-blue-950 rounded-lg border border-blue-200 dark:border-blue-800">
@@ -1530,6 +1529,8 @@ export function EventDialog({
               </>
             )}
 
+            {!isOwner && existingEvent && <EventAudience key={existingEvent.id} event={existingEvent} />}
+
             {/* RSVP Responses Section - for events that require RSVP */}
             {existingEvent && (existingEvent as any).requiresRsvp && existingEvent.attendees && existingEvent.attendees.length > 0 && (
               <div className="space-y-3 p-3 bg-purple-50 rounded-lg border border-purple-200">
@@ -1697,7 +1698,7 @@ export function EventDialog({
               </div>
             )}
 
-            <DialogFooter className="gap-2 sm:gap-0">
+            <DialogFooter className={cn("gap-2 sm:gap-0", !isOwner && "flex-row flex-wrap justify-end sm:gap-2 sm:space-x-0 [&>button]:flex-1 [&>button]:px-3 sm:[&>button]:flex-none")}>
               {isOwner && (
                 <>
                   {existingEvent && (
@@ -1734,7 +1735,7 @@ export function EventDialog({
                   ) : (
                     <>
                       {existingEvent.isAttendee && existingEvent.viewerAttendanceStatus === 'going' ? (
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="contents">
                           <Button type="button" variant="outline" className="border-yellow-400 text-yellow-700 hover:bg-yellow-50" onClick={() => onChangeStatus?.('maybe')} disabled={isProcessing} data-testid="button-change-maybe">
                             Change to Maybe
                           </Button>
@@ -1743,7 +1744,7 @@ export function EventDialog({
                           </Button>
                         </div>
                       ) : existingEvent.isAttendee && existingEvent.viewerAttendanceStatus === 'maybe' ? (
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="contents">
                           <Button type="button" className="bg-blue-600 hover:bg-blue-700" onClick={() => onChangeStatus?.('going')} disabled={isProcessing} data-testid="button-change-going">
                             Change to Going
                           </Button>
@@ -1752,7 +1753,7 @@ export function EventDialog({
                           </Button>
                         </div>
                       ) : existingEvent.isAttendee && existingEvent.viewerAttendanceStatus === 'invited' ? (
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="contents">
                           <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={() => onChangeStatus?.('going')} disabled={isProcessing} data-testid="button-rsvp-yes">
                             Yes
                           </Button>
@@ -1765,7 +1766,7 @@ export function EventDialog({
                         </div>
                       ) : existingEvent.type === 'event' && !existingEvent.isMasked ? (
                         // Unified model: any event you can see, you can join
-                        <div className="flex items-center gap-2 flex-wrap">
+                        <div className="contents">
                           <Button type="button" className="bg-emerald-600 hover:bg-emerald-700" onClick={onJoin} disabled={isProcessing} data-testid="button-join-event">
                             Join Event
                           </Button>
@@ -1774,7 +1775,7 @@ export function EventDialog({
                           </Button>
                         </div>
                       ) : null}
-                      <Button type="button" variant="outline" onClick={onClose} className="ml-2" data-testid="button-close">Close</Button>
+                      <Button type="button" variant="outline" onClick={onClose} data-testid="button-close">Close</Button>
                     </>
                   )}
                 </>

@@ -8,7 +8,7 @@ type AudienceEvent = Pick<CalendarEntryResponse,
   "audienceCount" | "host" | "isMasked" | "allowGuestsToShare"
 >;
 
-export function getEventAudienceLabel(event: AudienceEvent): string | null {
+export function getEventAudienceLabel(event: AudienceEvent, compact = false): string | null {
   if (event.type !== "event" || event.isMasked) return null;
   const hostName = event.host?.username || event.host?.firstName || "the host";
   const friends = `${hostName}’s friends`;
@@ -16,14 +16,17 @@ export function getEventAudienceLabel(event: AudienceEvent): string | null {
   switch (event.visibility) {
     case "all_friends":
       // Describe the host's chosen setting, not exclusions such as muted friends.
-      return `Visible to all of ${friends}`;
+      return compact ? "Visible to all friends" : `Visible to all of ${friends}`;
     case "specific_friends": {
       const count = event.audienceCount ?? new Set(
         (event.visibleToFriendIds ?? []).filter(id => id !== event.userId),
       ).size;
-      return `Visible to ${count} of ${friends}`;
+      return compact ? `Visible to ${count} friends` : `Visible to ${count} of ${friends}`;
     }
     case "specific_group":
+      if (compact) return event.audienceCount === undefined
+        ? "Visible to selected friends"
+        : `Visible to ${event.audienceCount} friends`;
       return event.audienceCount === undefined
         ? `Visible to a selected group of ${friends}`
         : `Visible to ${event.audienceCount} of ${friends}`;
@@ -42,20 +45,24 @@ export function EventAudience({ event }: { event: AudienceEvent & { id: number }
 
   return (
     <div className="space-y-1 text-sm text-muted-foreground" data-testid="event-audience">
-      <p className="flex items-start justify-center gap-2 sm:justify-start">
-        <Users className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        <span data-testid="event-audience-label">{label}</span>
-      </p>
+      <div className="flex items-center justify-between gap-2 text-xs sm:text-sm">
+        <p className="flex min-w-0 items-center gap-1.5">
+          <Users className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span className="truncate" title={label} aria-label={label} data-testid="event-audience-label">
+            {getEventAudienceLabel(event, true)}
+          </span>
+        </p>
       <button
         type="button"
-        className="min-h-11 rounded px-1 text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="min-h-11 shrink-0 whitespace-nowrap rounded px-1 text-primary underline underline-offset-4 hover:text-primary/80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         aria-expanded={expanded}
         aria-controls={listId}
         onClick={() => setExpanded(value => !value)}
         data-testid="button-see-mutual-friends"
       >
-        {expanded ? "Hide mutual friends" : "See mutual friends"}
+        {expanded ? "Hide mutual" : "See mutual"}
       </button>
+      </div>
       <div id={listId} hidden={!expanded}>
         {expanded && <MutualEventAudience entryId={event.id} />}
       </div>

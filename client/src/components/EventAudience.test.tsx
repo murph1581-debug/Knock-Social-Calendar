@@ -49,8 +49,15 @@ test("private settings do not claim guest sharing; masked blocks show no audienc
 
 test("mutual friend list starts closed with an accessible link-style button", () => {
   const html = renderToStaticMarkup(<EventAudience event={base} />);
-  assert.match(html, /See mutual friends/);
+  assert.match(html, /See mutual/);
+  assert.doesNotMatch(html, /See mutual friends/);
   assert.match(html, /type="button"/);
   assert.match(html, /aria-expanded="false"/);
   assert.doesNotMatch(html, /mutual-audience-list/);
+});
+
+test("compact audience labels fit alongside the mutual link", () => {
+  assert.equal(getEventAudienceLabel(base, true), "Visible to all friends");
+  assert.equal(getEventAudienceLabel({ ...base, visibility: "specific_friends", audienceCount: 5 }, true), "Visible to 5 friends");
+  assert.equal(getEventAudienceLabel({ ...base, type: "available" }, true), null);
 });
