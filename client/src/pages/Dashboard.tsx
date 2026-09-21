@@ -1173,7 +1173,13 @@ export default function Dashboard() {
             style={{ height: 'var(--knockboard-offset)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
             data-testid="bar-calendar-owner"
           >
-            <span>My Knockboard</span>
+            <div className="flex flex-col items-center leading-tight">
+              <span className="flex items-center gap-1">
+                My Knockboard
+                <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 rotate-180" />
+              </span>
+              <span className="text-[10px] font-normal opacity-80">Tap to view upcoming plans</span>
+            </div>
           </button>
         )}
 

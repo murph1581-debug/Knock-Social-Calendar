@@ -1125,7 +1125,7 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
           <div className={cn("border-r sticky left-0 z-50 shrink-0", getTimeColumnBgColor(), isMobile ? "w-12" : "w-12")}>
             {hours.map((hour) => (
               <div key={hour} className={cn("border-b border-gray-200 dark:border-gray-700 text-xs font-semibold pl-1 pr-1 md:pl-1 md:pr-2 text-right relative", condensed ? "" : "md:text-sm", isFriendCalendar ? "text-gray-500 dark:text-purple-400" : "text-gray-500 dark:text-orange-400")} style={{ height: `${HOUR_HEIGHT}px` }}>
-                <span className={cn("-top-2 relative px-0.5 dark:bg-gray-900", isFriendCalendar ? "bg-purple-50" : "bg-orange-50")}>{format(setHours(new Date(), hour), "ha")}</span>
+                <span className={cn("relative px-0.5 dark:bg-gray-900", hour === START_HOUR ? "top-0" : "-top-2", isFriendCalendar ? "bg-purple-50" : "bg-orange-50")}>{format(setHours(new Date(), hour), "ha")}</span>
               </div>
             ))}
           </div>
@@ -1176,6 +1176,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                 {/* Render Entries */}
                 {dayEntries.map((entry) => {
                   const positionStyle = getEventPositionStyle(entry, overlapPositions, day);
+                  // Use this day's rendered height, including condensed and multi-day views.
+                  const cardHeight = (parseFloat(positionStyle.height) / 100) * GRID_HEIGHT;
+                  const wrapTitle = cardHeight >= (isMobile ? 60 : 76);
                   const hasOverlap = (overlapPositions.get(entry.id)?.totalColumns ?? 0) > 1;
                   const isHovered = hoveredEventId === entry.id;
                   
@@ -1199,9 +1202,9 @@ export function CalendarGrid({ currentDate, entries, onSlotClick, onEventClick, 
                     onMouseEnter={() => !isMobile && setHoveredEventId(entry.id)}
                     onMouseLeave={() => !isMobile && setHoveredEventId(null)}
                   >
-                    <div className="font-semibold truncate flex items-center gap-1">
-                      {entry.type === 'available' && <Clock className="w-2.5 md:w-3 h-2.5 md:h-3" />}
-                      {entry.title}
+                    <div className={cn("font-semibold flex gap-1 min-w-0", wrapTitle ? "items-start" : "items-center")}>
+                      {entry.type === 'available' && <Clock className="w-2.5 md:w-3 h-2.5 md:h-3 shrink-0" />}
+                      <span className={cn("min-w-0", wrapTitle ? "line-clamp-2 break-words" : "truncate")}>{entry.title}</span>
                     </div>
                     {entry.location && !entry.isMasked && (
                       <div className="hidden md:flex items-center gap-1 text-[10px] opacity-80 truncate mt-0.5">
