@@ -3,7 +3,7 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import { apiRequest, authFetch } from "@/lib/queryClient";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { z } from "zod";
+import { eventFormSchema, type EventFormValues } from "@/lib/event-form-schema";
 import { format, addHours, addMonths, startOfHour, parseISO } from "date-fns";
 import { UserPlus, Users, Repeat, Check, Mail, Clock, MapPin, List, MessageSquare, Send, Bell, Pencil, Trash2, X } from "lucide-react";
 import { ItineraryContent, type DraftItineraryItem } from "./ItineraryDialog";
@@ -29,36 +29,6 @@ import { useGroups } from "@/hooks/use-groups";
 import { useFriends } from "@/hooks/use-friends";
 import { useToast } from "@/hooks/use-toast";
 import type { CalendarEntryResponse, FriendGroupResponse } from "@shared/schema";
-
-const eventFormSchema = z.object({
-  title: z.string().optional().default(""),
-  description: z.string().optional(),
-  location: z.string().optional(),
-  type: z.enum(["available", "unavailable", "event"]),
-  openToJoin: z.boolean().default(true),
-  allowGuestsToShare: z.boolean().default(false),
-  allowAttendeeComments: z.boolean().default(true),
-  notifyOnJoin: z.boolean().default(true),
-  startTime: z.string(),
-  endTime: z.string(),
-  visibility: z.enum(["all_friends", "specific_group", "specific_friends", "only_me"]).default("all_friends"),
-  visibleToGroupId: z.number().optional().nullable(),
-  visibleToFriendIds: z.array(z.string()).optional().nullable(),
-  requiresRsvp: z.boolean().default(false),
-  recurrenceType: z.enum(["none", "daily", "weekly", "biweekly", "monthly", "custom"]).default("none"),
-  recurrenceDays: z.array(z.string()).optional().nullable(),
-  recurrenceEndDate: z.string().optional().nullable(),
-}).refine((data) => {
-  if (data.type === "available" || data.type === "unavailable") {
-    return true;
-  }
-  return data.title && data.title.length > 0;
-}, {
-  message: "Title is required",
-  path: ["title"],
-});
-
-type EventFormValues = z.infer<typeof eventFormSchema>;
 
 type EventDialogProps = {
   isOpen: boolean;
@@ -165,7 +135,7 @@ export function EventDialog({
     defaultValues: {
       type: "event",
       openToJoin: true, // Default to true since default visibility is all_friends
-      allowGuestsToShare: false,
+      allowGuestsToShare: null,
       allowAttendeeComments: true,
       notifyOnJoin: true,
       title: "",
@@ -259,7 +229,7 @@ export function EventDialog({
           location: "",
           type: "event",
           openToJoin: true, // Default to true for events visible to all friends
-          allowGuestsToShare: false,
+          allowGuestsToShare: null,
           allowAttendeeComments: true,
           notifyOnJoin: true,
           startTime: format(start, "yyyy-MM-dd'T'HH:mm"),
@@ -397,7 +367,7 @@ export function EventDialog({
         : values.type === "unavailable"
           ? (values.title || "Unavailable")
           : values.title,
-      allowGuestsToShare: values.type === "event" ? values.allowGuestsToShare : false,
+      allowGuestsToShare: values.type === "event" ? values.allowGuestsToShare ?? false : false,
       allowAttendeeComments: values.type === "event" ? values.allowAttendeeComments : true,
       startTime: new Date(values.startTime).toISOString(),
       endTime: new Date(values.endTime).toISOString(),
@@ -847,7 +817,7 @@ export function EventDialog({
               <>
                 {/* Repeat (left) + Guests can share (right) on one compact row */}
                 <div className="space-y-2">
-                  <div className="grid grid-cols-2 gap-3">
+                  <div className="grid grid-cols-2 items-start gap-3">
                     <FormField
                       control={form.control}
                       name="recurrenceType"
@@ -855,9 +825,9 @@ export function EventDialog({
                         <FormItem>
                           <Select onValueChange={(value) => { field.onChange(value); setCurrentRecurrenceType(value); }} value={field.value || "none"} disabled={isReadOnly}>
                             <FormControl>
-                              <SelectTrigger data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-full py-1.5 px-3 text-sm">
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <Repeat className="w-4 h-4 text-muted-foreground shrink-0" />
+                              <SelectTrigger aria-label="Repeat event" data-testid="select-recurrence" className="w-full bg-background text-foreground border rounded-lg h-24 flex-col justify-center gap-2 px-1.5 py-2 text-xs min-[400px]:text-sm [&>svg]:h-11 [&>svg]:py-3">
+                                <div className="flex items-center justify-center gap-1 whitespace-nowrap">
+                                  <Repeat className="hidden min-[400px]:block w-4 h-4 text-muted-foreground shrink-0" />
                                   <SelectValue placeholder="Does not repeat" />
                                 </div>
                               </SelectTrigger>
@@ -879,19 +849,38 @@ export function EventDialog({
                         control={form.control}
                         name="allowGuestsToShare"
                         render={({ field }) => (
-                          <FormItem className="flex flex-row items-center justify-between gap-2 rounded-lg border px-3 py-1.5 space-y-0">
-                            <div className="flex items-center gap-2 min-w-0">
-                              <Send className="w-4 h-4 text-purple-600 shrink-0" />
-                              <FormLabel className="text-sm font-normal leading-tight cursor-pointer">Guests can share</FormLabel>
+                          <FormItem className="space-y-0">
+                            <div className="flex h-24 flex-col items-center justify-center gap-2 rounded-lg border px-1.5 py-2">
+                              <div className="flex items-center justify-center gap-1 whitespace-nowrap">
+                                <Send className="hidden min-[400px]:block w-4 h-4 text-purple-600 shrink-0" />
+                                <FormLabel className="text-xs min-[400px]:text-sm font-normal">Guests can share</FormLabel>
+                              </div>
+                              <FormControl>
+                                <div role="radiogroup" aria-label="Guests can share" aria-required="true" className="flex items-center justify-center gap-3">
+                                  {[true, false].map(value => (
+                                    <label key={String(value)} className={cn("flex min-h-11 cursor-pointer items-center gap-1.5 text-sm", isReadOnly && "cursor-not-allowed opacity-50")}>
+                                      <input
+                                        type="radio"
+                                        name={field.name}
+                                        value={String(value)}
+                                        checked={field.value === value}
+                                        onChange={() => field.onChange(value)}
+                                        onBlur={field.onBlur}
+                                        ref={value ? field.ref : undefined}
+                                        disabled={isReadOnly}
+                                        className="peer sr-only"
+                                        data-testid={`radio-guests-share-${value ? "yes" : "no"}`}
+                                      />
+                                      <span aria-hidden="true" className="flex h-4 w-4 items-center justify-center rounded-sm border border-input bg-background peer-checked:border-primary peer-checked:bg-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2">
+                                        {field.value === value && <Check className="h-3 w-3 text-primary-foreground" />}
+                                      </span>
+                                      {value ? "Yes" : "No"}
+                                    </label>
+                                  ))}
+                                </div>
+                              </FormControl>
                             </div>
-                            <FormControl>
-                              <Switch
-                                checked={field.value}
-                                onCheckedChange={field.onChange}
-                                disabled={isReadOnly}
-                                data-testid="switch-allow-guests-to-share"
-                              />
-                            </FormControl>
+                            <FormMessage className="pt-2" />
                           </FormItem>
                         )}
                       />
