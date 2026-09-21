@@ -298,7 +298,7 @@ export function TodayEventsDialog({ isOpen, onClose, onEventClick }: TodayEvents
       <DialogContent className="max-w-md max-h-[85vh] flex flex-col overflow-hidden">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold">
-            On the Docket Today
+            On the Docket
           </DialogTitle>
         </DialogHeader>
 
