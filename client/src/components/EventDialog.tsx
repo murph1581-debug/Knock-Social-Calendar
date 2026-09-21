@@ -1413,7 +1413,7 @@ export function EventDialog({
                                 submitComment();
                               }
                             }}
-                            className="h-9 text-sm border-0 border-b rounded-none px-1 focus-visible:ring-0 focus-visible:border-primary bg-transparent"
+                            className="h-9 text-base md:text-sm border-0 border-b rounded-none px-1 focus-visible:ring-0 focus-visible:border-primary bg-transparent"
                             data-testid="input-new-comment"
                           />
                           <Button

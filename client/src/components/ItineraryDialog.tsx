@@ -274,7 +274,7 @@ export function ItineraryContent({ entryId, canEdit, draftItems, onDraftChange }
                 <Textarea
                   value={editDescription}
                   onChange={(e) => setEditDescription(e.target.value)}
-                  className="text-sm"
+                  className="text-base md:text-sm"
                   placeholder="Description..."
                   data-testid={`textarea-edit-${item.id}`}
                 />
@@ -341,7 +341,7 @@ export function ItineraryContent({ entryId, canEdit, draftItems, onDraftChange }
             value={newDescription}
             onChange={(e) => setNewDescription(e.target.value)}
             placeholder="Add a description, notes, or details..."
-            className="text-sm resize-none"
+            className="text-base md:text-sm resize-none"
             rows={2}
             data-testid="textarea-new-description"
           />

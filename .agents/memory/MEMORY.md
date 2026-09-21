@@ -10,3 +10,4 @@
 - [Entry delete FK cleanup](entry-delete-fk-cleanup.md) — all entry deletion must go through deleteCalendarEntry; bare deletes hit FK constraints and crash the server process.
 - [Day-before reminders](day-before-reminders.md) — per-user time/off prefs; wrap-aware window >= tick interval; deploys need startup schema guard for new columns.
 - [App-store demo account](demo-review-account.md) — reviewer demo login uses Google Sign-In; password lives only in Replit Secrets, never in files or memory.
+- [iPhone focus zoom](mobile-focus-zoom.md) — keep editable text at least 16px on phones; preserve pinch-to-zoom instead of suppressing viewport scaling.
