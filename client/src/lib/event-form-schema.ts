@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 export const sharingChoiceMessage =
-  "Please choose Yes or No: can guests share this event on their Knock boards?";
+  "Please choose Yes or No: can guests share this event with their friends?";
 
 export const eventFormSchema = z.object({
   title: z.string().optional().default(""),
