@@ -1698,7 +1698,7 @@ export function EventDialog({
               </div>
             )}
 
-            <DialogFooter className={cn("gap-2 sm:gap-0", !isOwner && "flex-row flex-wrap justify-end sm:gap-2 sm:space-x-0 [&>button]:flex-1 [&>button]:px-3 sm:[&>button]:flex-none")}>
+            <DialogFooter className={cn("gap-2 sm:gap-0", isOwner && existingEvent && "grid grid-cols-2 sm:gap-2 sm:space-x-0", !isOwner && "flex-row flex-wrap justify-end sm:gap-2 sm:space-x-0 [&>button]:flex-1 [&>button]:px-3 sm:[&>button]:flex-none")}>
               {isOwner && (
                 <>
                   {existingEvent && (
@@ -1707,19 +1707,20 @@ export function EventDialog({
                       variant="destructive" 
                       onClick={onDelete}
                       disabled={isProcessing}
-                      className="mr-auto"
+                      className="order-3 w-full"
                       data-testid="button-delete-event"
                     >
                       Delete Event
                     </Button>
                   )}
-                  <Button type="button" variant="outline" onClick={onClose} data-testid="button-cancel">
+                  <Button type="button" variant="outline" onClick={onClose} className={existingEvent ? "order-2 w-full" : undefined} data-testid="button-cancel">
                     {isPastEvent ? "Close" : "Cancel"}
                   </Button>
                   {!isPastEvent && (
                     <Button 
                       type="submit" 
                       disabled={isProcessing || (existingEvent && !hasUserMadeChanges)} 
+                      className={existingEvent ? "order-1 col-span-2 w-full" : undefined}
                       data-testid="button-save-event"
                     >
                       {existingEvent ? "Save Changes" : "Create Entry"}
