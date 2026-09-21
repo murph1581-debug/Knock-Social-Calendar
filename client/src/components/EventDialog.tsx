@@ -460,11 +460,6 @@ export function EventDialog({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader>
-          {existingEvent && !isOwner && (
-            <div className="text-sm font-bold text-muted-foreground mb-1">
-              {`${existingEvent.host?.username || existingEvent.host?.firstName || 'Friend'}'s Event`}
-            </div>
-          )}
           <DialogTitle className={!existingEvent ? "sr-only" : undefined}>
             {!isOwner && existingEvent 
               ? existingEvent.title 
@@ -1698,7 +1693,7 @@ export function EventDialog({
               </div>
             )}
 
-            <DialogFooter className={cn("gap-2 sm:gap-0", isOwner && existingEvent && "grid grid-cols-2 sm:gap-2 sm:space-x-0", !isOwner && "flex-row flex-wrap justify-end sm:gap-2 sm:space-x-0 [&>button]:flex-1 [&>button]:px-3 sm:[&>button]:flex-none")}>
+            <DialogFooter className={cn("gap-2 sm:gap-0", isOwner && existingEvent && "grid grid-cols-2 sm:gap-2 sm:space-x-0", !isOwner && "flex-row flex-nowrap justify-end sm:gap-2 sm:space-x-0 [&_button]:flex-auto [&_button]:h-11 [&_button]:px-2 [&_button]:text-xs sm:[&_button]:flex-none sm:[&_button]:px-3 sm:[&_button]:text-sm")}>
               {isOwner && (
                 <>
                   {existingEvent && (
