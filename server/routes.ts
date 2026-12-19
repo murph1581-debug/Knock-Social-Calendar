@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { setupAuth, registerAuthRoutes, isAuthenticated } from "./replit_integrations/auth";
-import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { registerLocalObjectStorageRoutes } from "./localObjectStorage";
 import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
 
 export async function registerRoutes(
@@ -16,8 +16,8 @@ export async function registerRoutes(
   await setupAuth(app);
   registerAuthRoutes(app);
   
-  // Register Object Storage routes for file uploads
-  registerObjectStorageRoutes(app);
+  // File uploads, stored on local disk (replaces Replit Object Storage)
+  registerLocalObjectStorageRoutes(app);
 
   // --- Friendships ---
 

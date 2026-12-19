@@ -10,3 +10,9 @@ Originally a Replit app; Replit injected `DATABASE_URL` and auth env vars. On th
 - **Schema**: `npm run db:push` (drizzle-kit).
 - **Auth**: Replit Auth needs `REPL_ID`; without it `/api/login` returns 503 and the server still runs.
 - **Dev server**: started by Claude Command with `npm run dev -- --port $PORT`.
+- **Uploads**: `server/localObjectStorage.ts` stores files on disk at `OBJECT_STORAGE_DIR`
+  (default `~/srv/knock-social-calendar-data/objects`), same `/objects/uploads/<id>` URLs as Replit.
+  Upload URLs are HMAC-signed with `SESSION_SECRET`; content type lives in `<file>.meta.json`.
+- **Replit migration** (one-time): `script/replit-export-objects.mjs` runs in the Replit Shell;
+  `script/import-replit.sh --db-url ... --objects knock-objects.tar.gz` imports here (backs up first,
+  then replaces the local DB). Backups: `~/srv/knock-social-calendar-data/backups`.
