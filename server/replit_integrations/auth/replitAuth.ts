@@ -66,6 +66,24 @@ export async function setupAuth(app: Express) {
   app.use(passport.initialize());
   app.use(passport.session());
 
+  passport.serializeUser((user: Express.User, cb) => cb(null, user));
+  passport.deserializeUser((user: Express.User, cb) => cb(null, user));
+
+  // Replit Auth only works when running on Replit (REPL_ID is injected there).
+  // Elsewhere, keep the server up and report login as unavailable.
+  if (!process.env.REPL_ID) {
+    console.warn("[auth] REPL_ID not set; Replit login is disabled.");
+    const unavailable: RequestHandler = (_req, res) => {
+      res.status(503).json({ message: "Login is not configured on this server" });
+    };
+    app.get("/api/login", unavailable);
+    app.get("/api/callback", unavailable);
+    app.get("/api/logout", (req, res) => {
+      req.logout(() => res.redirect("/"));
+    });
+    return;
+  }
+
   const config = await getOidcConfig();
 
   const verify: VerifyFunction = async (
@@ -98,9 +116,6 @@ export async function setupAuth(app: Express) {
       registeredStrategies.add(strategyName);
     }
   };
-
-  passport.serializeUser((user: Express.User, cb) => cb(null, user));
-  passport.deserializeUser((user: Express.User, cb) => cb(null, user));
 
   app.get("/api/login", (req, res, next) => {
     ensureStrategy(req.hostname);

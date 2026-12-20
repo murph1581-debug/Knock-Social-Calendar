@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { api } from "@shared/routes";
 import { z } from "zod";
 import { isAuthenticated } from "./authMiddleware";
-import { registerObjectStorageRoutes } from "./replit_integrations/object_storage";
+import { registerLocalObjectStorageRoutes } from "./localObjectStorage";
 import { getVapidPublicKey, sendPushNotification } from "./pushNotifications";
 import { registerOtpRoutes } from "./otpAuth";
 import { insertSafetyReportSchema } from "@shared/schema";
@@ -20,8 +20,8 @@ export async function registerRoutes(
   // Register OTP/Google/Apple authentication routes
   registerOtpRoutes(app);
   
-  // Register Object Storage routes for file uploads
-  registerObjectStorageRoutes(app);
+  // File uploads, stored on local disk (replaces Replit Object Storage)
+  registerLocalObjectStorageRoutes(app);
 
   // --- Friendships ---
 
