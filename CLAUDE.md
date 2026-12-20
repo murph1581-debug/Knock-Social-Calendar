@@ -16,3 +16,6 @@ Originally a Replit app; Replit injected `DATABASE_URL` and auth env vars. On th
 - **Replit migration** (one-time): `script/replit-export-objects.mjs` runs in the Replit Shell;
   `script/import-replit.sh --db-url ... --objects knock-objects.tar.gz` imports here (backs up first,
   then replaces the local DB). Backups: `~/srv/knock-social-calendar-data/backups`.
+  Replit prod DB URL is the project secret `REPLIT_DATABASE_URL`. First import 2026-12-19 (61 users).
+  Replit is still live, so re-run the DB import at cutover. The live Replit code was ahead of this repo
+  (7 more tables, Google/Apple login secrets), so pull it in before building on top.
