@@ -5,6 +5,15 @@ const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY;
 const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY;
 const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:admin@knock.app';
 
+// Kill switch for outbound push (and the reminder scheduler). Off this server's copy of
+// real user data until cutover so we never double-notify people while Replit is live.
+// On Replit (REPL_ID set) it stays on; elsewhere set PUSH_NOTIFICATIONS_ENABLED=true.
+export const PUSH_ENABLED =
+  !!process.env.REPL_ID || process.env.PUSH_NOTIFICATIONS_ENABLED === 'true';
+if (!PUSH_ENABLED) {
+  console.warn('[push] outbound push notifications disabled (set PUSH_NOTIFICATIONS_ENABLED=true to enable)');
+}
+
 if (VAPID_PUBLIC_KEY && VAPID_PRIVATE_KEY) {
   webpush.setVapidDetails(
     VAPID_SUBJECT,
@@ -88,6 +97,7 @@ export async function sendPushNotification(
   userId: string,
   payload: PushNotificationPayload
 ): Promise<{ success: number; failed: number }> {
+  if (!PUSH_ENABLED) return { success: 0, failed: 0 };
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
     console.warn('VAPID keys not configured, skipping push notification');
     return { success: 0, failed: 0 };
@@ -138,6 +148,7 @@ export async function sendPushNotificationToMultiple(
   userIds: string[],
   payload: PushNotificationPayload
 ): Promise<{ success: number; failed: number }> {
+  if (!PUSH_ENABLED) return { success: 0, failed: 0 };
   if (!VAPID_PUBLIC_KEY || !VAPID_PRIVATE_KEY) {
     console.warn('VAPID keys not configured, skipping push notifications');
     return { success: 0, failed: 0 };

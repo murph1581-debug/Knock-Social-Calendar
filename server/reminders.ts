@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { db } from "./db";
 import { storage } from "./storage";
-import { sendPushNotification } from "./pushNotifications";
+import { PUSH_ENABLED, sendPushNotification } from "./pushNotifications";
 
 // Day-before event reminders: at each user's preferred local time (default 7:30 PM),
 // push a reminder for every event they host or are attending (going/maybe)
@@ -83,6 +83,10 @@ async function ensureReminderColumns(): Promise<void> {
 }
 
 export function startReminderScheduler(): void {
+  if (!PUSH_ENABLED) {
+    console.warn("[reminders] scheduler not started: push notifications are disabled");
+    return;
+  }
   const ready = ensureReminderColumns().catch((err) => {
     console.error("[reminders] failed to ensure reminder columns:", err);
   });

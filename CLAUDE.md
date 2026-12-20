@@ -8,7 +8,11 @@ Originally a Replit app; Replit injected `DATABASE_URL` and auth env vars. On th
 - **Env**: `.env` in the repo root (gitignored) holds `DATABASE_URL` and `SESSION_SECRET`.
   Loaded by `server/env.ts` (first import in `server/index.ts`) and by `drizzle.config.ts`.
 - **Schema**: `npm run db:push` (drizzle-kit).
-- **Auth**: Replit Auth needs `REPL_ID`; without it `/api/login` returns 503 and the server still runs.
+- **Auth**: `server/otpAuth.ts` (email code via Resend, Google, Apple) issues JWTs (`JWT_SECRET`, must match
+  Replit's so existing logins stay valid). Google/Apple callbacks are hardcoded to `https://knockcalendar.com`.
+- **Email**: `server/resendClient.ts` uses `RESEND_API_KEY` / `RESEND_FROM_EMAIL` secrets, else Replit's connector.
+- **Push/reminders**: OFF unless `PUSH_NOTIFICATIONS_ENABLED=true` (or on Replit). This DB holds real users'
+  push subscriptions; only enable on the production server after cutover, never on dev.
 - **Dev server**: started by Claude Command with `npm run dev -- --port $PORT`.
 - **Uploads**: `server/localObjectStorage.ts` stores files on disk at `OBJECT_STORAGE_DIR`
   (default `~/srv/knock-social-calendar-data/objects`), same `/objects/uploads/<id>` URLs as Replit.
@@ -17,5 +21,4 @@ Originally a Replit app; Replit injected `DATABASE_URL` and auth env vars. On th
   `script/import-replit.sh --db-url ... --objects knock-objects.tar.gz` imports here (backs up first,
   then replaces the local DB). Backups: `~/srv/knock-social-calendar-data/backups`.
   Replit prod DB URL is the project secret `REPLIT_DATABASE_URL`. First import 2026-12-19 (61 users).
-  Replit is still live, so re-run the DB import at cutover. The live Replit code was ahead of this repo
-  (7 more tables, Google/Apple login secrets), so pull it in before building on top.
+  Replit is still live (code is developed there too), so re-run the DB import at cutover.
